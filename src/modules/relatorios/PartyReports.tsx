@@ -2,12 +2,13 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  getClientes,
+  getClientesHistoricos,
   getClienteRelatorio,
 } from "@/modules/clientes/services/clientes.service";
-import { getFornecedores } from "@/modules/fornecedores/services/fornecedores.service";
+import { getFornecedoresHistoricos } from "@/modules/fornecedores/services/fornecedores.service";
 import { ClienteRelatorioCard } from "@/modules/clientes/components/ClienteRelatorioCard";
 import { FornecedorHistorico } from "@/modules/fornecedores/components/FornecedorHistorico";
+import { SmartSelect } from "@/shared/components/SmartSelect";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 
 function ClientReport({ id }: { id: string }) {
@@ -54,27 +55,28 @@ function ClientReport({ id }: { id: string }) {
   );
 }
 export function PartyReports({ kind }: { kind: "clientes" | "fornecedores" }) {
-  const [search, setSearch] = useState("");
   const [id, setId] = useState("");
   const parties = useQuery({
     queryKey: ["relatorios-parceiros", kind],
     queryFn: async () => {
       if (kind === "clientes")
-        return (await getClientes()).map((item) => ({
+        return (await getClientesHistoricos()).map((item) => ({
           id: item.id,
           nome: item.nome,
+          inativo: item.ativo === false,
         }));
-      return (await getFornecedores()).map((item) => ({
+      return (await getFornecedoresHistoricos()).map((item) => ({
         id: item.id,
         nome: [item.nome, item.sobrenome].filter(Boolean).join(" "),
+        inativo: item.ativo === false,
       }));
     },
   });
-  const matches = (parties.data ?? []).filter((item) =>
-    item.nome
-      .toLocaleLowerCase("pt-BR")
-      .includes(search.trim().toLocaleLowerCase("pt-BR")),
-  );
+  const options = (parties.data ?? []).map((item) => ({
+    id: item.id,
+    title: item.nome,
+    badge: item.inativo ? "Inativo" : undefined,
+  }));
   return (
     <section className="space-y-4 min-w-0">
       <div className="hmn-party-filters rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4 space-y-3">
@@ -89,40 +91,22 @@ export function PartyReports({ kind }: { kind: "clientes" | "fornecedores" }) {
               : "um fornecedor para consultar o histórico consolidado."}
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
-          <label className="text-xs font-medium text-slate-600 min-w-0">
-            Localizar {kind}
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="input-base w-full min-w-0 text-base mt-1"
-              placeholder="Digite o nome"
-            />
-          </label>
-          <label className="text-xs font-medium text-slate-600 min-w-0">
-            Selecionar {kind === "clientes" ? "cliente" : "fornecedor"}
-            <select
-              value={id}
-              disabled={parties.isFetching}
-              onChange={(event) => setId(event.target.value)}
-              className="input-base w-full min-w-0 text-base mt-1"
-            >
-              <option value="">Selecione...</option>
-              {matches.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nome}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="min-w-0 md:max-w-xl">
+          <SmartSelect
+            label={kind === "clientes" ? "Cliente" : "Fornecedor"}
+            placeholder={kind === "clientes" ? "Buscar cliente" : "Buscar fornecedor"}
+            emptyText="Nenhum cadastro encontrado"
+            options={options}
+            selectedId={id || undefined}
+            loading={parties.isFetching}
+            error={Boolean(parties.error)}
+            onRetry={() => void parties.refetch()}
+            onOpen={() => void parties.refetch()}
+            onSelect={setId}
+            onClear={() => setId("")}
+          />
         </div>
       </div>
-      {parties.isFetching && (
-        <p role="status" className="text-sm">
-          Carregando {kind}...
-        </p>
-      )}
       {parties.error && (
         <p role="alert" className="text-sm text-red-600">
           Não foi possível carregar {kind}.{" "}
@@ -134,9 +118,6 @@ export function PartyReports({ kind }: { kind: "clientes" | "fornecedores" }) {
             Tentar novamente
           </button>
         </p>
-      )}
-      {!parties.isFetching && !parties.error && !matches.length && (
-        <p className="text-sm">Nenhum cadastro encontrado.</p>
       )}
       {id ? (
         kind === "clientes" ? (

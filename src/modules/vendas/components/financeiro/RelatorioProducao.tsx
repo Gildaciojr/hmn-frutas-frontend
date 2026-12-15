@@ -1,5 +1,6 @@
 "use client";
 
+import { enumLabel } from "@/shared/utils/enum-label";
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
 
@@ -119,7 +120,7 @@ export function RelatorioProducao() {
   }
 
   return (
-    <div className="space-y-4">
+    <div data-draft-ignore className="space-y-4">
       <div
         className="
           relative overflow-hidden rounded-[20px]
@@ -135,7 +136,7 @@ export function RelatorioProducao() {
             <div className="flex items-center gap-2">
               <div className="w-1 h-4 rounded-full bg-[color:var(--brand)]" />
 
-              <span className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-soft)]">
+              <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                 Fechamento mensal
               </span>
             </div>
@@ -173,7 +174,7 @@ export function RelatorioProducao() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
               Data inicial
             </span>
 
@@ -195,7 +196,7 @@ export function RelatorioProducao() {
           </div>
 
           <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
               Data final
             </span>
 
@@ -217,7 +218,7 @@ export function RelatorioProducao() {
           </div>
 
           <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
               Usuário
             </span>
 
@@ -246,7 +247,7 @@ export function RelatorioProducao() {
           </div>
 
           <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
               Tipo
             </span>
 
@@ -322,7 +323,7 @@ export function RelatorioProducao() {
                 grid
                 grid-cols-[100px_110px_150px_130px_1fr_120px_120px_140px]
                 px-4 py-2
-                text-[10px]
+                text-[11px]
                 uppercase tracking-[0.14em]
                 text-[color:var(--muted-soft)]
                 border-b border-[color:var(--border-soft)]
@@ -372,7 +373,7 @@ export function RelatorioProducao() {
                       border-b border-[color:var(--border-soft)]
                       odd:bg-white
                       even:bg-[color:var(--surface-200)]/35
-                      hover:bg-[rgba(99,102,241,0.04)]
+                      hover:bg-[rgba(4,120,87,0.04)]
                       transition
                     "
                   >
@@ -387,7 +388,7 @@ export function RelatorioProducao() {
                           px-2 py-[3px]
                           rounded-full
                           border
-                          text-[9px]
+                          text-[10.5px]
                           font-medium
                           ${
                             linha.tipo === "COMPRA"
@@ -413,7 +414,7 @@ export function RelatorioProducao() {
                     </span>
 
                     <span className="font-medium text-[color:var(--foreground)]">
-                      {linha.modeloCaminhao}
+                      {enumLabel(linha.modeloCaminhao)}
                     </span>
 
                     <span className="text-[color:var(--muted)]">
@@ -481,7 +482,7 @@ function KpiCard({
       "
     >
       <div className="relative z-10 space-y-1">
-        <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+        <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
           {label}
         </span>
 
@@ -490,7 +491,7 @@ function KpiCard({
         </p>
 
         {helper && (
-          <p className="text-[10px] text-[color:var(--muted)]">{helper}</p>
+          <p className="text-[11px] text-[color:var(--muted)]">{helper}</p>
         )}
       </div>
     </motion.div>

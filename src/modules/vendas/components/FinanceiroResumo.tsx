@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useFinanceiroResumo } from "@/modules/vendas/hooks/useFinanceiro";
 import { useFinanceiroModalStore } from "@/core/stores/useFinanceiroModalStore";
@@ -44,24 +44,27 @@ export function FinanceiroResumo() {
     };
   }, [entradas, saidas]);
 
+  const [resumoAberto,setResumoAberto]=useState(false);
   const isSaldoPositivo = saldo >= 0;
   if (error) return <div role="alert" className="rounded-xl border border-red-200 p-4 text-red-700">Não foi possível carregar o resumo financeiro. <button type="button" className="min-h-[44px] underline" onClick={() => refetch()}>Tentar novamente</button></div>;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
           ["Recebido realizado", resumo?.totalRecebido ?? 0],
           ["Pago realizado", resumo?.totalPago ?? 0],
           ["A receber", resumo?.totalAReceber ?? 0],
           ["A pagar", resumo?.totalAPagar ?? 0],
         ].map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-xl border p-3">
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className="break-words text-sm font-semibold">{loading ? "..." : formatCurrency(Number(value))}</p>
+          <div key={label} className="min-w-0 rounded-[var(--radius-md)] border border-[color:var(--border-soft)] bg-white px-3 py-2 shadow-[var(--shadow-soft)]">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[color:var(--muted)]">{label}</p>
+            <p className="mt-1 break-words text-[17px] sm:text-[19px] font-semibold tabular">{loading ? "..." : formatCurrency(Number(value))}</p>
           </div>
         ))}
       </div>
+      <button type="button" aria-expanded={resumoAberto} onClick={()=>setResumoAberto(v=>!v)} className="min-h-11 w-full rounded-xl border px-3 text-sm font-semibold">{resumoAberto?"Recolher resumo":"Ver resumo completo"}</button>
+      <div className={resumoAberto?"space-y-2":"hidden"}>
       {/* ========================================================= */}
       {/* HERO FINANCEIRO */}
       {/* ========================================================= */}
@@ -118,7 +121,7 @@ export function FinanceiroResumo() {
         {/* ========================================================= */}
         {/* CONTENT */}
         {/* ========================================================= */}
-        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="relative z-10 flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
           {/* ===================================================== */}
           {/* LEFT */}
           {/* ===================================================== */}
@@ -137,7 +140,7 @@ export function FinanceiroResumo() {
                 `}
               />
 
-              <span className="text-[10px] uppercase tracking-[0.28em] text-[color:var(--muted-soft)]">
+              <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                 Resultado de caixa realizado
               </span>
             </div>
@@ -196,7 +199,7 @@ export function FinanceiroResumo() {
             </div>
 
             {/* FOOTER INFO */}
-            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-[10px] text-[color:var(--muted)]">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-[11px] text-[color:var(--muted)]">
               <span>
                 Diferença nominal:
                 {" "}
@@ -247,7 +250,7 @@ export function FinanceiroResumo() {
                 }
               `}
             >
-              <div className="flex items-center gap-2 text-[10px] font-medium">
+              <div className="flex items-center gap-2 text-[11px] font-medium">
                 <span
                   className={`
                     w-1.5 h-1.5 rounded-full
@@ -260,7 +263,7 @@ export function FinanceiroResumo() {
                   `}
                 />
 
-                tempo real
+                dados consultados
               </div>
             </div>
           </div>
@@ -270,7 +273,7 @@ export function FinanceiroResumo() {
       {/* ========================================================= */}
       {/* ENTRADAS / SAÍDAS */}
       {/* ========================================================= */}
-      <div className="grid sm:grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         {/* ===================================================== */}
         {/* ENTRADAS */}
         {/* ===================================================== */}
@@ -311,7 +314,7 @@ export function FinanceiroResumo() {
               <div className="flex items-center gap-2">
                 <div className="w-1 h-3 rounded-full bg-emerald-500" />
 
-                <span className="text-[10px] uppercase tracking-[0.22em] text-emerald-700">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-emerald-700">
                   Títulos a receber — nominal
                 </span>
               </div>
@@ -323,7 +326,7 @@ export function FinanceiroResumo() {
                     : formatCurrency(entradas)}
                 </h3>
 
-                <p className="text-[10px] text-emerald-700/70">
+                <p className="text-[11px] text-emerald-700/70">
                   {percentualEntrada.toFixed(1)}% dos títulos nominais
                 </p>
               </div>
@@ -389,7 +392,7 @@ export function FinanceiroResumo() {
               <div className="flex items-center gap-2">
                 <div className="w-1 h-1 rounded-full bg-red-500" />
 
-                <span className="text-[10px] uppercase tracking-[0.22em] text-red-700">
+                <span className="text-[11px] uppercase tracking-[0.12em] text-red-700">
                   Títulos a pagar — nominal
                 </span>
               </div>
@@ -401,7 +404,7 @@ export function FinanceiroResumo() {
                     : formatCurrency(saidas)}
                 </h3>
 
-                <p className="text-[10px] text-red-600/70">
+                <p className="text-[11px] text-red-600/70">
                   {percentualSaida.toFixed(1)}% dos títulos nominais
                 </p>
               </div>
@@ -425,6 +428,7 @@ export function FinanceiroResumo() {
             </div>
           </div>
         </motion.button>
+      </div>
       </div>
     </div>
   );

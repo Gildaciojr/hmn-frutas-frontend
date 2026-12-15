@@ -340,11 +340,11 @@ export function LoginModal({ open, onClose, onSuccess }: Props) {
 
                         <span
                           className="
-              text-[10px]
+              text-[11px]
 
               uppercase
 
-              tracking-[0.24em]
+              tracking-[0.12em]
 
               text-gray-500
 
@@ -399,7 +399,7 @@ export function LoginModal({ open, onClose, onSuccess }: Props) {
 
                         {/* LOGO IMAGE */}
                         <img
-                          src={`${process.env.NEXT_PUBLIC_UPLOADS_URL}/empresa/logo-hmn.png`}
+                          src="/logo-hmn.png"
                           alt="Logo HMN Frutas"
                           className="
       relative
@@ -881,7 +881,7 @@ export function LoginModal({ open, onClose, onSuccess }: Props) {
 
                         <span
                           className="
-          text-[10px]
+          text-[11px]
 
           uppercase
 

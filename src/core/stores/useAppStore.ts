@@ -37,7 +37,8 @@ export const useAppStore = create<AppState>((set) => ({
   },
 
   hydrate: () => {
-    const mode = localStorage.getItem("app_mode") as Mode | null;
+    const stored = localStorage.getItem("app_mode");
+    const mode = stored === "COMPRAS" || stored === "VENDAS" ? stored : null;
 
     set({
       mode: mode ?? null,

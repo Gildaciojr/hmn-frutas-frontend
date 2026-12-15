@@ -1,3 +1,4 @@
+import { guardedPayment } from "@/shared/utils/payment-recovery";
 import { api } from "@/core/http/api";
 
 interface ApiResponse<T> {
@@ -10,6 +11,7 @@ interface ApiResponse<T> {
 export type TipoCliente = "PESSOA_FISICA" | "PESSOA_JURIDICA";
 
 export interface Cliente {
+  ativo?: boolean;
   id: string;
 
   //////////////////////////////////////////////////
@@ -148,6 +150,8 @@ export interface ClienteInput {
 }
 
 export interface ClienteResumoItem {
+  ativo?: boolean;
+  updatedAt?: string;
   totalRecebido: number;
   totalAReceber: number;
   totalVencido: number;
@@ -352,6 +356,10 @@ export interface ClienteResumo {
     //////////////////////////////////////////////////////////
 
     statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+    substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+    acordoOrigemId?: string | null;
 
     formaPagamento?: string | null;
 
@@ -613,6 +621,10 @@ export interface ClienteResumo {
       valorRestante?: string | number | null;
 
       statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+      substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+      acordoOrigemId?: string | null;
 
       descricao?: string | null;
 
@@ -761,22 +773,21 @@ export async function registrarPagamento(
   transacaoId: string,
   data: RegistrarPagamentoPayload,
 ) {
-  const res = await api.post<ApiResponse<unknown>>(
-    `/financeiro/transacao/${transacaoId}/pagamento`,
-    data,
-  );
-
-  return res.data.data;
+  return guardedPayment(`/financeiro/transacao/${transacaoId}/pagamento`, data);
 }
 
 export interface ClienteRelatorioResponse {
   cliente: { id: string; nome: string; telefone?: string | null };
   resumo: { quantidadeVendas: number; kgLiquidoVendido: number; totalVendido: number; totalRecebido: number; totalAReceber: number; totalVencido: number; ultimaVenda: string | null; ultimoPagamento: string | null };
   operacoes: { id: string; dataVenda: string; numeroPedido: string | null; numeroRomaneio: string | null; placa: string | null; pesoLiquido: number; valorPorKg: number; valorTotal: number; status: string; statusPagamento: string }[];
-  financeiro: { titulos: { id: string; descricao: string | null; referencia: string | null; valor: number; valorPago: number; valorRestante: number; statusFinanceiro: string; vencimento: string | null;
+  financeiro: { titulos: { id: string; descricao: string | null; referencia: string | null; valor: number; valorPago: number; valorRestante: number; statusFinanceiro: string; substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null; vencimento: string | null;
     pagamentos: { id: string; valor: number; pagoEm: string; formaPagamento: string; observacoes: string | null }[] }[] };
 }
 export async function getClienteRelatorio(clienteId: string): Promise<ClienteRelatorioResponse> {
   const response = await api.get<ApiResponse<ClienteRelatorioResponse>>(`/clientes/${clienteId}/relatorio`);
   return response.data.data;
 }
+
+export async function getClientesHistoricos():Promise<Cliente[]>{return (await api.get<ApiResponse<Cliente[]>>("/clientes?situacao=TODOS")).data.data;}

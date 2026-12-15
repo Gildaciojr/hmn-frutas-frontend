@@ -11,13 +11,23 @@ import { VendasResumoCard } from "@/modules/vendas-relatorios/components/VendasR
 import { VendasRelatorioTable } from "@/modules/vendas-relatorios/components/VendasRelatorioTable";
 import { useVendasRelatorio } from "@/modules/vendas-relatorios/hooks/useVendasRelatorio";
 import type { SearchVendaParams } from "@/modules/vendas-relatorios/services/vendas-relatorios.service";
-import { getClientes } from "@/modules/clientes/services/clientes.service";
+import { getClientesHistoricos } from "@/modules/clientes/services/clientes.service";
 import { ReportExportActions } from "@/shared/report-export/ReportExportActions";
 import { getComprasExport, getVendasExport } from "./analytical-export";
+import { CargasReportAction } from "@/modules/documentos/CargasReportAction";
+import {
+  coletarCargasCompras,
+  coletarCargasVendas,
+} from "@/modules/documentos/cargas-export";
+import {
+  OperacaoDialogs,
+  type AlvoOperacao,
+} from "@/modules/documentos/OperacaoDialogs";
 
 export function ComprasReport() {
   const [filters, setFilters] = useState<SearchCompraParams | null>(null);
   const report = useComprasRelatorio(filters ?? {}, Boolean(filters));
+  const [alvo, setAlvo] = useState<AlvoOperacao | null>(null);
   return (
     <section className="space-y-4 min-w-0">
       <ComprasFiltersCard
@@ -39,8 +49,18 @@ export function ComprasReport() {
             }
             getReport={() => getComprasExport(filters)}
           />
+          <CargasReportAction
+            contexto={`compras:${JSON.stringify(filters)}`}
+            disabled={
+              report.loading ||
+              Boolean(report.error) ||
+              !report.pagination?.total
+            }
+            coletar={(arredondar) => coletarCargasCompras(filters, arredondar)}
+          />
           <div className="min-w-0 max-w-full overflow-x-auto">
             <ComprasRelatorioTable
+              onAcao={(id, acao) => setAlvo({ tipo: "compra", id, acao })}
               compras={report.compras}
               loading={report.loading}
               error={report.error?.message}
@@ -49,6 +69,7 @@ export function ComprasReport() {
               onPageChange={(page) => setFilters({ ...filters, page })}
             />
           </div>
+          <OperacaoDialogs alvo={alvo} onClose={() => setAlvo(null)} />
         </>
       ) : (
         <p className="text-sm text-[color:var(--muted)]">
@@ -60,8 +81,9 @@ export function ComprasReport() {
 }
 export function VendasReport() {
   const [filters, setFilters] = useState<SearchVendaParams | null>(null);
-  const clients = useQuery({ queryKey: ["clientes"], queryFn: getClientes });
+  const clients = useQuery({ queryKey: ["clientes", "historico"], queryFn: getClientesHistoricos });
   const report = useVendasRelatorio(filters ?? {}, Boolean(filters));
+  const [alvo, setAlvo] = useState<AlvoOperacao | null>(null);
   return (
     <section className="space-y-4 min-w-0">
       {clients.error && (
@@ -102,8 +124,25 @@ export function VendasReport() {
               )
             }
           />
+          <CargasReportAction
+            contexto={`vendas:${JSON.stringify(filters)}`}
+            disabled={
+              report.loading ||
+              Boolean(report.error) ||
+              !report.pagination?.total
+            }
+            coletar={(arredondar) =>
+              coletarCargasVendas(
+                filters,
+                arredondar,
+                clients.data?.find((client) => client.id === filters.clienteId)
+                  ?.nome,
+              )
+            }
+          />
           <div className="min-w-0 max-w-full overflow-x-auto">
             <VendasRelatorioTable
+              onAcao={(id, acao) => setAlvo({ tipo: "venda", id, acao })}
               vendas={report.vendas}
               loading={report.loading}
               error={report.error?.message}
@@ -112,6 +151,7 @@ export function VendasReport() {
               onPageChange={(page) => setFilters({ ...filters, page })}
             />
           </div>
+          <OperacaoDialogs alvo={alvo} onClose={() => setAlvo(null)} />
         </>
       ) : (
         <p className="text-sm text-[color:var(--muted)]">

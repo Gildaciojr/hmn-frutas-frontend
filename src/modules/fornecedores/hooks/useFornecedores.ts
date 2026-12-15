@@ -13,6 +13,7 @@ import {
   getFornecedorHistorico,
   getFornecedorResumo,
   getFornecedores,
+  getFornecedoresHistoricos,
   updateFazenda,
   updateFornecedor,
   UpdateFazendaPayload,
@@ -23,7 +24,7 @@ import {
 // LISTAGEM PRINCIPAL
 ////////////////////////////////////////////////////////////
 
-export function useFornecedores() {
+export function useFornecedores(incluirInativos = false) {
   const queryClient = useQueryClient();
 
   ////////////////////////////////////////////////////////////
@@ -31,9 +32,9 @@ export function useFornecedores() {
   ////////////////////////////////////////////////////////////
 
   const query = useQuery({
-    queryKey: ["fornecedores"],
+    queryKey: incluirInativos ? ["fornecedores","historico"] : ["fornecedores"],
 
-    queryFn: getFornecedores,
+    queryFn: incluirInativos ? getFornecedoresHistoricos : getFornecedores,
 
     staleTime: 1000 * 15,
 
@@ -219,7 +220,7 @@ export function useCreateFazenda() {
 // FAZENDAS
 ////////////////////////////////////////////////////////////
 
-export function useFazendasFornecedor(fornecedorId?: string) {
+export function useFazendasFornecedor(fornecedorId?: string, incluirInativas = false) {
   const queryClient = useQueryClient();
 
   ////////////////////////////////////////////////////////////
@@ -227,14 +228,14 @@ export function useFazendasFornecedor(fornecedorId?: string) {
   ////////////////////////////////////////////////////////////
 
   const query = useQuery<FazendaFornecedor[]>({
-    queryKey: ["fornecedor-fazendas", fornecedorId],
+    queryKey: incluirInativas ? ["fornecedor-fazendas",fornecedorId,"historico"] : ["fornecedor-fazendas", fornecedorId],
 
     queryFn: () => {
       if (!fornecedorId) {
         throw new Error("Fornecedor não informado");
       }
 
-      return getFazendasFornecedor(fornecedorId);
+      return getFazendasFornecedor(fornecedorId,incluirInativas);
     },
 
     enabled: !!fornecedorId,

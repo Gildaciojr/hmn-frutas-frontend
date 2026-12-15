@@ -107,7 +107,7 @@ export function ComprasResumoCard({ summary }: Props) {
 
             rounded-full
 
-            bg-indigo-400/10
+            bg-emerald-400/10
 
             blur-[40px]
           "
@@ -136,15 +136,15 @@ export function ComprasResumoCard({ summary }: Props) {
       {/* HEADER */}
       <div className="relative z-10">
         <div className="flex items-center gap-2">
-          <div className="w-[4px] h-4 rounded-full bg-indigo-500" />
+          <div className="w-[4px] h-4 rounded-full bg-emerald-500" />
 
           <span
             className="
               text-[11px]
-              sm:text-[10px]
+              sm:text-[11px]
               uppercase
 
-              tracking-[0.24em]
+              tracking-[0.12em]
 
               text-[color:var(--muted-soft)]
             "
@@ -220,9 +220,9 @@ export function ComprasResumoCard({ summary }: Props) {
 
               sm:hover:-translate-y-[2px]
 
-              sm:hover:border-indigo-200
+              sm:hover:border-emerald-200
 
-              sm:hover:shadow-[0_12px_24px_rgba(99,102,241,0.08)]
+              sm:hover:shadow-[0_12px_24px_rgba(4,120,87,0.08)]
             "
           >
             <div
@@ -240,7 +240,7 @@ export function ComprasResumoCard({ summary }: Props) {
 
                 rounded-full
 
-                bg-indigo-400/10
+                bg-emerald-400/10
 
                 blur-[22px]
 
@@ -256,11 +256,11 @@ export function ComprasResumoCard({ summary }: Props) {
               <p
                 className="
                   text-[11px]
-                  sm:text-[10px]
+                  sm:text-[11px]
 
                   uppercase
 
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "

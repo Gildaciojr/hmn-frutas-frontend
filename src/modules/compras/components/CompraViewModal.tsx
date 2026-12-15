@@ -1,8 +1,10 @@
 "use client";
 
+import { enumLabel } from "@/shared/utils/enum-label";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { Truck } from "lucide-react";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 import { DocumentError } from "@/shared/services/document.service";
@@ -17,6 +19,8 @@ interface Props {
 
   onClose: () => void;
   showDocumentActions?: boolean;
+  /** Conteúdo complementar (ex.: títulos financeiros no módulo Financeiro). */
+  extra?: ReactNode;
 }
 
 function formatDate(value?: string | null): string {
@@ -24,7 +28,7 @@ function formatDate(value?: string | null): string {
     return "-";
   }
 
-  return new Date(value).toLocaleDateString("pt-BR");
+  return formatOperationalDate(value);
 }
 
 function formatNumber(value?: number | string | null): string {
@@ -129,7 +133,7 @@ function formatTipoDesconto(value: Compra["tipoDesconto"]): string {
   }
 }
 
-export function CompraViewModal({ compraId, open, onClose, showDocumentActions = false }: Props) {
+export function CompraViewModal({ compraId, open, onClose, showDocumentActions = false, extra }: Props) {
   const { data: compra, isLoading } = useCompra(compraId ?? undefined);
   const { view, download } = useDocumentActions();
   const [documentLoading, setDocumentLoading] = useState(false);
@@ -247,7 +251,7 @@ export function CompraViewModal({ compraId, open, onClose, showDocumentActions =
                     <h2 className="text-base font-semibold text-slate-900 sm:text-lg">Visualizar compra</h2>
                     {compra && <p className="mt-0.5 break-words text-sm font-medium text-slate-600">{formatFornecedor(compra)}</p>}
                   </div>
-                  {compra && <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${compra.status === "FECHADA" ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{compra.status}</span>}
+                  {compra && <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${compra.status === "FECHADA" ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{enumLabel(compra.status)}</span>}
                 </div>
                 {compra && (
                   <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -256,7 +260,7 @@ export function CompraViewModal({ compraId, open, onClose, showDocumentActions =
                     <span className="min-w-0 break-all">Placa {formatText(compra.placa)}</span>
                   </div>
                 )}
-                <p className="mt-2 break-all text-[10px] text-slate-400">Compra ID: {compraId}</p>
+                <Link href={`/cargas/${compraId}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-800 underline">Ver carga, vendas e perdas relacionadas →</Link>
               </div>
             ) : (
             <div className="p-6 border-b">
@@ -436,6 +440,7 @@ export function CompraViewModal({ compraId, open, onClose, showDocumentActions =
                       wide
                     />
                   </InfoSection>
+                  {extra}
                 </div>
               )}
             </div>
@@ -462,6 +467,7 @@ export function CompraViewModal({ compraId, open, onClose, showDocumentActions =
                 type="button"
                 onClick={onClose}
                 className={showDocumentActions ? "min-h-11 w-full rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:w-auto" : `
+                  min-h-11
                   px-4
                   py-2
 

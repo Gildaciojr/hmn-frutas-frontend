@@ -17,6 +17,7 @@ function useInvalidateVendas() {
 
   return async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['relatorio-producao'] }),
       queryClient.invalidateQueries({
         queryKey: ["vendas"],
       }),
@@ -36,6 +37,9 @@ function useInvalidateVendas() {
       queryClient.invalidateQueries({
         queryKey: ["estoque-resumo"],
       }),
+      ...["vendas-relatorio", "compras-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "clientes-resumo", "relatorios-parceiros", "fornecedor-historico", "fornecedor-resumo", "fornecedor-financeiro", "vendas-dashboard"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] }),
+      ),
     ]);
   };
 }

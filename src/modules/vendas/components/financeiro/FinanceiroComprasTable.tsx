@@ -1,7 +1,11 @@
 "use client";
+import { formatOperationalDate } from "@/shared/utils/report-period";
 
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
+import { TitulosFinanceiros } from "./FinanceiroDetalhes";
+import { FinanceListState, FinanceToolbar, LoadMore } from "./FinanceToolbar";
+import { SITUACAO_META, proximoVencimento, situacoesDosTitulos, useFinanceList } from "./finance-list";
 
 import { useCompras } from "@/modules/compras/hooks/useCompras";
 import { CompraViewModal } from "@/modules/compras/components/CompraViewModal";
@@ -16,7 +20,7 @@ function formatCurrency(value: number | string) {
 }
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString("pt-BR");
+  return formatOperationalDate(date);
 }
 
 function getCompraDocumentFilename(compra: {
@@ -77,8 +81,18 @@ function getCompraMeta(desconto: number, custoPorKg: number) {
   };
 }
 
+type CompraListada = ReturnType<typeof useCompras>["compras"][number];
+
+function textosDaCompra(compra: CompraListada) {
+  return [compra.fornecedor?.nome, compra.fornecedor?.sobrenome, compra.cliente?.nome, compra.clienteNomeSnapshot, compra.numeroFolha, compra.placa];
+}
+
+function situacoesDaCompra(compra: CompraListada) {
+  return situacoesDosTitulos(compra.transacoes ?? [], compra.status === "CANCELADA");
+}
+
 export function FinanceiroComprasTable() {
-  const { compras, loading } = useCompras();
+  const { compras, loading, error, refetch } = useCompras();
   const { view, print } = useDocumentActions();
   const [compraSelecionada, setCompraSelecionada] = useState<string | null>(
     null,
@@ -159,9 +173,22 @@ export function FinanceiroComprasTable() {
     });
   }, [compras]);
 
+  const lista = useFinanceList(comprasProcessadas, textosDaCompra, situacoesDaCompra);
+  const compraDetalhe = compras.find((compra) => compra.id === compraSelecionada);
+
   return (
     <>
       <div className="space-y-4">
+      <FinanceToolbar
+        rotuloBusca="Buscar fornecedor, folha ou placa"
+        busca={lista.busca}
+        onBusca={lista.setBusca}
+        situacao={lista.situacao}
+        onSituacao={lista.setSituacao}
+        exibidos={lista.visiveis.length}
+        total={lista.filtrados.length}
+      />
+      <FinanceListState erro={Boolean(error)} vazioFiltrado={!loading && compras.length > 0 && lista.filtrados.length === 0} onRetry={() => void refetch()} />
       {compraRomaneio && (
         <RomaneioShareActions
           key={`${compraRomaneio.id}-${compraRomaneio.updatedAt}`}
@@ -220,7 +247,7 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center gap-2">
               <div className="w-1 h-4 rounded-full bg-[color:var(--brand)]" />
 
-              <span className="text-[10px] uppercase tracking-[0.20em] text-[color:var(--muted-soft)]">
+              <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                 Financeiro
               </span>
             </div>
@@ -236,7 +263,7 @@ export function FinanceiroComprasTable() {
               {compras.length}
             </p>
 
-            <p className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
               registros
             </p>
           </div>
@@ -289,15 +316,15 @@ export function FinanceiroComprasTable() {
                 className="
                   w-1 h-4 rounded-full
 
-                  bg-indigo-500
+                  bg-emerald-500
 
-                  shadow-[0_0_12px_rgba(99,102,241,0.55)]
+                  shadow-[0_0_12px_rgba(4,120,87,0.55)]
                 "
               />
 
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
                   tracking-[0.16em]
@@ -315,10 +342,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -333,10 +360,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -351,10 +378,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -369,10 +396,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -387,10 +414,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -405,10 +432,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center justify-start">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -423,10 +450,10 @@ export function FinanceiroComprasTable() {
             <div className="flex items-center justify-end">
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-semibold
                   uppercase
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -478,7 +505,7 @@ export function FinanceiroComprasTable() {
           {/* ROWS */}
           {/* ============================================= */}
           {!loading &&
-            comprasProcessadas.map((compra, i) => {
+            lista.visiveis.map((compra, i) => {
               const meta = getCompraMeta(
                 compra.descontoFinanceiro,
                 compra.custoPorKgReal,
@@ -496,7 +523,7 @@ export function FinanceiroComprasTable() {
                     y: 0,
                   }}
                   transition={{
-                    delay: i * 0.015,
+                    delay: Math.min(i, 20) * 0.015,
                   }}
                   whileHover={{
                     y: -1,
@@ -543,12 +570,24 @@ export function FinanceiroComprasTable() {
                         "Sem fornecedor"}
                     </span>
 
-                    <span className="text-[10px] text-[color:var(--muted-soft)]">
+                    <span className="text-[11px] text-[color:var(--muted-soft)]">
                       {formatDate(compra.createdAt)}
+                      {compra.numeroFolha ? ` · folha ${compra.numeroFolha}` : ""}
+                    </span>
+
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {situacoesDaCompra(compra).map((situacao) => (
+                        <span key={situacao} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${SITUACAO_META[situacao].className}`}>
+                          {SITUACAO_META[situacao].label}
+                        </span>
+                      ))}
+                      {proximoVencimento(compra.transacoes ?? []) && (
+                        <span className="text-[11px] text-[color:var(--muted)]">vence {formatDate(proximoVencimento(compra.transacoes ?? []) ?? "")}</span>
+                      )}
                     </span>
 
                     {compra.usuarioResponsavelNome && (
-                      <span className="text-[10px] text-[color:var(--muted-soft)]">
+                      <span className="text-[11px] text-[color:var(--muted-soft)]">
                         Por: {compra.usuarioResponsavelNome}
                       </span>
                     )}
@@ -557,7 +596,7 @@ export function FinanceiroComprasTable() {
                   {/* ===================================== */}
                   {/* KG */}
                   {/* ===================================== */}
-                  <div className="relative z-10 flex justify-between lg:block">
+                  <div className="relative z-10 hidden lg:block">
                     <span className="text-[11px] text-[color:var(--muted-soft)] lg:hidden font-medium">
                       {Number(compra.kgLiquido).toLocaleString("pt-BR")}
                     </span>
@@ -566,7 +605,7 @@ export function FinanceiroComprasTable() {
                   {/* ===================================== */}
                   {/* CAMINHÕES */}
                   {/* ===================================== */}
-                  <div className="relative z-10 flex justify-between lg:block">
+                  <div className="relative z-10 hidden lg:block">
                     <span className="text-[11px] text-[color:var(--muted-soft)] lg:hidden font-medium">
                       {compra.caminhoes ?? "—"}
                     </span>
@@ -575,7 +614,7 @@ export function FinanceiroComprasTable() {
                   {/* ===================================== */}
                   {/* BRUTO */}
                   {/* ===================================== */}
-                  <div className="relative z-10 flex justify-between lg:block">
+                  <div className="relative z-10 hidden lg:block">
                     <span className="text-[11px] text-[color:var(--muted-soft)] lg:hidden font-medium">
                       {formatCurrency(compra.valorBruto)}
                     </span>
@@ -584,7 +623,7 @@ export function FinanceiroComprasTable() {
                   {/* ===================================== */}
                   {/* DESCONTO */}
                   {/* ===================================== */}
-                  <div className="relative z-10 flex justify-between lg:block">
+                  <div className="relative z-10 hidden lg:block">
                     {compra.descontoFinanceiro > 0 ? (
                       <span className="text-[11px] text-[color:var(--muted-soft)] lg:hidden font-medium text-red-500">
                         - {formatCurrency(compra.descontoFinanceiro)}
@@ -604,7 +643,7 @@ export function FinanceiroComprasTable() {
                       {formatCurrency(compra.valorTotal)}
                     </span>
 
-                    <span className="text-[10px] flex justify-between lg:block text-[color:var(--muted-soft)]">
+                    <span className="text-[11px] flex justify-between lg:block text-[color:var(--muted-soft)]">
                       {formatCurrency(compra.custoPorKgReal)}
                       /kg
                     </span>
@@ -624,7 +663,7 @@ export function FinanceiroComprasTable() {
                         rounded-full
 
                         text-[11px]
-                        sm:text-[9px]
+                        sm:text-[10.5px]
                         
                         font-medium
 
@@ -660,8 +699,9 @@ export function FinanceiroComprasTable() {
                       type="button"
                       onClick={() => handleView(compra.id)}
                       className="
-                        h-7
-                        sm:h-6
+                        min-h-11
+                        min-w-11
+                        sm:min-h-9
 
                         px-2.5
                         sm:px-2
@@ -695,8 +735,9 @@ export function FinanceiroComprasTable() {
                         void handlePdf(compra);
                       }}
                       className="
-                        h-7
-                        sm:h-6
+                        min-h-11
+                        min-w-11
+                        sm:min-h-9
 
                         px-2.5
                         sm:px-2
@@ -730,8 +771,9 @@ export function FinanceiroComprasTable() {
                         void handlePrint(compra);
                       }}
                       className="
-                        h-7
-                        sm:h-6
+                        min-h-11
+                        min-w-11
+                        sm:min-h-9
 
                         px-2.5
                         sm:px-2
@@ -762,7 +804,7 @@ export function FinanceiroComprasTable() {
                     <button
                       type="button"
                       onClick={() => setRomaneioCompraId(compra.id)}
-                      className="min-h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 sm:min-h-8"
+                      className="min-h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 sm:min-h-9"
                     >
                       Romaneio
                     </button>
@@ -773,6 +815,8 @@ export function FinanceiroComprasTable() {
 
           {/* ============================================= */}
           {/* EMPTY */}
+          <LoadMore restantes={lista.restantes} onClick={lista.carregarMais} />
+
           {/* ============================================= */}
           {!loading && compras.length === 0 && (
             <div
@@ -822,6 +866,7 @@ export function FinanceiroComprasTable() {
         compraId={compraSelecionada}
         open={modalAberto}
         onClose={handleCloseView}
+        extra={compraDetalhe ? <TitulosFinanceiros titulos={compraDetalhe.transacoes ?? []} /> : undefined}
       />
     </>
   );

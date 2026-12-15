@@ -1,0 +1,85 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { getClientes, type Cliente } from "@/modules/clientes/services/clientes.service";
+import { SmartSelect } from "@/shared/components/SmartSelect";
+import { formatWeightBR } from "@/shared/utils/decimal-input";
+import { initialSaleTotals, type InitialSaleDraft } from "../initial-sale";
+
+export const money = (value: number) => (Number.isFinite(value) ? value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—");
+export const weight = (value: number) => (Number.isFinite(value) ? `${formatWeightBR(value)} kg` : "—");
+
+export function useWizardClients(enabled: boolean) {
+  return useQuery<Cliente[]>({ queryKey: ["clientes"], queryFn: getClientes, staleTime: 15_000, refetchOnWindowFocus: false, enabled });
+}
+
+export function WizardField({ label, value, onChange, unit, inputMode = "decimal", type = "text", hint }: {
+  label: string; value: string; onChange: (value: string) => void; unit?: string;
+  inputMode?: "decimal" | "numeric" | "text" | "tel"; type?: "text" | "date"; hint?: string;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[12px] font-semibold text-[color:var(--muted)]">{label}</span>
+      <span className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 focus-within:border-[color:var(--brand)]">
+        <input aria-label={label} type={type} inputMode={inputMode} value={value} onChange={(event) => onChange(event.target.value)} className="h-11 w-full min-w-0 bg-transparent text-[16px] font-semibold outline-none" />
+        {unit && <span className="shrink-0 text-[13px] text-[color:var(--muted)]">{unit}</span>}
+      </span>
+      {hint && <span className="mt-1 block text-[11px] text-[color:var(--muted)]">{hint}</span>}
+    </label>
+  );
+}
+
+export function Segmented<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1 text-[12px] font-semibold text-[color:var(--muted)]">{label}</legend>
+      <div className="flex gap-1 rounded-xl bg-[color:var(--surface-200)] p-1">
+        {options.map((option) => (
+          <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}
+            className={`min-h-11 flex-1 rounded-lg px-2 text-[13px] font-semibold transition ${value === option.value ? "bg-white text-[color:var(--foreground)] shadow-sm" : "text-[color:var(--muted)]"}`}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
+  draft: InitialSaleDraft; onChange: (patch: Partial<InitialSaleDraft>) => void; compraKgBruto: number;
+}) {
+  const clients = useWizardClients(draft.ativa);
+  const totals = initialSaleTotals(draft);
+  return (
+    <section data-step="3" aria-label="Venda inicial" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-3 sm:p-4">
+      <Segmented label="Esta carga já tem venda?" value={draft.ativa ? "sim" : "nao"}
+        options={[{ value: "nao", label: "Só a compra" }, { value: "sim", label: "Vender agora" }]}
+        onChange={(value) => onChange({ ativa: value === "sim" })} />
+      {!draft.ativa && <p className="text-[13px] text-[color:var(--muted)]">A carga entra no estoque e pode ser vendida depois, inteira ou em partes.</p>}
+      {draft.ativa && (
+        <>
+          <div>
+            <span className="mb-1 block text-[12px] font-semibold text-[color:var(--muted)]">Cliente</span>
+            <SmartSelect label="Cliente" placeholder="Buscar cliente" loading={clients.isFetching} error={clients.isError} onRetry={() => void clients.refetch()} onOpen={() => void clients.refetch()}
+              selectedId={draft.clienteId || undefined} emptyText="Cliente não encontrado"
+              options={(clients.data ?? []).map((client) => ({ id: client.id, title: client.nome, detail: [client.telefone, client.cidade].filter(Boolean).join(" · ") || undefined, badge: client.tipoCliente === "PESSOA_JURIDICA" ? "PJ" : "PF", keywords: [client.proprietarioNome, client.nomeFantasia, client.telefone] }))}
+              onSelect={(clienteId) => onChange({ clienteId })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <WizardField label="Peso da venda" unit="kg" value={draft.pesoBruto} onChange={(pesoBruto) => onChange({ pesoBruto })} hint={compraKgBruto > 0 ? `Carga: ${weight(compraKgBruto)}` : undefined} />
+            <WizardField label="Frutas da venda" inputMode="numeric" value={draft.quantidadeFrutas} onChange={(quantidadeFrutas) => onChange({ quantidadeFrutas })} />
+            <WizardField label="Preço de venda por kg" unit="R$" value={draft.preco} onChange={(preco) => onChange({ preco })} />
+            <WizardField label="Desconto do cliente" unit="kg" value={draft.pesoDesconto} onChange={(pesoDesconto) => onChange({ pesoDesconto })} />
+            <WizardField label="Vencimento (opcional)" type="date" inputMode="text" value={draft.vencimento} onChange={(vencimento) => onChange({ vencimento })} />
+          </div>
+          <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[color:var(--surface-100)] p-3 text-[13px]">
+            <div><dt className="text-[color:var(--muted)]">Peso líquido do cliente</dt><dd className="font-semibold">{weight(totals.pesoLiquido)}</dd></div>
+            <div><dt className="text-[color:var(--muted)]">Valor da mercadoria</dt><dd className="font-semibold">{money(totals.mercadoria)}</dd></div>
+          </dl>
+        </>
+      )}
+    </section>
+  );
+}

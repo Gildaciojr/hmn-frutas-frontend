@@ -1,4 +1,5 @@
 "use client";
+import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
 import { useMemo, useState } from "react";
 
@@ -13,6 +14,7 @@ import { FornecedorModal } from "./FornecedorModal";
 import { FornecedorFinanceiroModal } from "./FornecedorFinanceiroModal";
 
 import type { Fornecedor } from "../services/fornecedores.service";
+import { matchesSearch } from "@/shared/utils/search-match";
 
 ////////////////////////////////////////////////////////////
 // HELPERS
@@ -148,8 +150,8 @@ duration-200
   transition-all
   duration-300
 
-  hover:border-indigo-200
-  hover:bg-indigo-50/70
+  hover:border-emerald-200
+  hover:bg-emerald-50/70
 "
           >
             <Building2 size={14} />
@@ -194,7 +196,9 @@ export function FornecedoresTable() {
   // QUERY
   ////////////////////////////////////////////////////////////
 
-  const { fornecedores, loading } = useFornecedores();
+  const { fornecedores: todosFornecedores, loading } = useFornecedores(true);
+  const [situacaoCadastro,setSituacaoCadastro]=useState<SituacaoCadastro>('ATIVOS');
+  const fornecedores=useMemo(()=>todosFornecedores.filter(f=>situacaoCadastro==='TODOS'||(f.ativo!==false)===(situacaoCadastro==='ATIVOS')),[todosFornecedores,situacaoCadastro]);
 
   ////////////////////////////////////////////////////////////
   // SEARCH
@@ -215,19 +219,19 @@ export function FornecedoresTable() {
   ////////////////////////////////////////////////////////////
 
   const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
-    if (!term) {
+    if (!search.trim()) {
       return fornecedores;
     }
 
-    return fornecedores.filter((fornecedor) => {
-      return (
-        fornecedor.nome.toLowerCase().includes(term) ||
-        (fornecedor.sobrenome ?? "").toLowerCase().includes(term) ||
-        (fornecedor.telefone ?? "").toLowerCase().includes(term)
-      );
-    });
+    // Sem acentos, em qualquer ordem de palavras; telefone casa só pelos dígitos.
+    return fornecedores.filter((fornecedor) =>
+      matchesSearch(search, [
+        fornecedor.nome,
+        fornecedor.sobrenome,
+        fornecedor.telefone,
+        fornecedor.estado,
+      ]),
+    );
   }, [fornecedores, search]);
 
   ////////////////////////////////////////////////////////////
@@ -310,7 +314,7 @@ export function FornecedoresTable() {
 
               rounded-full
 
-              bg-indigo-500
+              bg-emerald-500
 
               shrink-0
             "
@@ -363,10 +367,12 @@ export function FornecedoresTable() {
       "
             />
 
+            <FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos fornecedores" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar fornecedor..."
+              aria-label="Buscar fornecedor"
               className="
         w-full
 
@@ -392,9 +398,9 @@ export function FornecedoresTable() {
         transition-all
         duration-300
 
-        focus:border-indigo-300
+        focus:border-emerald-300
 
-        focus:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+        focus:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
 
         shadow-[0_4px_14px_rgba(15,23,42,0.04)]
         sm:shadow-none

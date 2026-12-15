@@ -308,6 +308,7 @@ export function FornecedorForm({
 
           <input
             {...register("telefone")}
+            inputMode="tel"
             className="
         w-full
 
@@ -680,15 +681,15 @@ export function FornecedorForm({
       text-[14px]
       font-medium
 
-      shadow-[0_6px_18px_rgba(99,102,241,0.14)]
-      sm:shadow-[0_10px_24px_rgba(99,102,241,0.18)]
+      shadow-[0_6px_18px_rgba(4,120,87,0.14)]
+      sm:shadow-[0_10px_24px_rgba(4,120,87,0.18)]
 
       transition-all
       duration-300
 
       sm:hover:translate-y-[-1px]
 
-      sm:hover:shadow-[0_14px_30px_rgba(99,102,241,0.24)]
+      sm:hover:shadow-[0_14px_30px_rgba(4,120,87,0.24)]
 
       disabled:opacity-50
     "

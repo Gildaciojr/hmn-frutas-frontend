@@ -1,3 +1,5 @@
+import { acordosDe } from "@/modules/documentos/acordos-relatorio";
+import { camposConsolidados, consolidarFinanceiro, type TituloLido, type TipoRelatorio } from "@/modules/documentos/cargas-report";
 import {
   collectReport,
   type ExportReport,
@@ -25,7 +27,7 @@ const filterLabels: Record<string, string> = {
   dataInicio: "De",
   dataFim: "Até",
 };
-function describeFilters(
+export function describeFilters(
   filters: SearchCompraParams | SearchVendaParams,
   partnerName?: string,
 ) {
@@ -59,7 +61,7 @@ export async function getComprasExport(
   const { items, summary } = await collectReport((page, pageSize) =>
     searchCompras({ ...applied, page, pageSize }),
   );
-  return {
+  const report: ExportReport = {
     name: "compras",
     title: "Relatório analítico de compras",
     filters: describeFilters({
@@ -115,6 +117,7 @@ export async function getComprasExport(
       item.status,
     ]),
   };
+  return anexarFinanceiro(report, "compras", items.map(item => ({ ...item, contraparteId: item.fornecedorId })));
 }
 export async function getVendasExport(
   filters: SearchVendaParams,
@@ -124,7 +127,7 @@ export async function getVendasExport(
   const { items, summary } = await collectReport((page, pageSize) =>
     searchVendas({ ...applied, page, pageSize }),
   );
-  return {
+  const report: ExportReport = {
     name: "vendas",
     title: "Relatório analítico de vendas",
     filters: describeFilters(
@@ -176,7 +179,19 @@ export async function getVendasExport(
       number(item.valorPorKg),
       number(item.valorTotal),
       item.status,
-      item.statusPagamento,
+      item.situacaoAcordo ?? item.statusPagamento,
     ]),
   };
+  return anexarFinanceiro(report, "vendas", items.map(item => ({ ...item, contraparteId: item.clienteId })));
+}
+
+async function anexarFinanceiro(report: ExportReport, tipo: TipoRelatorio, items: { id: string; contraparteId?: string | null; transacoes?: TituloLido[] }[]): Promise<ExportReport> {
+  const acordos = await acordosDe(items);
+  if (!acordos.length) return report;
+  const c = consolidarFinanceiro(tipo, items, acordos);
+  const total = report.metrics.find(m => m.label === "Valor líquido" || m.label === "Valor líquido vendido")?.value ?? 0;
+  return { ...report, financeiro: { titulo: "Fechamento financeiro consolidado — sem rateio", linhas: [
+    ...camposConsolidados(total,c),
+    ...c.acordos.flatMap(a => [[`Acordo ${a.id}`, `${a.situacao} — ${a.escopo === "PARCIAL" ? "Inclui títulos fora do filtro; valores consolidados excluídos deste total" : a.escopo === "REVERTIDO" ? "Revertido; saldos originais preservados" : "Integralmente incluído uma única vez"}`], ...a.valores, ["Acesso ao acordo completo", a.acesso]])
+  ] } };
 }

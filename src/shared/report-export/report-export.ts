@@ -9,6 +9,7 @@ export interface ExportReport {
   metrics: { label: string; value: number; unit?: "currency" | "kg" }[];
   columns: { label: string; width: number; numeric?: boolean }[];
   rows: ReportCell[][];
+  financeiro?: { titulo: string; linhas: ReportCell[][] };
 }
 interface ReportPage<T, S> {
   items: T[];
@@ -89,7 +90,7 @@ export function createCsv(report: ExportReport): string {
   assertRows(report);
   return (
     "\uFEFF" +
-    [report.columns.map((column) => column.label), ...report.rows]
+    [report.columns.map((column) => column.label), ...report.rows, ...(report.financeiro ? [[], [report.financeiro.titulo], ...report.financeiro.linhas] : [])]
       .map((row) => row.map(csvCell).join(";"))
       .join("\r\n")
   );
@@ -119,6 +120,11 @@ export async function createWorkbook(report: ExportReport) {
     sheet,
     report.name === "compras" ? "Compras" : "Vendas",
   );
+  if (report.financeiro) {
+    const sheet = XLSX.utils.aoa_to_sheet([[report.financeiro.titulo], ...report.financeiro.linhas]);
+    sheet["!cols"] = [{ wch: 60 }, { wch: 85 }];
+    XLSX.utils.book_append_sheet(workbook, sheet, "Fechamento financeiro");
+  }
   return workbook;
 }
 export async function createPdf(report: ExportReport) {
@@ -205,6 +211,11 @@ export async function createPdf(report: ExportReport) {
       }
     },
   });
+  if (report.financeiro) {
+    doc.addPage();
+    doc.setFontSize(13); doc.setTextColor(22,101,52); doc.text("Fechamento financeiro consolidado",12,16);
+    autoTable(doc, { startY:24, margin:{left:12,right:12,top:22,bottom:15}, head:[["Descrição", "Valor / referência"]], body:report.financeiro.linhas, styles:{fontSize:9,cellPadding:2,overflow:"linebreak"}, headStyles:{fillColor:[22,101,52]}, columnStyles:{0:{cellWidth:90}} });
+  }
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page);

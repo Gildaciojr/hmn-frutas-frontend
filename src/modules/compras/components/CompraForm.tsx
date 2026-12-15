@@ -1,6 +1,11 @@
 "use client";
+import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
+import { parseDecimalInput, parseOptionalDecimalInput } from "@/shared/utils/decimal-input";
+import { purchaseCommercialRevision } from "@/shared/utils/commercial-revision";
+import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
+import { CommercialConfirmation } from "@/shared/components/CommercialConfirmation";
 
 import type {
   CreateCompraPayload,
@@ -31,7 +36,8 @@ function formatCurrencyInput(value: string): string {
     return "";
   }
 
-  const digits = value.replace(/\D/g, "");
+  const digits = moneyInputDigits(value);
+  if (digits === null) return value;
 
   const numeric = Number(digits) / 100;
 
@@ -42,6 +48,10 @@ function formatCurrencyInput(value: string): string {
 }
 
 export interface CompraFormValues {
+  confirmacaoComercial?: ConfirmacaoComercial;
+  valorTotalAnterior?: number;
+  icmsNoCalculo?: boolean;
+  icmsOutrosAnterior?: string;
   fornecedorId: string;
 
   fazendaFornecedorId: string;
@@ -49,6 +59,7 @@ export interface CompraFormValues {
   safra: string;
 
   dataCompra: string;
+  vencimento?: string;
 
   modeloCaminhao: ModeloCaminhao;
 
@@ -98,6 +109,7 @@ export type CompraFormChangeHandler = <K extends keyof CompraFormValues>(
 
 interface CompraFormProps {
   mode: "create" | "edit";
+  originalValues?: CompraFormValues;
 
   values: CompraFormValues;
 
@@ -112,35 +124,22 @@ interface CompraFormProps {
 
 export function CompraForm({
   mode,
+  originalValues,
   values,
   loading,
   submitLabel,
   onChange,
   onSubmit,
 }: CompraFormProps) {
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   ////////////////////////////////////////////////////////////
   // NORMALIZAÇÃO
   ////////////////////////////////////////////////////////////
 
   const parsed = useMemo(() => {
     const toNumber = (value: string): number => {
-      if (!value || !value.trim()) {
-        return 0;
-      }
-
-      const normalized = value
-        .trim()
-        .replace(/\s/g, "")
-        .replace(/\.(?=\d{3}(,|$))/g, "")
-        .replace(",", ".");
-
-      const parsed = Number(normalized);
-
-      if (Number.isNaN(parsed)) {
-        return 0;
-      }
-
-      return parsed;
+      return parseDecimalInput(value);
     };
 
     return {
@@ -148,15 +147,15 @@ export function CompraForm({
 
       quantidadeFrutas: toNumber(values.quantidadeFrutas),
 
-      precoKg: Number(values.precoKg.replace(/\D/g, "")) / 100,
+      precoKg: parseMoneyInput(values.precoKg),
 
-      despesas: Number(values.despesas.replace(/\D/g, "")) / 100,
+      despesas: parseMoneyInput(values.despesas),
 
-      icmsOutros: Number(values.icmsOutros.replace(/\D/g, "")) / 100,
+      icmsOutros: parseMoneyInput(values.icmsOutros),
 
-      descontoPercentualAplicado: toNumber(values.descontoPercentualAplicado),
+      descontoPercentualAplicado: parseOptionalDecimalInput(values.descontoPercentualAplicado),
 
-      descontoKgManual: toNumber(values.descontoKgManual),
+      descontoKgManual: parseOptionalDecimalInput(values.descontoKgManual),
 
       caminhoes: toNumber(values.caminhoes),
     };
@@ -197,23 +196,25 @@ export function CompraForm({
 
       descontoKgCalculado = parsed.kgBruto - (pesoParcial - descontoFixo);
 
-      descontoKgCalculado = Math.round(descontoKgCalculado);
+      descontoKgCalculado = Number(descontoKgCalculado.toFixed(2));
     }
 
     if (values.tipoDesconto === "PERCENTUAL") {
       descontoKgCalculado =
-        parsed.kgBruto * (parsed.descontoPercentualAplicado / 100);
+        Number((parsed.kgBruto * (parsed.descontoPercentualAplicado / 100)).toFixed(2));
     }
 
     if (values.tipoDesconto === "MANUAL_KG") {
-      descontoKgCalculado = parsed.descontoKgManual;
+      descontoKgCalculado = Number(parsed.descontoKgManual.toFixed(2));
     }
 
-    const kgLiquido = parsed.kgBruto - descontoKgCalculado;
+    const kgLiquido = Number((parsed.kgBruto - descontoKgCalculado).toFixed(2));
 
     const totalBruto = kgLiquido * parsed.precoKg;
 
-    const valorTotal = totalBruto - parsed.despesas;
+    // Registro antigo só passa a descontar o ICMS se o valor for informado de novo.
+    const aplicaIcms = mode !== "edit" || values.icmsNoCalculo || values.icmsOutros !== values.icmsOutrosAnterior;
+    const valorTotal = totalBruto - parsed.despesas - (aplicaIcms && parsed.icmsOutros > 0 ? parsed.icmsOutros : 0);
 
     return {
       mediaFruta,
@@ -222,37 +223,50 @@ export function CompraForm({
       totalBruto,
       valorTotal,
     };
-  }, [parsed, values]);
+  }, [parsed, values, mode]);
 
   ////////////////////////////////////////////////////////////
   // VALOR FINAL EFETIVO
   ////////////////////////////////////////////////////////////
 
   const valorFinalEfetivo = useMemo(() => {
+    if (mode === "edit") {
+      if (values.confirmacaoComercial === ConfirmacaoComercial.RECALCULAR) return calculo.valorTotal;
+      if (values.confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR) return parseMoneyInput(values.valorTotalManual);
+      return values.valorTotalAnterior ?? calculo.valorTotal;
+    }
     if (!values.editarValorFinal) {
       return calculo.valorTotal;
     }
 
     const parsedManual =
-      Number(values.valorTotalManual.replace(/\D/g, "")) / 100;
+      parseMoneyInput(values.valorTotalManual);
 
     if (parsedManual > 0 && !Number.isNaN(parsedManual)) {
       return parsedManual;
     }
 
     return calculo.valorTotal;
-  }, [values.editarValorFinal, values.valorTotalManual, calculo.valorTotal]);
+  }, [mode, values.confirmacaoComercial, values.valorTotalAnterior, values.editarValorFinal, values.valorTotalManual, calculo.valorTotal]);
 
   ////////////////////////////////////////////////////////////
   // VALIDAÇÃO
   ////////////////////////////////////////////////////////////
 
+  const baseComercialAlterada = originalValues !== undefined && purchaseCommercialRevision(values) !== purchaseCommercialRevision(originalValues);
+
   const isValid =
+    ((mode === "edit" && !baseComercialAlterada) || (Number.isFinite(calculo.kgLiquido) && calculo.kgLiquido > 0 &&
+    Number.isFinite(calculo.descontoKgCalculado) && calculo.descontoKgCalculado >= 0)) &&
     values.fornecedorId.length > 0 &&
     values.fazendaFornecedorId.length > 0 &&
     parsed.kgBruto > 0 &&
-    parsed.quantidadeFrutas > 0 &&
+    Number.isInteger(parsed.quantidadeFrutas) && parsed.quantidadeFrutas > 0 &&
     parsed.precoKg > 0 &&
+    Number.isFinite(parsed.despesas) && Number.isFinite(parsed.icmsOutros) &&
+    Number.isFinite(parsed.kgBruto) &&
+    (!(baseComercialAlterada || (mode === "edit" && originalValues && values.valorTotalManual !== originalValues.valorTotalManual)) || values.confirmacaoComercial !== undefined) &&
+    (values.confirmacaoComercial !== ConfirmacaoComercial.NEGOCIAR || valorFinalEfetivo > 0) &&
     values.placa.trim().length > 0 &&
     values.dataCompra.trim().length > 0;
 
@@ -261,9 +275,12 @@ export function CompraForm({
   ////////////////////////////////////////////////////////////
 
   async function handleSubmit() {
-    if (!isValid) {
+    if (submittingRef.current || loading || !isValid) {
       return;
     }
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
 
     const payload: CreateCompraPayload = {
       fornecedorId: values.fornecedorId,
@@ -273,6 +290,8 @@ export function CompraForm({
       safra: values.safra.trim() || undefined,
 
       dataCompra: values.dataCompra,
+      vencimento: mode === "edit" && values.vencimento === originalValues?.vencimento
+        ? undefined : values.vencimento || null,
 
       controleInterno: values.controleInterno,
 
@@ -317,11 +336,16 @@ export function CompraForm({
       observacoes: values.observacoes,
     };
 
-    if (values.editarValorFinal) {
+    payload.confirmacaoComercial = values.confirmacaoComercial;
+    if ((mode === "create" && values.editarValorFinal) || values.confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR) {
       payload.valorTotal = valorFinalEfetivo;
     }
 
     await onSubmit(payload);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -350,6 +374,7 @@ export function CompraForm({
           </label>
 
           <FornecedorSelect
+            preservarId={values.fornecedorId || undefined}
             fornecedorSelecionadoId={values.fornecedorId}
             onSelectFornecedor={(fornecedor) => {
               onChange("fornecedorId", fornecedor.id);
@@ -373,6 +398,7 @@ export function CompraForm({
           </label>
 
           <FazendaSelect
+            preservarId={values.fazendaFornecedorId || undefined}
             fornecedorId={values.fornecedorId}
             fazendaSelecionadaId={values.fazendaFornecedorId}
             onSelectFazenda={(fazenda) => {
@@ -434,6 +460,12 @@ export function CompraForm({
           />
         </div>
 
+        <div>
+          <label className="mb-2 block text-sm font-medium">Vencimento (opcional)</label>
+          <input type="date" aria-label="Vencimento da compra" value={values.vencimento ?? ""}
+            onChange={(event) => onChange("vencimento", event.target.value)} className="h-11 w-full rounded-xl border px-3" />
+          <p className="mt-1 text-xs text-slate-600">Em branco: sem data de vencimento.</p>
+        </div>
         <div>
           <label className="mb-2 block text-sm font-medium">Nº Folha</label>
 
@@ -651,6 +683,8 @@ export function CompraForm({
             value={values.kgBruto}
             onChange={(value) => onChange("kgBruto", value)}
           />
+          <p className="mt-1 text-xs text-[color:var(--muted)]">pt-BR: 18.500 kg ou 18.500,75 kg. Use vírgula para frações.</p>
+          {values.kgBruto.trim() && !Number.isFinite(parsed.kgBruto) && <p role="alert" className="text-sm text-red-700">Peso inválido. Use o formato brasileiro, por exemplo 1.000,75.</p>}
         </div>
 
         <div>
@@ -775,7 +809,7 @@ export function CompraForm({
         font-medium
       "
           >
-            {calculo.descontoKgCalculado.toFixed(0)}
+            {calculo.descontoKgCalculado.toFixed(2)}
           </div>
         </div>
 
@@ -800,7 +834,7 @@ export function CompraForm({
         font-medium
       "
           >
-            {calculo.kgLiquido.toFixed(0)}
+            {calculo.kgLiquido.toFixed(2)}
           </div>
         </div>
       </div>
@@ -848,7 +882,7 @@ export function CompraForm({
           />
         </div>
 
-        {mode === "create" && (
+        {(mode === "create" || values.editarValorFinal) && (
           <div>
             <label className="mb-2 block text-sm font-medium">
               Valor Final Manual
@@ -862,6 +896,18 @@ export function CompraForm({
           </div>
         )}
       </div>
+
+      {mode === "edit" && (
+        <div className="space-y-2">
+        <CommercialConfirmation
+          value={values.confirmacaoComercial}
+          onChange={(value) => onChange("confirmacaoComercial", value)}
+          label="valor final da compra"
+        />
+        {baseComercialAlterada && values.confirmacaoComercial === undefined &&
+          <p role="status" className="text-sm text-amber-700">Dados comerciais alterados. Escolha a confirmação para habilitar o salvamento.</p>}
+        </div>
+      )}
 
       {mode === "create" && (
         <div
@@ -926,7 +972,7 @@ export function CompraForm({
       <button
         type="button"
         onClick={handleSubmit}
-        disabled={!isValid || loading}
+        disabled={!isValid || loading || submitting}
         className="
     px-5
     py-3
@@ -940,7 +986,7 @@ export function CompraForm({
     disabled:opacity-50
   "
       >
-        {submitLabel}
+        {submitting ? "Salvando..." : submitLabel}
       </button>
     </div>
   );
@@ -1027,24 +1073,28 @@ function Input({
 
   const isIntegerField =
     !isMoneyField &&
-    (normalizedLabel.includes("kg") ||
-      normalizedLabel.includes("quantidade") ||
+    (normalizedLabel.includes("quantidade") ||
       normalizedLabel.includes("qtd") ||
       normalizedLabel.includes("caminhões") ||
       normalizedLabel.includes("folha"));
+
+  const isFruitCount = normalizedLabel.includes("qtd") || normalizedLabel.includes("quantidade");
 
   const displayValue =
     type === "date"
       ? value
       : isMoneyField
         ? formatCurrencyInput(value)
-        : isIntegerField
+        : isIntegerField && !isFruitCount
           ? formatIntegerBR(value)
           : value;
 
   return (
     <input
       type={type}
+      aria-label={label}
+      aria-invalid={isMoneyField && moneyInputDigits(value) === null}
+      inputMode={type === "date" ? undefined : isIntegerField ? "numeric" : "decimal"}
       value={displayValue}
       disabled={disabled}
       placeholder={placeholder}
@@ -1061,10 +1111,15 @@ function Input({
         }
 
         if (isMoneyField) {
-          raw = raw.replace(/\D/g, "");
+          raw = normalizeMoneyEdit(raw, value, event.nativeEvent);
 
           onChange(raw);
 
+          return;
+        }
+
+        if (isFruitCount) {
+          onChange(raw);
           return;
         }
 

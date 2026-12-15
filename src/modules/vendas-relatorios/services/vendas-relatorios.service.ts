@@ -20,6 +20,9 @@ export interface SearchVendaParams {
   pageSize?: number;
 }
 export interface VendaRelatorioItem {
+  transacoes?: import("@/modules/documentos/cargas-report").TituloLido[];
+  situacaoAcordo?: string;
+  acordoReferenciaId?: string;
   id: string;
   clienteId: string | null;
   cliente: { id: string; nome: string } | null;

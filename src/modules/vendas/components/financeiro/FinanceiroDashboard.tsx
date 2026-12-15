@@ -1,5 +1,6 @@
 "use client";
 
+import { ShoppingCart,Truck,ArrowLeftRight,FileText,type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
@@ -9,10 +10,13 @@ import { useFinanceiroModalStore } from "@/core/stores/useFinanceiroModalStore";
 
 import { AdminOperacoesResumo } from "../AdminOperacoesResumo";
 import { FinanceiroVendasTable } from "./FinanceiroVendasTable";
+import { CaixaPeriodoChart } from "./CaixaPeriodoChart";
 import { FinanceiroComprasTable } from "./FinanceiroComprasTable";
 import { RelatorioProducao } from "./RelatorioProducao";
 
 type FinanceiroTab = "vendas" | "compras" | "fluxo" | "producao";
+
+const FINANCEIRO_TABS:readonly {id:FinanceiroTab;label:string;icon:LucideIcon}[]=[{id:"vendas",label:"A receber",icon:ShoppingCart},{id:"compras",label:"A pagar",icon:Truck},{id:"fluxo",label:"Caixa realizado",icon:ArrowLeftRight},{id:"producao",label:"Produção",icon:FileText}];
 
 export function FinanceiroDashboard() {
   const [tab, setTab] = useState<FinanceiroTab>("vendas");
@@ -43,18 +47,18 @@ export function FinanceiroDashboard() {
             className="
     flex
     items-center
-    justify-between
+    justify-start
 
-    gap-2
+    gap-3
   "
           >
             <div
               className="
                 w-10 h-10 rounded-[20px]
-                bg-gradient-to-br from-purple-400 to-indigo-600
+                bg-gradient-to-br from-emerald-500 to-emerald-700
                 flex items-center justify-center
                 text-white text-sm
-                shadow-[0_10px_24px_rgba(99,102,241,0.18)]
+                shadow-[0_10px_24px_rgba(4,120,87,0.18)]
               "
             >
               ↗
@@ -92,40 +96,33 @@ export function FinanceiroDashboard() {
 
           {/* ================= TABS ================= */}
           <div className="px-3 py-2">
-            <div className="flex items-center gap-1 relative overflow-x-auto pb-1">
-              {(
-                [
-                  { id: "vendas", label: "Vendas", icon: "🛒" },
-                  { id: "compras", label: "Compras", icon: "🚚" },
-                  { id: "fluxo", label: "Caixa realizado", icon: "↻" },
-                  { id: "producao", label: "Produção", icon: "📄" },
-                ] as {
-                  id: FinanceiroTab;
-                  label: string;
-                  icon: string;
-                }[]
-              ).map((item) => {
+            <div className="flex items-center gap-1 relative overflow-x-auto overscroll-x-contain snap-x rounded-[var(--radius-md)] bg-[color:var(--surface-200)] p-1">
+              {FINANCEIRO_TABS.map((item) => {
                 const active = tab === item.id;
 
                 return (
                   <button
                     key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    style={{ scrollSnapAlign: "start" }}
                     onClick={() => setTab(item.id)}
                     className={`
-                      relative flex items-center gap-1.5
-                      px-3 py-2
-                      text-[12px]
+                      relative flex shrink-0 items-center gap-1.5
+                      min-h-[44px] md:min-h-[38px]
+                      px-3.5 py-2
+                      text-[13px]
                       rounded-[var(--radius-sm)]
                       whitespace-nowrap
                       transition-all
                       ${
                         active
-                          ? "text-[color:var(--foreground)]"
+                          ? "bg-white text-[color:var(--brand)] shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
                           : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
                       }
                     `}
                   >
-                    <span className="text-[11px] opacity-80">{item.icon}</span>
+                    <item.icon size={15} aria-hidden="true"/>
                     <span className="font-medium">{item.label}</span>
 
                     {active && (
@@ -150,52 +147,20 @@ export function FinanceiroDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3">
               <div className="space-y-0.5">
                 <h3 className="text-[16px] sm:text-[14px] font-semibold text-[color:var(--foreground)]">
-                  {tab === "vendas" && "Vendas"}
-                  {tab === "compras" && "Compras"}
+                  {tab === "vendas" && "Contas a receber"}
+                  {tab === "compras" && "Contas a pagar"}
                   {tab === "fluxo" && "Caixa realizado"}
                   {tab === "producao" && "Relatório de Produção"}
                 </h3>
 
                 <p className="text-[12px] sm:text-[11px] text-[color:var(--muted)]">
-                  {tab === "vendas" && "Histórico de vendas"}
-                  {tab === "compras" && "Controle de compras"}
+                  {tab === "vendas" && "Vendas e recebimentos"}
+                  {tab === "compras" && "Compras e pagamentos"}
                   {tab === "fluxo" && "Recebimentos e pagamentos realizados"}
                   {tab === "producao" && "Produção operacional por usuário"}
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                {(tab === "vendas" ||
-                  tab === "compras" ||
-                  tab === "fluxo" ||
-                  tab === "producao") && (
-                  <>
-                    <button
-                      className="
-                        flex items-center gap-1.5
-                        w-10 h-10
-
-                        sm:w-8
-
-                        sm:h-8
-
-                        justify-center
-
-                        text-[11px]
-                        rounded-[var(--radius-sm)]
-                        border border-[color:var(--border-soft)]
-                        bg-[color:var(--surface-100)]
-                        hover:border-[color:var(--border-strong)]
-                        hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)]
-                        active:scale-[0.98]
-                        transition
-                      "
-                    >
-                      ⚙
-                    </button>
-                  </>
-                )}
-              </div>
             </div>
 
             {/* ================= BODY ================= */}
@@ -226,7 +191,10 @@ export function FinanceiroDashboard() {
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                 >
-                  <AdminOperacoesResumo />
+                  <div className="space-y-3">
+                    <CaixaPeriodoChart />
+                    <AdminOperacoesResumo />
+                  </div>
                 </motion.div>
               )}
 
@@ -248,3 +216,4 @@ export function FinanceiroDashboard() {
     </>
   );
 }
+

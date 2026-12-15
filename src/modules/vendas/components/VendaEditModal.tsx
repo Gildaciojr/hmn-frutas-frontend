@@ -1,5 +1,6 @@
 "use client";
 
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { memo, useEffect, useRef, useState } from "react";
 
 import { AnimatePresence, motion } from "framer-motion";
@@ -27,6 +28,8 @@ export const VendaEditModal = memo(function VendaEditModal({
   open,
   onClose,
 }: Props) {
+  const [saving, setSaving] = useState(false);
+  const dialogRef = useModalFocus(open, () => { if (!saving) closeModal(); });
   const [ready, setReady] = useState(false);
 
   const [clientePreparado, setClientePreparado] = useState(false);
@@ -35,7 +38,7 @@ export const VendaEditModal = memo(function VendaEditModal({
 
   const previousClienteCapturedRef = useRef(false);
 
-  const { clientes, loading } = useClientes();
+  const { clientes, loading } = useClientes(true);
 
   const selecionarCliente = useClienteStore(
     (state) => state.selecionarCliente,
@@ -105,7 +108,10 @@ export const VendaEditModal = memo(function VendaEditModal({
     venda,
   ]);
 
-  function handleClose() {
+  function handleClose() { if (!saving) closeModal(); }
+
+  function closeModal() {
+    setSaving(false);
     if (previousClienteCapturedRef.current) {
       selecionarCliente(previousClienteRef.current);
     }
@@ -146,7 +152,7 @@ export const VendaEditModal = memo(function VendaEditModal({
             sm:p-4
           "
         >
-          <motion.div
+          <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Editar venda" tabIndex={-1}
             initial={{
               opacity: 0,
               scale: 0.98,
@@ -249,7 +255,8 @@ export const VendaEditModal = memo(function VendaEditModal({
                 <NovaVendaCard
                   mode="edit"
                   venda={venda}
-                  onSuccess={handleClose}
+                  onSuccess={closeModal}
+                  onSavingChange={setSaving}
                 />
               ) : (
                 <div

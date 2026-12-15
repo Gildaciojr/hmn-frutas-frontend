@@ -1,4 +1,5 @@
 import { api } from "@/core/http/api";
+import { guardedPayment } from "@/shared/utils/payment-recovery";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -131,11 +132,11 @@ export async function getFluxoFinanceiro(): Promise<FluxoFinanceiroItem[]> {
 export async function getPagamentosTransacao(
   transacaoId: string,
 ): Promise<PagamentoTransacaoItem[]> {
-  const response = await api.get<ApiResponse<PagamentoTransacaoItem[]>>(
+  const response = await api.get<ApiResponse<{pagamentos:PagamentoTransacaoItem[]}>>(
     `/financeiro/transacao/${transacaoId}/pagamentos`,
   );
 
-  return response.data.data;
+  return response.data.data.pagamentos;
 }
 
 ////////////////////////////////////////////////////////////
@@ -146,12 +147,7 @@ export async function registrarPagamentoFinanceiro(
   transacaoId: string,
   data: RegistrarPagamentoPayload,
 ) {
-  const response = await api.post<ApiResponse<unknown>>(
-    `/financeiro/transacao/${transacaoId}/pagamento`,
-    data,
-  );
-
-  return response.data.data;
+  return guardedPayment(`/financeiro/transacao/${transacaoId}/pagamento`, data);
 }
 
 ////////////////////////////////////////////////////////////

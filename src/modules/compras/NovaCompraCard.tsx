@@ -1,6 +1,20 @@
 "use client";
+import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
+import { operationalMessage } from "@/shared/utils/operational-message";
+import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
+import { acknowledgeResolvedCreation,
+  durableCreation, intentionSnapshot } from "@/shared/utils/durable-creation";
+import { PendingCreation } from "@/shared/components/PendingCreation";
+import { QuickActionTile } from "@/ui/dashboard/QuickActionTile";
+import { Truck } from "lucide-react";
+import Link from "next/link";
+import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, formatKgDisplay } from "@/ui/forms/FormSteps";
+import { resetDraftTracking } from "@/ui/layout/AppNavigation";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
+import { parseDecimalInput, parseOptionalDecimalInput } from "@/shared/utils/decimal-input";
 
-import { useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { getBusinessTodayYmd } from "@/shared/utils/report-period";
 
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,9 +30,20 @@ import { FazendaForm } from "@/modules/fornecedores/components/FazendaForm";
 import { useFazendasFornecedor } from "@/modules/fornecedores/hooks/useFornecedores";
 
 import { useCompras } from "./hooks/useCompras";
+import { useQueryClient } from "@tanstack/react-query";
+import { emptyInitialSale, initialSalePending, initialSaleTotals, type InitialSaleDraft } from "./initial-sale";
+import { Segmented, VendaInicialStep, WizardField, money, useWizardClients, weight } from "./components/VendaInicialStep";
 import { RomaneioShareActions, type RomaneioShareActionsProps } from "@/shared/components/RomaneioShareActions";
 
 import type { ModeloCaminhao, TipoDescontoCompra } from "./hooks/useCompras";
+
+const COMPRA_STEPS = [
+  { label: "Origem" },
+  { label: "Pesagem e compra" },
+  { label: "Venda" },
+  { label: "Frete e motorista" },
+  { label: "Revisão" },
+] as const;
 
 interface HttpErrorResponse {
   response?: {
@@ -54,7 +79,11 @@ export function NovaCompraCard() {
   // HOOKS
   ////////////////////////////////////////////////////////////
 
-  const { createCompra, creating } = useCompras();
+  const { createCompra, creating: mutationCreating } = useCompras();
+  const submissionRef = useRef(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const creating = mutationCreating || submitting;
 
   const { createFazenda, creating: creatingFazenda } = useFazendasFornecedor(
     fornecedor?.id,
@@ -65,8 +94,18 @@ export function NovaCompraCard() {
   ////////////////////////////////////////////////////////////
 
   const [open, setOpen] = useState(false);
+  // Etapa visual do modal (somente apresentação abaixo de 1280 px).
+  const [formStep, setFormStep] = useState(1);
+  const [venda, setVenda] = useState<InitialSaleDraft>(emptyInitialSale);
+  const queryClient = useQueryClient();
+  const patchVenda = useCallback((patch: Partial<InitialSaleDraft>) => setVenda((current) => ({ ...current, ...patch })), []);
+  const [stepBlocked, setStepBlocked] = useState(0);
 
+  const [compraRegistradaId, setCompraRegistradaId] = useState<string | null>(null);
   const [romaneioSalvo, setRomaneioSalvo] = useState<RomaneioShareActionsProps | null>(null);
+  // Preenchido quando compra e venda foram gravadas juntas.
+  const [romaneioVenda, setRomaneioVenda] = useState<RomaneioShareActionsProps | null>(null);
+  const [vendaGravada, setVendaGravada] = useState(false);
 
   ////////////////////////////////////////////////////////////
   /// FAZENDA
@@ -82,6 +121,8 @@ export function NovaCompraCard() {
   const [dataCompra, setDataCompra] = useState<string>(
     getBusinessTodayYmd,
   );
+
+  const [vencimentoCompra, setVencimentoCompra] = useState("");
 
   const [numeroFolhaManual, setNumeroFolhaManual] = useState<boolean>(false);
 
@@ -181,6 +222,9 @@ export function NovaCompraCard() {
   // HANDLERS
   ////////////////////////////////////////////////////////////
   const handleOpen = useCallback(() => {
+    if (intentionSnapshot("/compras") === "CONFIRMADA") acknowledgeResolvedCreation("/compras");
+    if (intentionSnapshot("/operacoes/compra-venda") === "CONFIRMADA") acknowledgeResolvedCreation("/operacoes/compra-venda");
+    setFormStep(1);
     setOpen(true);
   }, []);
 
@@ -194,6 +238,9 @@ export function NovaCompraCard() {
   // NORMALIZAÇÃO
   ////////////////////////////////////////////////////////////
 
+  const dialogRef = useModalFocus(open, handleClose);
+  const wizardClients = useWizardClients(open && venda.ativa);
+
   const parsed = useMemo(() => {
     const toNumber = (value: string): number => {
       ////////////////////////////////////////////////////////////
@@ -201,32 +248,26 @@ export function NovaCompraCard() {
       ////////////////////////////////////////////////////////////
 
       if (!value || !value.trim()) {
-        return 0;
+        return Number.NaN;
       }
 
       ////////////////////////////////////////////////////////////
       // NORMALIZAÇÃO BR
       ////////////////////////////////////////////////////////////
 
-      const normalized = value
-        .trim()
-        .replace(/\s/g, "")
-        .replace(/\.(?=\d{3}(,|$))/g, "")
-        .replace(",", ".");
+      const normalized = value;
 
       ////////////////////////////////////////////////////////////
       // PARSE
       ////////////////////////////////////////////////////////////
 
-      const parsed = Number(normalized);
+      const parsed = parseDecimalInput(normalized);
 
       ////////////////////////////////////////////////////////////
       // FALLBACK
       ////////////////////////////////////////////////////////////
 
-      if (Number.isNaN(parsed)) {
-        return 0;
-      }
+      if (Number.isNaN(parsed)) return Number.NaN;
 
       return parsed;
     };
@@ -236,15 +277,15 @@ export function NovaCompraCard() {
 
       quantidadeFrutas: toNumber(quantidadeFrutas),
 
-      precoKg: Number(precoKg.replace(/\D/g, "")) / 100,
+      precoKg: parseMoneyInput(precoKg),
 
-      despesas: Number(despesas.replace(/\D/g, "")) / 100,
+      despesas: parseMoneyInput(despesas),
 
-      icmsOutros: Number(icmsOutros.replace(/\D/g, "")) / 100,
+      icmsOutros: parseMoneyInput(icmsOutros),
 
-      descontoPercentualAplicado: toNumber(descontoPercentualAplicado),
+      descontoPercentualAplicado: parseOptionalDecimalInput(descontoPercentualAplicado),
 
-      descontoKgManual: toNumber(descontoKgManual),
+      descontoKgManual: parseOptionalDecimalInput(descontoKgManual),
 
       caminhoes: toNumber(caminhoes),
     };
@@ -342,7 +383,7 @@ export function NovaCompraCard() {
       // ARREDONDAMENTO
       ////////////////////////////////////////////////////////
 
-      descontoKgCalculado = Math.round(descontoKgCalculado);
+      descontoKgCalculado = Number(descontoKgCalculado.toFixed(2));
     }
 
     //////////////////////////////////////////////////////////
@@ -351,7 +392,7 @@ export function NovaCompraCard() {
 
     if (tipoDesconto === "PERCENTUAL") {
       descontoKgCalculado =
-        parsed.kgBruto * (parsed.descontoPercentualAplicado / 100);
+        Number((parsed.kgBruto * (parsed.descontoPercentualAplicado / 100)).toFixed(2));
     }
 
     //////////////////////////////////////////////////////////
@@ -359,22 +400,23 @@ export function NovaCompraCard() {
     //////////////////////////////////////////////////////////
 
     if (tipoDesconto === "MANUAL_KG") {
-      descontoKgCalculado = parsed.descontoKgManual;
+      descontoKgCalculado = Number(parsed.descontoKgManual.toFixed(2));
     }
 
     //////////////////////////////////////////////////////////
     // PESO
     //////////////////////////////////////////////////////////
 
-    const kgLiquido = parsed.kgBruto - descontoKgCalculado;
+    const kgLiquido = Number((parsed.kgBruto - descontoKgCalculado).toFixed(2));
 
     //////////////////////////////////////////////////////////
     // FINANCEIRO
     //////////////////////////////////////////////////////////
 
-    const totalBruto = kgLiquido * parsed.precoKg;
+    const totalBruto = previewMoneyProduct(kgLiquido, parsed.precoKg);
 
-    const valorTotal = totalBruto - parsed.despesas;
+    // ICMS/outros informado é descontado do valor devido ao fornecedor.
+    const valorTotal = previewMoneyDifference(totalBruto, parsed.despesas, parsed.icmsOutros > 0 ? parsed.icmsOutros : 0);
 
     //////////////////////////////////////////////////////////
     // RESULTADO
@@ -403,11 +445,7 @@ export function NovaCompraCard() {
     //////////////////////////////////////////////////////////
 
     if (editarValorFinal) {
-      const parsedManual = Number(valorTotalManual.replace(/\D/g, "")) / 100;
-
-      if (!Number.isNaN(parsedManual) && parsedManual > 0) {
-        return parsedManual;
-      }
+      return parseMoneyInput(valorTotalManual);
     }
 
     //////////////////////////////////////////////////////////
@@ -422,9 +460,14 @@ export function NovaCompraCard() {
   ////////////////////////////////////////////////////////////
 
   const isValid =
+    Number.isFinite(calculo.kgLiquido) && calculo.kgLiquido > 0 &&
+    Number.isFinite(calculo.descontoKgCalculado) && calculo.descontoKgCalculado >= 0 &&
     parsed.kgBruto > 0 &&
-    parsed.quantidadeFrutas > 0 &&
+    Number.isInteger(parsed.quantidadeFrutas) && parsed.quantidadeFrutas > 0 &&
     parsed.precoKg > 0 &&
+    Number.isFinite(parsed.despesas) && parsed.despesas >= 0 && Number.isFinite(parsed.icmsOutros) && parsed.icmsOutros >= 0 &&
+    Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0 &&
+    (!editarValorFinal || (Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0)) &&
     !!placa &&
     !!dataCompra &&
     !!fornecedor &&
@@ -435,7 +478,13 @@ export function NovaCompraCard() {
   // SUBMIT
   ////////////////////////////////////////////////////////////
 
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled && new URLSearchParams(window.location.search).get("novaCompra") === "1") handleOpen(); });
+    return () => { cancelled = true; };
+  }, [handleOpen]);
   const handleSubmit = useCallback(async () => {
+    if (submissionRef.current) return;
     //////////////////////////////////////////////////////////
     // FORNECEDOR
     //////////////////////////////////////////////////////////
@@ -456,10 +505,13 @@ export function NovaCompraCard() {
     // VALIDAÇÃO
     //////////////////////////////////////////////////////////
 
-    if (!isValid) {
+    if (!isValid || initialSalePending(venda, parsed.kgBruto > 0 ? parsed.kgBruto : 0).length) {
       return;
     }
 
+    submissionRef.current = true;
+    setSubmissionError(null);
+    setSubmitting(true);
     try {
       const payload = {
         //////////////////////////////////////////////////////
@@ -477,6 +529,7 @@ export function NovaCompraCard() {
         safra: safra || undefined,
 
         dataCompra,
+        vencimento: vencimentoCompra || null,
 
         controleInterno,
 
@@ -531,6 +584,7 @@ export function NovaCompraCard() {
         icmsOutros: parsed.icmsOutros > 0 ? parsed.icmsOutros : undefined,
 
         valorTotal: editarValorFinal ? valorFinalEfetivo : undefined,
+        confirmacaoComercial: editarValorFinal ? ConfirmacaoComercial.NEGOCIAR : undefined,
 
         //////////////////////////////////////////////////////
         // LEGADO
@@ -545,9 +599,45 @@ export function NovaCompraCard() {
         observacoes,
       };
 
-      console.log("PAYLOAD FINAL:", payload);
-
-      const compraSalva = await createCompra(payload);
+      let compraSalva: { id: string; numeroFolha?: string | null };
+      if (venda.ativa) {
+        // Um único comando: o servidor grava compra, venda e títulos juntos, ou nada.
+        const vendaInicial = initialSaleTotals(venda);
+        const operacao = await durableCreation<{ id: string; compra: { id: string; numeroFolha: string | null }; venda: { id: string; numeroRomaneio: string | null; telefone: string | null } }>("/operacoes/compra-venda", {
+          compra: payload,
+          venda: {
+            clienteId: venda.clienteId,
+            dataVenda: dataCompra,
+            vencimento: venda.vencimento || undefined,
+            placa,
+            modeloCaminhao,
+            pesoBruto: vendaInicial.pesoBruto,
+            pesoDesconto: vendaInicial.pesoDesconto,
+            quantidadeFrutas: vendaInicial.frutas,
+            precoMelancia: vendaInicial.preco,
+            freteTotal: vendaInicial.frete,
+            tipoFrete: venda.tipoFrete,
+            icmsOutros: vendaInicial.icms > 0 ? vendaInicial.icms : undefined,
+          },
+        });
+        compraSalva = operacao.compra;
+        const cliente = wizardClients.data?.find((item) => item.id === venda.clienteId);
+        setRomaneioVenda(cliente ? {
+          documentUrl: `/romaneios/venda/${operacao.venda.id}/pdf`,
+          filename: `romaneio-${operacao.venda.id}.pdf`,
+          title: `Romaneio de venda ${operacao.venda.numeroRomaneio ?? operacao.venda.id}`,
+          destinatarioNome: cliente.nome,
+          destinatarioTelefone: operacao.venda.telefone?.trim() || cliente.telefone,
+          contexto: "VENDA",
+        } : null);
+        setVendaGravada(true);
+      } else {
+        compraSalva = await createCompra(payload);
+        setRomaneioVenda(null);
+        setVendaGravada(false);
+      }
+      void queryClient.invalidateQueries();
+      setCompraRegistradaId(compraSalva.id);
 
       setRomaneioSalvo({
         documentUrl: `/romaneios/compra/${compraSalva.id}/pdf`,
@@ -561,6 +651,7 @@ export function NovaCompraCard() {
       ////////////////////////////////////////////////////////
       // RESET
       ////////////////////////////////////////////////////////
+      resetDraftTracking();
 
       setSafra("");
 
@@ -605,6 +696,8 @@ export function NovaCompraCard() {
       setCaminhoes("1");
 
       setObservacoes("");
+      setVencimentoCompra("");
+      setVenda(emptyInitialSale);
 
       ////////////////////////////////////////////////////////
       // FORNECEDOR / FAZENDA
@@ -623,6 +716,7 @@ export function NovaCompraCard() {
         handleClose();
       }, 250);
     } catch (error: unknown) {
+      setSubmissionError(operationalMessage(error));
       ////////////////////////////////////////////////////////
       // HTTP ERROR
       ////////////////////////////////////////////////////////
@@ -635,84 +729,9 @@ export function NovaCompraCard() {
       } else {
         console.error("ERRO COMPLETO:", error);
       }
-
-      ////////////////////////////////////////////////////////
-      // PAYLOAD
-      ////////////////////////////////////////////////////////
-
-      console.log("PAYLOAD ENVIADO:", {
-        fornecedorId: fornecedor.id,
-        fazendaFornecedorId: fazenda.id,
-
-        //////////////////////////////////////////////////////
-        // IDENTIFICAÇÃO
-        //////////////////////////////////////////////////////
-
-        safra: safra || undefined,
-        dataCompra,
-
-        controleInterno,
-
-        qualidadeFruta: qualidadeFruta || undefined,
-
-        numeroFolha: numeroFolhaManual ? numeroFolha : undefined,
-
-        //////////////////////////////////////////////////////
-        // TRANSPORTE
-        //////////////////////////////////////////////////////
-
-        modeloCaminhao,
-        placa,
-
-        cargueiro: cargueiro || undefined,
-
-        motoristaNome: motoristaNome || undefined,
-
-        motoristaTelefone: motoristaTelefone || undefined,
-
-        //////////////////////////////////////////////////////
-        // PESAGEM
-        //////////////////////////////////////////////////////
-
-        kgBruto: parsed.kgBruto,
-        quantidadeFrutas: parsed.quantidadeFrutas,
-
-        //////////////////////////////////////////////////////
-        // DESCONTO
-        //////////////////////////////////////////////////////
-
-        tipoDesconto,
-
-        descontoPercentualAplicado:
-          tipoDesconto === "PERCENTUAL"
-            ? parsed.descontoPercentualAplicado
-            : undefined,
-
-        descontoKgManual:
-          tipoDesconto === "MANUAL_KG" ? parsed.descontoKgManual : undefined,
-
-        //////////////////////////////////////////////////////
-        // FINANCEIRO
-        //////////////////////////////////////////////////////
-
-        precoKg: parsed.precoKg,
-
-        despesas: parsed.despesas,
-
-        icmsOutros: parsed.icmsOutros > 0 ? parsed.icmsOutros : undefined,
-
-        //////////////////////////////////////////////////////
-        // LEGADO
-        //////////////////////////////////////////////////////
-
-        caminhoes: parsed.caminhoes,
-
-        //////////////////////////////////////////////////////
-        // OBS
-        //////////////////////////////////////////////////////
-
-        observacoes,
-      });
+    } finally {
+      submissionRef.current = false;
+      setSubmitting(false);
     }
   }, [
     fornecedor,
@@ -723,6 +742,7 @@ export function NovaCompraCard() {
 
     safra,
     dataCompra,
+    vencimentoCompra,
     numeroFolhaManual,
     numeroFolha,
 
@@ -743,260 +763,107 @@ export function NovaCompraCard() {
 
     parsed,
     valorFinalEfetivo,
+    editarValorFinal,
 
     createCompra,
     handleClose,
+    venda,
+    parsed,
+    queryClient,
   ]);
 
+
+  ////////////////////////////////////////////////////////////
+  // REVISÃO E PENDÊNCIAS (somente exibição; mesmas regras de isValid)
+  ////////////////////////////////////////////////////////////
+
+  const moedaRevisao = (valor: number) => (Number.isFinite(valor) ? `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—");
+
+  const revisaoCompra = [
+    { label: "Fornecedor", value: fornecedor?.nome ?? "—" },
+    { label: "Fazenda", value: fazenda?.nome ?? "—" },
+    { label: "Data", value: dataCompra ? dataCompra.split("-").reverse().join("/") : "—" },
+    { label: "Vencimento da compra", value: vencimentoCompra ? vencimentoCompra.split("-").reverse().join("/") : "Não informado" },
+    { label: "Folha", value: numeroFolhaManual ? numeroFolha || "Informar manualmente" : "Automática" },
+    { label: "Safra", value: safra || "—" },
+    { label: "Qualidade", value: qualidadeFruta || "—" },
+    { label: "Controle interno", value: controleInterno ? "Sim" : "Não" },
+    { label: "Modelo", value: modeloCaminhao },
+    { label: "Placa", value: placa || "—" },
+    { label: "Cargueiro", value: cargueiro || "—" },
+    { label: "Motorista", value: motoristaNome || "—" },
+    { label: "Tel. motorista", value: motoristaTelefone || "—" },
+    { label: "Kg bruto", value: formatKgDisplay(parsed.kgBruto) },
+    { label: "Frutas", value: Number.isFinite(parsed.quantidadeFrutas) ? parsed.quantidadeFrutas.toLocaleString("pt-BR") : "—" },
+    { label: "Desconto", value: tipoDesconto === "PERCENTUAL" ? `${parsed.descontoPercentualAplicado.toLocaleString("pt-BR")}%` : tipoDesconto === "MANUAL_KG" ? formatKgDisplay(parsed.descontoKgManual) : "Automático" },
+    { label: "Preço por kg", value: moedaRevisao(parsed.precoKg) },
+    { label: "Despesas", value: moedaRevisao(parsed.despesas) },
+    { label: "ICMS / outros", value: moedaRevisao(parsed.icmsOutros) },
+    { label: "Observações", value: observacoes || "—" },
+    { label: editarValorFinal ? "Valor final (manual)" : "Valor total", value: moedaRevisao(valorFinalEfetivo), strong: true },
+  ];
+
+  const pendenciasCompra = [
+    { falta: !fornecedor, label: "Fornecedor", step: 1 },
+    { falta: !fazenda, label: "Fazenda", step: 1 },
+    { falta: !dataCompra, label: "Data da compra", step: 1 },
+    { falta: numeroFolhaManual && numeroFolha.length === 0, label: "Número da folha", step: 1 },
+    { falta: !placa, label: "Placa", step: 4 },
+    { falta: !(parsed.kgBruto > 0), label: "Kg bruto", step: 2 },
+    { falta: !(Number.isInteger(parsed.quantidadeFrutas) && parsed.quantidadeFrutas > 0), label: "Quantidade de frutas", step: 2 },
+    { falta: !(parsed.precoKg > 0), label: "Preço por kg", step: 2 },
+    { falta: !(Number.isFinite(parsed.despesas) && Number.isFinite(parsed.icmsOutros)), label: "Despesas válidas", step: 2 },
+    { falta: editarValorFinal && !(Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0), label: "Valor final manual", step: 5 },
+    ...initialSalePending(venda, parsed.kgBruto > 0 ? parsed.kgBruto : 0).map((label) => ({ falta: true, label, step: 3 })),
+  ].filter((item) => item.falta);
+
+  const totaisVenda = initialSaleTotals(venda);
+  const clienteVenda = wizardClients.data?.find((item) => item.id === venda.clienteId);
+  const revisaoVenda = [
+    { label: "Cliente", value: clienteVenda?.nome ?? "—" },
+    { label: "Peso da venda", value: weight(totaisVenda.pesoBruto) },
+    { label: "Peso líquido do cliente", value: weight(totaisVenda.pesoLiquido) },
+    { label: "Frutas", value: venda.quantidadeFrutas || "—" },
+    { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
+    { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
+    { label: "Frete por conta", value: venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" },
+    { label: "Valor do frete", value: money(totaisVenda.frete) },
+    { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
+    { label: "Total da venda", value: money(totaisVenda.total), strong: true },
+  ];
+  const totalCompraTexto = Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0 ? money(valorFinalEfetivo) : "—";
+  const totalVendaTexto = venda.ativa && totaisVenda.total > 0 ? money(totaisVenda.total) : "—";
+  // Diferença aritmética entre valores registrados; não é lucro ou margem efetiva.
+  const margem = venda.ativa && totaisVenda.total > 0 && valorFinalEfetivo > 0 ? previewMoneyDifference(totaisVenda.total, valorFinalEfetivo) : null;
+  const margemTexto = margem === null ? "—" : money(margem);
+  const vendaParcial = margem !== null && totaisVenda.pesoBruto < parsed.kgBruto;
+  const contextoDiferenca = vendaParcial ? "Venda parcial: esta diferença compara a venda registrada com a compra da carga inteira, sem rateio de custo. Não representa lucro ou margem efetiva." : "Diferença entre os valores registrados de venda e compra. Não representa lucro líquido; outras despesas podem não estar contempladas.";
+  const pendentesDaEtapa = pendenciasCompra.filter((item) => item.step === formStep);
+  const irParaEtapa = (step: number) => { setStepBlocked(0); setFormStep(step); };
+  const avancar = () => {
+    if (pendentesDaEtapa.length) { setStepBlocked(formStep); requestAnimationFrame(() => document.querySelector("[data-wizard] [data-pendencias-etapa]")?.scrollIntoView({ block: "center" })); return; }
+    irParaEtapa(Math.min(COMPRA_STEPS.length, formStep + 1));
+  };
+
   return (
-    <>
-      {/* ================= HEADER + ACTION CARD ================= */}
-      <div
-        className="
-    space-y-3
-
-    animate-[fadeIn_.18s_ease-out]
-  "
-      >
-        {/* HEADER INTEGRADO */}
-        <div className="flex items-center justify-between">
-          {/* ESQUERDA */}
-          <div className="space-y-2">
-            {/* IDENTIDADE VISUAL */}
-            <div className="flex items-center gap-2.5">
-              <div className="relative">
-                <div className="w-[3px] h-4 rounded-full bg-[color:var(--brand)]" />
-                <div className="absolute inset-0 blur-sm opacity-50 bg-[color:var(--brand)] rounded-full" />
-              </div>
-
-              <span className="text-[9px] uppercase tracking-[0.32em] text-[color:var(--muted-soft)]">
-                Operação
-              </span>
-            </div>
-
-            {/* TÍTULO */}
-            <h3
-              className="
-        text-[12px]
-        font-semibold
-        tracking-[-0.01em]
-        text-[color:var(--foreground)]
-      "
-            >
-              Nova compra
-            </h3>
-
-            {/* DESCRIÇÃO */}
-          </div>
-
-          {/* DIREITA */}
-          <div className="hidden md:flex items-center gap-2.5">
-            <div
-              className="
-        relative
-
-        px-3 py-[5px]
-
-        rounded-full
-
-        bg-[linear-gradient(135deg,var(--surface-200),#ffffff)]
-
-        border border-[color:var(--border-soft)]
-
-        text-[10px]
-        font-medium
-
-        text-[color:var(--muted)]
-
-        shadow-[0_6px_18px_rgba(0,0,0,0.05)]
-
-        transition-all duration-300
-
-        group-hover:border-[color:var(--brand)]
-        group-hover:text-[color:var(--foreground)]
-      "
-            >
-              {/* GLOW */}
-              <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(99,102,241,0.15),transparent_70%)] rounded-full" />
-              </div>
-
-              <span className="relative flex items-center gap-1.5">
-                <span className="w-[5px] h-[5px] rounded-full bg-[color:var(--brand)] sm:animate-pulse" />
-                ação rápida
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ACTION CARD */}
-        <motion.div
-          whileHover={{ y: -4 }}
-          transition={{ duration: 0.25 }}
-          className="
-    group relative overflow-visible
-
-    rounded-[var(--radius-lg)]
-
-    border border-[color:var(--border-soft)]
-
-    bg-[linear-gradient(135deg,#ffffff,#f8fafc)]
-
-    shadow-[0_10px_28px_rgba(0,0,0,0.08)]
-    sm:shadow-[0_22px_60px_rgba(0,0,0,0.10)]
-
-    p-3
-
-    transition-all duration-300
-
-    hover:border-[color:var(--brand)]
-    sm:hover:shadow-[0_35px_90px_rgba(0,0,0,0.16)]
-  "
-        >
-          {/* CAMADA VISUAL */}
-          <div className="absolute inset-0 pointer-events-none hidden sm:block">
-            {/* GLOW PRINCIPAL */}
-            <div
-              className="
-        absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-500
-        bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.18),transparent_60%)]
-      "
-            />
-
-            {/* GRADIENT BASE */}
-            <div
-              className="
-        absolute bottom-0 left-0 w-full h-[40%]
-        opacity-[0.08]
-        bg-[linear-gradient(180deg,transparent,rgba(0,0,0,0.12))]
-      "
-            />
-
-            {/* TOP LINE */}
-            <div
-              className="
-        absolute inset-x-0 top-0 h-[1px]
-        bg-gradient-to-r from-transparent via-black/15 to-transparent
-      "
-            />
-
-            {/* TEXTURA */}
-            <div
-              className="
-        absolute inset-0 opacity-[0.02]
-        bg-[radial-gradient(circle,rgba(0,0,0,0.35)_1px,transparent_1px)]
-        bg-[size:22px_22px]
-      "
-            />
-          </div>
-
-          <div className="relative z-10 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* ESQUERDA */}
-            <div className="flex items-center gap-4">
-              {/* ICON REFINADO */}
-              <div
-                className="
-          relative
-          w-12 h-12
-          rounded-2xl
-          flex items-center justify-center
-
-          bg-[linear-gradient(135deg,var(--surface-200),#ffffff)]
-
-          border border-[color:var(--border-soft)]
-
-          text-[18px]
-
-          transition-all duration-300
-
-          group-hover:scale-105
-          group-hover:border-[color:var(--brand)]
-        "
-              >
-                <div
-                  className="
-            absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition
-            bg-[radial-gradient(circle_at_50%_0%,rgba(99,102,241,0.25),transparent_70%)]
-          "
-                />
-
-                <span className="relative font-light text-[color:var(--foreground)] group-hover:text-[color:var(--brand)]">
-                  +
-                </span>
-              </div>
-
-              {/* TEXTO REFINADO */}
-              <div className="flex flex-col">
-                <p className="text-[15px] font-semibold text-[color:var(--foreground)]">
-                  Registrar nova compra
-                </p>
-
-                <p className="text-[12.5px] text-[color:var(--muted)]">
-                  Atualize o fluxo financeiro em tempo real
-                </p>
-              </div>
-            </div>
-
-            {/* CTA MELHORADO */}
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              onClick={handleOpen}
-              className="
-        group relative overflow-visible
-
-        w-full h-[48px]
-        px-5 py-2.5
-        sm:w-auto sm:h-auto
-
-        rounded-[12px]
-
-        text-[13px]
-        font-medium
-        tracking-tight
-
-        text-white
-
-        bg-[linear-gradient(135deg,var(--brand),var(--brand-strong))]
-
-        shadow-[0_12px_30px_rgba(0,0,0,0.25)]
-
-        transition-all duration-300
-
-        hover:scale-[1.05]
-        hover:shadow-[0_22px_60px_rgba(0,0,0,0.35)]
-
-        active:scale-[0.97]
-      "
-            >
-              {/* SHINE */}
-              <div
-                className="
-          absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-500
-          bg-[linear-gradient(120deg,transparent,rgba(255,255,255,0.25),transparent)]
-          translate-x-[-100%] group-hover:translate-x-[100%]
-        "
-              />
-
-              <span className="relative">Nova compra</span>
-            </motion.button>
-          </div>
-
-          {/* BASE LINE */}
-          <div
-            className="
-      absolute bottom-0 left-0 w-full h-[2px]
-      bg-gradient-to-r from-transparent via-[color:var(--brand)] to-transparent
-      opacity-0 group-hover:opacity-100
-      transition-all duration-300
-    "
-          />
-        </motion.div>
-      </div>
+    <div className="flex h-full min-w-0 flex-col">
+      {/* ================= AÇÃO RÁPIDA (abre o modal existente) ================= */}
+      <QuickActionTile
+        icon={Truck}
+        title="Registrar nova carga"
+        description="Atualize o fluxo financeiro em tempo real"
+        actionLabel="Nova carga"
+        onAction={handleOpen}
+        footer={<><PendingCreation resource="/compras" /><PendingCreation resource="/operacoes/compra-venda" /></>}
+      />
 
       {romaneioSalvo && (
         <div className="mt-3 min-w-0 space-y-2">
-          <p role="status" className="text-sm font-medium text-emerald-700">Compra registrada. O romaneio está disponível abaixo.</p>
+          <p role="status" className="text-sm font-medium text-emerald-700">{vendaGravada ? "Compra e venda registradas. Os romaneios estão disponíveis abaixo." : "Compra registrada. O romaneio está disponível abaixo."}</p>
+          {compraRegistradaId && <Link href={`/cargas/${compraRegistradaId}`} className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">{vendaGravada ? "Abrir carga" : "Abrir carga e vender parcialmente"}</Link>}
+          <p className="text-xs text-slate-600">{vendaGravada ? "A venda ficou vinculada a esta carga; o saldo restante continua disponível para vender." : "A compra já foi confirmada. Cada venda será revisada e registrada separadamente."}</p>
           <RomaneioShareActions key={romaneioSalvo.documentUrl} {...romaneioSalvo} onClose={() => setRomaneioSalvo(null)} />
+          {romaneioVenda && <RomaneioShareActions key={romaneioVenda.documentUrl} {...romaneioVenda} onClose={() => setRomaneioVenda(null)} />}
         </div>
       )}
 
@@ -1028,6 +895,7 @@ export function NovaCompraCard() {
             "
           >
             <motion.div
+              ref={dialogRef} role="dialog" aria-modal="true" aria-label="Nova carga" tabIndex={-1}
               initial={{ y: 48, opacity: 0, scale: 0.97 }}
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 36, opacity: 0, scale: 0.98 }}
@@ -1062,6 +930,11 @@ export function NovaCompraCard() {
                 transition-all duration-300
               "
             >
+              <div className="relative z-10 shrink-0 border-b px-4">
+                {submissionError && <p role="alert" className="pt-2 text-sm text-red-700">{submissionError}</p>}
+                <PendingCreation resource="/compras" />
+                <PendingCreation resource="/operacoes/compra-venda" />
+              </div>
               {/* ================= CAMADAS VISUAIS ================= */}
               <div className="absolute inset-0 pointer-events-none">
                 <div
@@ -1085,7 +958,7 @@ export function NovaCompraCard() {
                     absolute -top-24 right-[-80px]
                     w-[360px] h-[360px]
                     rounded-full
-                    bg-[radial-gradient(circle,rgba(99,102,241,0.13),transparent_65%)]
+                    bg-[radial-gradient(circle,rgba(4,120,87,0.13),transparent_65%)]
                   "
                 />
 
@@ -1133,9 +1006,9 @@ export function NovaCompraCard() {
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <span
                         className="
-                          text-[9px]
+                          text-[10.5px]
                           uppercase
-                          tracking-[0.34em]
+                          tracking-[0.12em]
                           text-[color:var(--muted-soft)]
                         "
                       >
@@ -1153,7 +1026,7 @@ export function NovaCompraCard() {
                           bg-emerald-50
                           border border-emerald-200
 
-                          text-[9px]
+                          text-[10.5px]
                           font-semibold
                           uppercase
                           tracking-[0.14em]
@@ -1161,8 +1034,7 @@ export function NovaCompraCard() {
                         "
                       >
                         <span className="w-[5px] h-[5px] rounded-full bg-emerald-500 sm:animate-pulse" />
-                        operação ativa
-                      </span>
+                        Prévia</span>
                     </div>
 
                     <h2
@@ -1174,7 +1046,7 @@ export function NovaCompraCard() {
                         text-[color:var(--foreground)]
                       "
                     >
-                      Nova compra
+                      Nova carga
                     </h2>
 
                     <p
@@ -1246,7 +1118,7 @@ export function NovaCompraCard() {
               </div>
 
               {/* ================= BODY ================= */}
-              <div
+              <div data-wizard data-form-step={formStep} data-draft-selection={`${fornecedor?.id??""}:${fazenda?.id??""}`} data-draft-partner={`${fornecedor?.nome??""} · ${fazenda?.nome??""}`}
                 className="
                   relative z-10
 
@@ -1266,9 +1138,26 @@ export function NovaCompraCard() {
                   overscroll-contain
                 "
               >
-                <div className="space-y-3">
+                {/* ETAPAS (mobile/tablet; somente apresentação) */}
+                <div className="mb-4">
+                  <FormStepper always steps={COMPRA_STEPS} current={formStep} onChange={irParaEtapa} idPrefix="nova-compra" />
+                </div>
+
+                <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-5">
+                <aside aria-label="Resumo da carga" className="hidden h-fit space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-4 lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1 lg:block">
+                  <p className="text-[13px] font-semibold">Resumo da carga</p>
+                  <SummaryPair label="Fornecedor" value={fornecedor?.nome ?? "—"} />
+                  <SummaryPair label="Fazenda" value={fazenda?.nome ?? "—"} />
+                  <SummaryPair label="Kg líquido" value={weight(calculo.kgLiquido)} />
+                  <SummaryPair label="Compra" value={totalCompraTexto} tone="accent" />
+                  <SummaryPair label="Cliente" value={venda.ativa ? clienteVenda?.nome ?? "—" : "Sem venda"} />
+                  <SummaryPair label="Venda" value={totalVendaTexto} tone="brand" />
+                  <SummaryPair label="Diferença comercial (venda − compra)" value={margemTexto} />
+                  {venda.ativa && <p className="text-xs text-[color:var(--muted)]">{contextoDiferenca}</p>}
+                </aside>
+                <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
                   {/* ================= FORNECEDOR ================= */}
-                  <section
+                  <section data-step="1"
                     className="
     relative overflow-visible
 
@@ -1292,7 +1181,7 @@ export function NovaCompraCard() {
                       <div
                         className="
         absolute inset-0 opacity-0 group-hover:opacity-100 transition
-        bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.07),transparent_60%)]
+        bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.07),transparent_60%)]
       "
                       />
                     </div>
@@ -1317,7 +1206,7 @@ export function NovaCompraCard() {
                           <div className="flex items-center gap-2">
                             <div className="w-[3px] h-4 rounded-full bg-[color:var(--brand)]" />
 
-                            <label className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                            <label className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                               Fornecedor
                             </label>
                           </div>
@@ -1340,7 +1229,7 @@ export function NovaCompraCard() {
             bg-red-50
             border border-red-100
 
-            text-[10px]
+            text-[11px]
             font-medium
             text-red-600
           "
@@ -1372,7 +1261,7 @@ export function NovaCompraCard() {
                         <div
                           className="
           absolute inset-0 opacity-0 hover:opacity-100 transition pointer-events-none
-          bg-[radial-gradient(circle_at_50%_0%,rgba(99,102,241,0.07),transparent_70%)]
+          bg-[radial-gradient(circle_at_50%_0%,rgba(4,120,87,0.07),transparent_70%)]
           rounded-[14px]
         "
                         />
@@ -1529,7 +1418,7 @@ export function NovaCompraCard() {
                     {/* IDENTIFICAÇÃO */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="1"
                       className="
                         relative overflow-visible
 
@@ -1556,7 +1445,7 @@ export function NovaCompraCard() {
                             absolute inset-0 opacity-0 transition-opacity duration-300
                             group-hover:opacity-100
 
-                            bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.06),transparent_60%)]
+                            bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.06),transparent_60%)]
                           "
                         />
 
@@ -1592,7 +1481,7 @@ export function NovaCompraCard() {
                             <div className="flex items-center gap-2">
                               <div className="w-[3px] h-4 rounded-full bg-[color:var(--brand)]" />
 
-                              <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                              <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                                 Identificação da compra
                               </p>
                             </div>
@@ -1613,14 +1502,14 @@ export function NovaCompraCard() {
                               bg-emerald-50
                               border border-emerald-200
 
-                              text-[10px]
+                              text-[11px]
                               font-medium
                               text-emerald-600
                             "
                           >
                             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 sm:animate-pulse" />
 
-                            <span>operação ativa</span>
+                            <span>Prévia</span>
                           </div>
                         </div>
 
@@ -1630,7 +1519,7 @@ export function NovaCompraCard() {
 
     grid-cols-1
 
-    md:grid-cols-5
+    sm:grid-cols-2 xl:grid-cols-5
 
     gap-4
   "
@@ -1654,6 +1543,8 @@ export function NovaCompraCard() {
                             onChange={setDataCompra}
                             type="date"
                           />
+                          <Input label="Vencimento da compra (opcional)" value={vencimentoCompra}
+                            onChange={setVencimentoCompra} type="date" />
 
                           <div className="space-y-3">
                             <div
@@ -1769,7 +1660,7 @@ export function NovaCompraCard() {
                               className="
         absolute left-3 top-[8px]
 
-        text-[10px]
+        text-[11px]
         tracking-[0.16em]
         uppercase
 
@@ -1825,7 +1716,7 @@ export function NovaCompraCard() {
                     {/* TRANSPORTE */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="4"
                       className="
                         relative overflow-hidden
 
@@ -1862,7 +1753,7 @@ export function NovaCompraCard() {
                           <div className="flex items-center gap-2">
                             <div className="w-[3px] h-4 rounded-full bg-emerald-500" />
 
-                            <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                            <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                               Transporte
                             </p>
                           </div>
@@ -1879,104 +1770,16 @@ export function NovaCompraCard() {
 
     grid-cols-1
 
-    md:grid-cols-5
+    sm:grid-cols-2 xl:grid-cols-5
 
     gap-3
   "
                         >
-                          {/* MODELO */}
-                          <div className="relative group">
-                            <div
-                              className="
-      relative
-
-      rounded-[14px]
-
-      border border-[color:var(--border-soft)]
-
-      bg-[linear-gradient(180deg,#ffffff,#fafafa)]
-
-      transition-all duration-200
-
-      hover:border-[color:var(--border-strong)]
-
-      focus-within:border-[color:var(--brand)]
-      focus-within:shadow-[0_0_0_2px_var(--brand-soft)]
-    "
-                            >
-                              <div
-                                className="
-        absolute inset-0 opacity-0 group-hover:opacity-100 transition pointer-events-none
-
-        bg-[radial-gradient(circle_at_80%_20%,rgba(0,0,0,0.035),transparent_60%)]
-      "
-                              />
-
-                              <label
-                                className="
-        absolute left-3 top-[8px]
-
-        text-[10px]
-        tracking-[0.16em]
-        uppercase
-
-        text-[color:var(--muted-soft)]
-
-        pointer-events-none
-      "
-                              >
-                                Modelo do caminhão
-                              </label>
-
-                              <select
-                                value={modeloCaminhao}
-                                onChange={(e) =>
-                                  setModeloCaminhao(
-                                    e.target.value as ModeloCaminhao,
-                                  )
-                                }
-                                className="
-        relative z-10
-
-        w-full h-[44px]
-
-        px-3 pt-4
-
-        rounded-[14px]
-
-        bg-transparent
-
-        text-[13px]
-        font-semibold
-        text-[color:var(--foreground)]
-
-        outline-none
-
-        appearance-none
-      "
-                              >
-                                <option value="TRUCK">Truck</option>
-
-                                <option value="CARRETA">Carreta</option>
-
-                                <option value="BITRUCK">Bitruck</option>
-                              </select>
-
-                              <div
-                                className="
-        absolute right-4 top-1/2 -translate-y-1/2
-
-        text-[10px]
-        text-[color:var(--muted)]
-
-        pointer-events-none
-      "
-                              >
-                                ▾
-                              </div>
-                            </div>
-                          </div>
-
+                          <Input
+                            label="ICMS / Outros (descontado da compra)"
+                            value={icmsOutros}
+                            onChange={setIcmsOutros}
+                          />
                           {/* PLACA */}
                           <Input
                             label="Placa"
@@ -2012,7 +1815,11 @@ export function NovaCompraCard() {
                     {/* PESAGEM */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="2" className="rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
+                      <Segmented<ModeloCaminhao> label="Tipo de veículo" value={modeloCaminhao} onChange={setModeloCaminhao}
+                        options={[{ value: "TRUCK", label: "Truck" }, { value: "BITRUCK", label: "Bitruck" }, { value: "CARRETA", label: "Carreta" }]} />
+                    </div>
+                    <div data-step="2"
                       className="
                         relative overflow-hidden
 
@@ -2037,7 +1844,7 @@ export function NovaCompraCard() {
                           <div className="flex items-center gap-2">
                             <div className="w-[3px] h-4 rounded-full bg-amber-500" />
 
-                            <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                            <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                               Pesagem e carga
                             </p>
                           </div>
@@ -2048,11 +1855,15 @@ export function NovaCompraCard() {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                          <div className="space-y-2">
                           <Input
                             label="KG Bruto"
                             value={kgBruto}
                             onChange={setKgBruto}
                           />
+                          <p className="text-xs text-[color:var(--muted)]">Pesos em pt-BR: 18.500 ou 18.500,75. Use vírgula para frações.</p>
+                          {kgBruto.trim() && !Number.isFinite(parsed.kgBruto) && <p role="alert" className="text-sm text-red-700">Peso inválido. Exemplo: 1.000,75 kg.</p>}
+                          </div>
 
                           <Input
                             label="Qtd. Frutas"
@@ -2077,7 +1888,7 @@ export function NovaCompraCard() {
                     {/* DESCONTO */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="2"
                       className="
                         relative overflow-hidden
 
@@ -2103,7 +1914,7 @@ export function NovaCompraCard() {
                             <div className="flex items-center gap-2">
                               <div className="w-[3px] h-4 rounded-full bg-rose-500" />
 
-                              <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                              <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                                 Política de desconto
                               </p>
                             </div>
@@ -2125,7 +1936,7 @@ export function NovaCompraCard() {
                               bg-emerald-50
                               border border-emerald-200
 
-                              text-[10px]
+                              text-[11px]
                               font-semibold
                               text-emerald-600
                             "
@@ -2175,11 +1986,11 @@ export function NovaCompraCard() {
                             />
 
                             <div className="relative z-10 flex flex-col items-center justify-center">
-                              <span className="text-[10px] font-semibold">
+                              <span className="text-[11px] font-semibold">
                                 Automático
                               </span>
 
-                              <span className="text-[10px] opacity-70">
+                              <span className="text-[11px] opacity-70">
                                 modelo do caminhão
                               </span>
                             </div>
@@ -2224,11 +2035,11 @@ export function NovaCompraCard() {
                             />
 
                             <div className="relative z-10 flex flex-col items-center justify-center">
-                              <span className="text-[10px] font-semibold">
+                              <span className="text-[11px] font-semibold">
                                 Percentual
                               </span>
 
-                              <span className="text-[10px] opacity-70">
+                              <span className="text-[11px] opacity-70">
                                 manual %
                               </span>
                             </div>
@@ -2273,11 +2084,11 @@ export function NovaCompraCard() {
                             />
 
                             <div className="relative z-10 flex flex-col items-center justify-center">
-                              <span className="text-[10px] font-semibold">
+                              <span className="text-[11px] font-semibold">
                                 Manual KG
                               </span>
 
-                              <span className="text-[10px] opacity-70">
+                              <span className="text-[11px] opacity-70">
                                 desconto fixo
                               </span>
                             </div>
@@ -2309,7 +2120,7 @@ export function NovaCompraCard() {
                     {/* FINANCEIRO */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="2"
                       className="
                         relative overflow-hidden
 
@@ -2332,9 +2143,9 @@ export function NovaCompraCard() {
                       <div className="relative z-10 space-y-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <div className="w-[3px] h-4 rounded-full bg-indigo-500" />
+                            <div className="w-[3px] h-4 rounded-full bg-emerald-500" />
 
-                            <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                            <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                               Financeiro
                             </p>
                           </div>
@@ -2365,11 +2176,6 @@ export function NovaCompraCard() {
                             onChange={setDespesas}
                           />
 
-                          <Input
-                            label="ICMS / Outros"
-                            value={icmsOutros}
-                            onChange={setIcmsOutros}
-                          />
                         </div>
                       </div>
                     </div>
@@ -2378,7 +2184,7 @@ export function NovaCompraCard() {
                     {/* OBSERVAÇÕES */}
                     {/* ===================================================== */}
 
-                    <div
+                    <div data-step="2"
                       className="
                         relative overflow-hidden
 
@@ -2403,7 +2209,7 @@ export function NovaCompraCard() {
                           <div className="flex items-center gap-2">
                             <div className="w-[3px] h-4 rounded-full bg-slate-500" />
 
-                            <label className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                            <label className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                               Observações
                             </label>
                           </div>
@@ -2447,14 +2253,33 @@ export function NovaCompraCard() {
                     </div>
                   </div>
                   {/* ================= RESULTADO ================= */}
-                  <div className="space-y-3">
+                  {/* ================= PESO LÍQUIDO NA PESAGEM ================= */}
+                  <dl data-step="2" className="grid grid-cols-2 gap-3 rounded-2xl bg-[color:var(--surface-100)] p-3 text-[13px]">
+                    <div><dt className="text-[color:var(--muted)]">Peso líquido da compra</dt><dd className="font-semibold">{weight(calculo.kgLiquido)}</dd></div>
+                    <div><dt className="text-[color:var(--muted)]">Total da compra</dt><dd className="font-semibold">{totalCompraTexto}</dd></div>
+                  </dl>
+                  <VendaInicialStep draft={venda} onChange={patchVenda} compraKgBruto={parsed.kgBruto > 0 ? parsed.kgBruto : 0} />
+                  <section data-step="4" aria-label="Frete" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
+                    {venda.ativa ? (
+                      <>
+                        <Segmented label="Frete por conta do" value={venda.tipoFrete} onChange={(tipoFrete) => patchVenda({ tipoFrete })}
+                          options={[{ value: "FOB", label: "Cliente (FOB)" }, { value: "CIF", label: "Empresa (CIF)" }]} />
+                        <WizardField label="Valor do frete da venda" unit="R$" value={venda.frete} onChange={(frete) => patchVenda({ frete })} hint="Descontado do total da venda." />
+                        <WizardField label="ICMS / outros da venda" unit="R$" value={venda.icms} onChange={(icms) => patchVenda({ icms })} hint="Opcional. Descontado do total da venda. O ICMS da compra fica no campo acima." />
+                      </>
+                    ) : (
+                      <p className="text-[13px] text-[color:var(--muted)]">O frete é informado junto com a venda. Sem venda, registre só o transporte abaixo.</p>
+                    )}
+                  </section>
+
+                  <div data-step="5" className="space-y-3">
                     {/* HEADER */}
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <div className="w-[3px] h-4 rounded-full bg-emerald-500" />
 
-                          <p className="text-[10px] uppercase tracking-[0.24em] text-[color:var(--muted-soft)]">
+                          <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                             Resultado operacional
                           </p>
                         </div>
@@ -2475,7 +2300,7 @@ export function NovaCompraCard() {
                           bg-emerald-50
                           border border-emerald-200
 
-                          text-[10px]
+                          text-[11px]
                           font-medium
                           text-emerald-700
                         "
@@ -2643,7 +2468,7 @@ export function NovaCompraCard() {
                                   `}
                                 />
 
-                                <span className="text-[10px] font-medium uppercase tracking-[0.18em]">
+                                <span className="text-[11px] font-medium uppercase tracking-[0.18em]">
                                   fechamento
                                 </span>
                               </div>
@@ -2651,9 +2476,9 @@ export function NovaCompraCard() {
                               <div>
                                 <p
                                   className={`
-                                    text-[10px]
+                                    text-[11px]
                                     uppercase
-                                    tracking-[0.26em]
+                                    tracking-[0.12em]
 
                                     ${
                                       valorFinalEfetivo > 0
@@ -2683,7 +2508,7 @@ export function NovaCompraCard() {
                                     }
                                   `}
                                 >
-                                  {valorFinalEfetivo.toLocaleString("pt-BR", {
+                                  {(Number.isFinite(valorFinalEfetivo) ? valorFinalEfetivo : 0).toLocaleString("pt-BR", {
                                     style: "currency",
                                     currency: "BRL",
                                   })}
@@ -2705,7 +2530,7 @@ export function NovaCompraCard() {
                                 }
                               `}
                             >
-                              <span className="text-[10px] uppercase tracking-[0.20em]">
+                              <span className="text-[11px] uppercase tracking-[0.12em]">
                                 líquido
                               </span>
 
@@ -2820,7 +2645,7 @@ export function NovaCompraCard() {
                               </div>
 
                               <span className="font-semibold">
-                                {calculo.totalBruto.toLocaleString("pt-BR", {
+                                {(Number.isFinite(calculo.totalBruto) ? calculo.totalBruto : 0).toLocaleString("pt-BR", {
                                   style: "currency",
                                   currency: "BRL",
                                 })}
@@ -2882,9 +2707,9 @@ export function NovaCompraCard() {
                               <div className="flex items-center justify-between">
                                 <span
                                   className={`
-                                    text-[10px]
+                                    text-[11px]
                                     uppercase
-                                    tracking-[0.20em]
+                                    tracking-[0.12em]
 
                                     ${
                                       valorFinalEfetivo > 0
@@ -2918,158 +2743,49 @@ export function NovaCompraCard() {
                     </div>
                   </div>
                   {/* ================= AÇÃO ================= */}
-                  <div
-                    className="
-                      sticky bottom-0 z-20
+                  <section data-step="5" data-step-review aria-label="Revisão da compra" className="space-y-2 rounded-[16px] border border-[color:var(--border-soft)] bg-white p-3 sm:p-4">
+                    <h3 className="text-[15px] font-semibold">Revisão da compra</h3>
+                    <ReviewList rows={revisaoCompra} />
+                    {venda.ativa && (
+                      <>
+                        <h3 className="pt-2 text-[15px] font-semibold">Venda e frete</h3>
+                        <ReviewList rows={[...revisaoVenda, { label: "Diferença comercial (venda − compra)", value: margemTexto, strong: true }]} />
+                        <p className="text-[12px] text-[color:var(--muted)]">{contextoDiferenca}</p>
+                      </>
+                    )}
+                    <PendingFields items={pendenciasCompra} onGo={irParaEtapa} />
+                  </section>
 
-                      pt-3
-                      sm:pt-4
-
-                      pb-[env(safe-area-inset-bottom)]
-                      sm:pb-0
-
-                      bg-[linear-gradient(180deg,rgba(255,255,255,0),#ffffff_34%)]
-
-                      border-t border-transparent
-                    "
-                  >
-                    <div
-                      className="
-                        relative overflow-hidden
-
-                        rounded-none
-                        sm:rounded-[16px]
-
-                        border-0
-                        sm:border sm:border-[rgba(0,0,0,0.07)]
-
-                        bg-white
-                        sm:bg-[linear-gradient(180deg,#ffffff,#fafafa)]
-
-                        p-3
-                        sm:p-4
-
-                        shadow-none
-                        sm:shadow-[0_-10px_34px_rgba(0,0,0,0.05)]
-                      "
-                    >
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-1">
-                          <p className="text-[12px] font-semibold text-[color:var(--foreground)]">
-                            Finalizar lançamento da compra
-                          </p>
-
-                          <p className="text-[10px] leading-relaxed text-[color:var(--muted)]">
-                            A operação será registrada, o financeiro será
-                            atualizado e o estoque receberá a entrada
-                            automaticamente.
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={handleSubmit}
-                          disabled={
-                            creating || !isValid || !fornecedor || !fazenda
-                          }
-                          className={`
-                            group relative overflow-visible
-
-                            w-full md:w-[260px]
-
-                            h-[48px]
-
-                            md:h-[40px]
-
-                            rounded-[12px]
-
-                            text-[13.5px]
-                            font-semibold
-                            tracking-tight
-
-                            transition-all duration-300
-
-                            ${
-                              creating
-                                ? `
-                                  bg-[color:var(--surface-300)]
-                                  text-[color:var(--muted)]
-                                  cursor-not-allowed
-                                `
-                                : isValid && fornecedor && fazenda
-                                  ? `
-                                    bg-[linear-gradient(135deg,var(--brand),var(--brand-strong))]
-                                    text-white
-
-                                    shadow-[0_14px_40px_rgba(0,0,0,0.24)]
-
-                                    hover:-translate-y-[1px]
-                                    hover:shadow-[0_20px_60px_rgba(0,0,0,0.34)]
-
-                                    active:scale-[0.98]
-                                  `
-                                  : `
-                                    bg-[color:var(--surface-200)]
-                                    text-[color:var(--muted-soft)]
-                                    cursor-not-allowed
-                                  `
-                            }
-                          `}
-                        >
-                          {/* GLOW */}
-                          <div
-                            className="
-                              absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-300
-                              bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.22),transparent_70%)]
-                            "
-                          />
-
-                          {/* SHINE */}
-                          <div
-                            className={`
-                              absolute inset-0
-
-                              ${
-                                isValid && fornecedor && fazenda && !creating
-                                  ? "opacity-0 group-hover:opacity-100"
-                                  : "opacity-0"
-                              }
-
-                              transition duration-500
-                              bg-[linear-gradient(120deg,transparent,rgba(255,255,255,0.18),transparent)]
-                              translate-x-[-100%] group-hover:translate-x-[100%]
-                            `}
-                          />
-
-                          <span className="relative flex items-center justify-center gap-2">
-                            {creating && (
-                              <span
-                                className="
-                                  w-4 h-4
-                                  border-2 border-white/40
-                                  border-t-white
-                                  rounded-full
-                                  animate-spin
-                                "
-                              />
-                            )}
-
-                            <span>
-                              {creating
-                                ? "Salvando compra..."
-                                : "Salvar compra"}
-                            </span>
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  {/* RODAPÉ DE ETAPAS (mobile/tablet) */}
                 </div>
+                </div>
+                  {stepBlocked === formStep && pendentesDaEtapa.length > 0 && formStep < COMPRA_STEPS.length && (
+                    <div data-pendencias-etapa><PendingFields items={pendentesDaEtapa} onGo={irParaEtapa} /></div>
+                  )}
+                  <FormStepFooter action={<button type="button" onClick={handleSubmit} disabled={
+                            creating || pendenciasCompra.length > 0 || !isValid || !fornecedor || !fazenda
+                          } className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white disabled:opacity-50">{creating ? "Salvando carga..." : "Salvar carga"}</button>}
+                    always
+                    inModal
+                    current={formStep}
+                    total={COMPRA_STEPS.length}
+                    onBack={() => irParaEtapa(Math.max(1, formStep - 1))}
+                    onNext={avancar}
+                    summary={
+                      <div className="grid grid-cols-3 gap-3 lg:hidden">
+                        {venda.ativa && <p className="col-span-3 text-[11px] leading-snug text-[color:var(--muted)]">{contextoDiferenca}</p>}
+                        {margem === null ? <SummaryPair label="Kg líquido" value={weight(calculo.kgLiquido)} /> : <SummaryPair label="Diferença comercial" value={margemTexto} />}
+                        <SummaryPair label="Compra" value={totalCompraTexto} tone="accent" />
+                        <SummaryPair label="Venda" value={totalVendaTexto} tone="brand" />
+                      </div>
+                    }
+                  />
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 }
 
@@ -3096,7 +2812,8 @@ function formatCurrencyInput(value: string): string {
     return "";
   }
 
-  const digits = value.replace(/\D/g, "");
+  const digits = moneyInputDigits(value);
+  if (digits === null) return value;
 
   const numeric = Number(digits) / 100;
 
@@ -3183,21 +2900,19 @@ function Input({
 
   const isIntegerField =
     !isDecimalField &&
-    (normalizedLabel.includes("kg") ||
-      normalizedLabel.includes("qtd") ||
+    (normalizedLabel.includes("qtd") ||
       normalizedLabel.includes("quantidade") ||
-      normalizedLabel.includes("média") ||
-      normalizedLabel.includes("desconto") ||
       normalizedLabel.includes("folha") ||
       normalizedLabel.includes("caminhões"));
 
-  const shouldPreserveRawNumericValue = numericOnly;
+  const isFruitCount = normalizedLabel.includes("qtd") || normalizedLabel.includes("quantidade");
+  const shouldPreserveRawNumericValue = numericOnly || isFruitCount;
 
   ////////////////////////////////////////////////////////////
   // NUMERIC
   ////////////////////////////////////////////////////////////
 
-  const isNumericField = isDecimalField || isIntegerField;
+
 
   ////////////////////////////////////////////////////////////
   // DISPLAY VALUE
@@ -3237,6 +2952,11 @@ function Input({
     // INTEGER
     ////////////////////////////////////////////////////////////
 
+    if (isFruitCount) {
+      onChange(raw);
+      return;
+    }
+
     if (numericOnly || isIntegerField) {
       raw = raw.replace(/\D/g, "");
 
@@ -3254,7 +2974,7 @@ function Input({
       // REMOVE CARACTERES INVÁLIDOS
       //////////////////////////////////////////////////////////
 
-      raw = raw.replace(/\D/g, "");
+      raw = normalizeMoneyEdit(raw, value, event.nativeEvent);
 
       onChange(raw);
 
@@ -3341,7 +3061,7 @@ function Input({
           className="
             hidden sm:block absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-300 pointer-events-none
 
-            bg-[radial-gradient(circle_at_80%_20%,rgba(99,102,241,0.07),transparent_60%)]
+            bg-[radial-gradient(circle_at_80%_20%,rgba(4,120,87,0.07),transparent_60%)]
           "
         />
 
@@ -3355,7 +3075,7 @@ function Input({
               absolute left-4 top-[23px]
 
               text-[11px]
-              sm:text-[10px]
+              sm:text-[11px]
 
               font-semibold
 
@@ -3377,8 +3097,10 @@ function Input({
           value={displayValue}
           disabled={disabled}
           placeholder={placeholder ?? " "}
+          aria-label={label}
+          aria-invalid={isMoneyField && moneyInputDigits(value) === null}
           inputMode={
-            isNumericField ? "decimal" : isIntegerField ? "numeric" : undefined
+            type === "date" ? undefined : normalizedLabel.includes("telefone") ? "tel" : isIntegerField ? "numeric" : isMoneyField || normalizedLabel.includes("kg") || normalizedLabel.includes("percentual") || normalizedLabel.includes("média") ? "decimal" : undefined
           }
           onChange={handleChange}
           className={`
@@ -3420,7 +3142,7 @@ function Input({
             ${isMoneyField ? "left-10" : "left-4"}
 
             text-[11px]
-            sm:text-[10px]
+            sm:text-[11px]
 
             tracking-[0.18em]
 
@@ -3540,7 +3262,7 @@ function Result({
   // FORMAT
   ////////////////////////////////////////////////////////////
 
-  const formatted = value.toLocaleString("pt-BR", {
+  const formatted = (Number.isFinite(value) ? value : 0).toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -3668,9 +3390,9 @@ function Result({
           <div className="flex items-center justify-between">
             <span
               className="
-                text-[10px]
+                text-[11px]
                 uppercase
-                tracking-[0.24em]
+                tracking-[0.12em]
 
                 text-[color:var(--muted-soft)]
               "
@@ -3687,8 +3409,8 @@ function Result({
 
                   rounded-full
 
-                  text-[10px]
-                  sm:text-[9px]
+                  text-[11px]
+                  sm:text-[10.5px]
 
                   font-semibold
                   uppercase
@@ -3753,7 +3475,7 @@ function Result({
                 inline-flex items-center gap-1.5
 
                 text-[11px]
-                sm:text-[10px]
+                sm:text-[11px]
 
                 font-medium
 
@@ -3772,7 +3494,7 @@ function Result({
               cálculo atualizado em tempo real
             </div>
           ) : (
-            <div className="text-[10px] text-[color:var(--muted-soft)]">
+            <div className="text-[11px] text-[color:var(--muted-soft)]">
               aguardando preenchimento
             </div>
           )}

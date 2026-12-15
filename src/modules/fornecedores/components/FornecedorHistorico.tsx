@@ -1,5 +1,7 @@
 "use client";
+import { OperacaoGestao } from "@/modules/gestao/GestaoRegistro";
 
+import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { api } from "@/core/http/api";
 import { AlertTriangle, CreditCard, TrendingUp, Wallet } from "lucide-react";
@@ -167,7 +169,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
         <h3 className="text-lg font-semibold">Títulos financeiros e pagamentos</h3>
         {!data.financeiro.titulos.length && <p className="text-sm text-[color:var(--muted)]">Nenhum título financeiro de saída registrado.</p>}
         {data.financeiro.titulos.map(title => <article key={title.id} className="min-w-0 rounded-xl border p-3 text-sm break-words [overflow-wrap:anywhere]">
-          <p className="font-semibold">{title.descricao || title.id} · {title.statusFinanceiro}</p>
+          <p className="font-semibold">{title.descricao || title.id} · {enumLabel(statusDoTitulo(title))}</p>
           <p>Nominal: {formatCurrency(title.valor)} · Pago: {formatCurrency(title.valorPago)} · Restante: {formatCurrency(title.valorRestante)}</p>
           <p>Vencimento: {title.vencimento ? formatOperationalDate(title.vencimento) : "—"}</p>
           {title.pagamentos.length ? title.pagamentos.map(event => <p key={event.id} className="mt-2 border-t pt-2">{event.pagoEm ? new Date(event.pagoEm).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo"}) : "—"} · {event.formaPagamento} · {formatCurrency(event.valor)}</p>) : <p className="mt-2 text-[color:var(--muted)]">Sem pagamentos registrados.</p>}
@@ -424,10 +426,11 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                               : "bg-blue-100 text-blue-700"
                       }`}
                     >
-                      {item.statusFinanceiro}
+                      {enumLabel(statusDoTitulo(item))}
                     </span>
                   </div>
 
+                  <OperacaoGestao tipo="compra" id={item.compraId} referencia={item.numeroFolha??item.compraId} cancelada={item.statusCompra==='CANCELADA'}/>
                   {Number(item.valorPago ?? 0) === 0 &&
                   item.pagamentos.length === 0 &&
                   item.statusCompra === "FECHADA" ? (
@@ -458,7 +461,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                       >
                         <div>
                           <div className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">
-                            {pagamento.formaPagamento}
+                            {enumLabel(pagamento.formaPagamento)}
                           </div>
                           <div className="mt-1 text-xs text-[color:var(--muted)]">
                             {formatDate(pagamento.pagoEm)}
@@ -668,7 +671,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
       }
     `}
                         >
-                          {item.statusFinanceiro}
+                          {enumLabel(statusDoTitulo(item))}
                         </span>
                       </td>
 
@@ -786,7 +789,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                                       font-semibold
                                     "
                                   >
-                                    {pagamento.formaPagamento}
+                                    {enumLabel(pagamento.formaPagamento)}
                                   </div>
 
                                   <div
@@ -856,7 +859,7 @@ function ResumoCard({
         ? "bg-red-50 text-red-600"
         : variant === "warning"
           ? "bg-amber-50 text-amber-600"
-          : "bg-indigo-50 text-indigo-600";
+          : "bg-emerald-50 text-emerald-600";
   return (
     <div
       className="

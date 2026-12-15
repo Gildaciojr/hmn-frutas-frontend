@@ -119,7 +119,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                     bg-emerald-100
 
-                    text-[10px]
+                    text-[11px]
                     font-semibold
                     uppercase
                     tracking-[0.14em]
@@ -150,7 +150,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                   bg-[color:var(--surface-200)]
                 "
               >
-                <p className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                   Clientes
                 </p>
 
@@ -171,7 +171,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                   bg-[color:var(--surface-200)]
                 "
               >
-                <p className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                   Movimentação
                 </p>
 
@@ -199,7 +199,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                   bg-amber-50
                 "
               >
-                <p className="text-[10px] uppercase tracking-[0.12em] text-amber-700/80">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-amber-700/80">
                   Pendências
                 </p>
 
@@ -234,7 +234,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                 bg-emerald-50
 
-                text-[10px]
+                text-[11px]
                 font-semibold
 
                 uppercase
@@ -369,7 +369,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                         rounded-full
 
-                        text-[9px]
+                        text-[10.5px]
                         font-semibold
                         uppercase
                         tracking-[0.14em]
@@ -411,7 +411,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                         bg-[color:var(--surface-200)]
 
-                        text-[10px]
+                        text-[11px]
                         font-medium
 
                         text-[color:var(--muted)]
@@ -434,7 +434,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                         bg-emerald-50
 
-                        text-[10px]
+                        text-[11px]
                         font-medium
 
                         text-emerald-700
@@ -459,7 +459,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                           bg-amber-50
 
-                          text-[10px]
+                          text-[11px]
                           font-medium
 
                           text-amber-700
@@ -494,7 +494,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                 <div className="text-left sm:text-right w-full sm:min-w-[110px]">
                   <p
                     className="
-                      text-[10px]
+                      text-[11px]
 
                       uppercase
                       tracking-[0.12em]
@@ -512,7 +512,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                     kg
                   </p>
 
-                  <p className="text-[10px] text-[color:var(--muted-soft)]">
+                  <p className="text-[11px] text-[color:var(--muted-soft)]">
                     Compra + venda
                   </p>
                 </div>
@@ -521,7 +521,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                 <div className="text-left sm:text-right w-full sm:min-w-[130px]">
                   <p
                     className="
-                      text-[10px]
+                      text-[11px]
 
                       uppercase
                       tracking-[0.12em]
@@ -549,7 +549,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                     })}
                   </p>
 
-                  <p className="text-[10px] text-[color:var(--muted-soft)]">
+                  <p className="text-[11px] text-[color:var(--muted-soft)]">
                     Títulos em aberto
                   </p>
                 </div>
@@ -558,7 +558,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                 <div className="text-left sm:text-right w-full sm:w-auto">
                   <p
                     className="
-                      text-[10px]
+                      text-[11px]
 
                       uppercase
                       tracking-[0.12em]
@@ -576,7 +576,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
 
                         rounded-full
 
-                        text-[10px]
+                        text-[11px]
                         font-semibold
 
                         uppercase
@@ -599,7 +599,7 @@ export function ClientesList({ onSelectCliente, clienteSelecionadoId }: Props) {
                     </span>
                   </div>
 
-                  <p className="text-[10px] text-[color:var(--muted-soft)] mt-1">
+                  <p className="text-[11px] text-[color:var(--muted-soft)] mt-1">
                     Financeiro
                   </p>
                 </div>

@@ -1,257 +1,196 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useAppStore } from "@/core/stores/useAppStore";
 import { useAuthStore } from "@/core/stores/useAuthStore";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import Link from "next/link";
 import { NotificationBell } from "@/ui/notifications/NotificationBell";
 import { UserAvatar } from "@/ui/user/UserAvatar";
 
+import { BottomNav } from "./BottomNav";
+import { MODULE_ITEMS, hasUnsavedDraft, moduleTone, useModuleNavigation, type ModuleKey } from "./AppNavigation";
+import { registerLeaveHandler } from "./draft-guard-link";
+
 export function AppHeader() {
-  const mode = useAppStore((state) => state.mode);
   const logoutApp = useAppStore((state) => state.logout);
   const logoutAuth = useAuthStore((state) => state.logout);
 
   const router = useRouter();
+  const { active, navigate, guard, dialog } = useModuleNavigation();
 
-  function handleLogout() {
-    logoutApp();
+  useEffect(
+    () =>
+      registerLeaveHandler((event, href) => {
+        if (!hasUnsavedDraft()) return;
+        event.preventDefault();
+        guard(() => router.push(href));
+      }),
+    [guard, router],
+  );
 
-    logoutAuth();
+  const activeItem = MODULE_ITEMS.find((item) => item.key === active);
 
-    router.replace("/");
+  // O CSS global aplica "font: inherit" aos botões: o tamanho do texto vai no <span>.
+  const labelClass = "text-[13px] xl:text-sm font-semibold";
+
+  // Mesmo visual para o link de Relatórios e para os botões de módulo.
+  function itemClass(key: ModuleKey) {
+    const tone = moduleTone(key);
+    return `relative inline-flex h-11 items-center gap-2 rounded-[10px] px-3 xl:px-4 whitespace-nowrap transition-colors ${
+      active === key
+        ? `${tone.soft} ${tone.text}`
+        : "text-[color:var(--muted)] hover:bg-[color:var(--surface-200)] hover:text-[color:var(--foreground)]"
+    }`;
   }
 
-  const isCompras = mode === "COMPRAS";
+  function indicator(key: ModuleKey) {
+    return active === key ? (
+      <span aria-hidden="true" className={`absolute inset-x-3 -bottom-[6px] h-[3px] rounded-t-full ${moduleTone(key).bar}`} />
+    ) : null;
+  }
+
+  function handleLogout() {
+    guard(() => {
+      logoutApp();
+
+      logoutAuth();
+
+      router.replace("/");
+    });
+  }
 
   return (
-    <motion.header
-      initial={{ y: -40, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      className="
-        group relative
+    <>
+      <header
+        className="
+          sticky top-0 z-30
 
-        w-full
+          w-full
+          h-[var(--app-header-h)]
 
-        h-[64px]
+          flex items-center justify-between gap-3
+          lg:grid lg:grid-cols-[1fr_auto_1fr]
 
-        sm:h-[58px]
+          px-3
+          sm:px-4
+          lg:px-6
+          xl:px-8
 
-        flex items-center justify-between
+          bg-white/95 backdrop-blur
 
-        px-3
-
-        sm:px-5 
-
-        md:px-6
-
-        bg-[color:var(--surface-100)]/70 backdrop-blur-xl
-
-        border-b border-[color:var(--border-soft)]
-
-        shadow-[0_4px_18px_rgba(0,0,0,0.04)]
-      "
-    >
-      {/* ================= CAMADA PREMIUM ================= */}
-      <div className="absolute inset-0 pointer-events-none">
-        {/* GRADIENT VIVO */}
-        <div
-          className={`
-            absolute inset-0 rounded-b-[var(--radius-lg)]
-            opacity-0 group-hover:opacity-100
-            transition duration-500
-
-            ${
-              isCompras
-                ? "bg-[radial-gradient(circle_at_20%_0%,rgba(0,0,0,0.05),transparent_60%)]"
-                : "bg-[radial-gradient(circle_at_20%_0%,rgba(239,68,68,0.08),transparent_60%)]"
-            }
-          `}
-        />
-
-        {/* LIGHT TOP EDGE */}
-        <div
-          className="
-          absolute inset-x-0 top-0 h-[1px]
-          bg-gradient-to-r from-transparent via-black/10 to-transparent
-          opacity-50
+          border-b border-[color:var(--border-soft)]
         "
-        />
-      </div>
-
-      <Link href="/relatorios" className="relative z-10 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold shrink-0">Relatórios</Link>
-
-      {/* ================= ESQUERDA ================= */}
-      <div className="relative z-10 flex items-center sm:gap-5 min-w-0">
-        {/* INDICADOR ATIVO (MAIS FORTE) */}
-        <div className="relative flex items-center justify-center">
-          <div
-            className={`
-              w-[3px] h-5 rounded-full
-
-              ${
-                isCompras
-                  ? "bg-[color:var(--brand)]"
-                  : "bg-[color:var(--danger)]"
-              }
-            `}
+      >
+        {/* ================= IDENTIDADE ================= */}
+        <div className="flex min-w-0 items-center gap-3">
+          <Image
+            src="/logo-hmn.png"
+            alt="HMN Frutas"
+            width={618}
+            height={404}
+            priority
+            sizes="80px"
+            className="h-11 w-auto shrink-0 object-contain"
           />
 
-          {/* GLOW REAL */}
-          <div
-            className={`
-              absolute w-3 h-6 blur-md opacity-25 rounded-full
-
-              ${
-                isCompras
-                  ? "bg-[color:var(--brand)]"
-                  : "bg-[color:var(--danger)]"
-              }
-            `}
-          />
-        </div>
-
-        {/* TEXTO */}
-        <div className="flex flex-col leading-tight min-w-0">
-          {/* IDENTIDADE */}
-          <span
-            className="
-            text-[8px]
-
-            sm:text-[9px]
-            
-            tracking-[0.32em]
-            uppercase
-            text-[color:var(--muted-soft)]
-          "
-          >
-            Sistema
-          </span>
-
-          <div className="flex items-center gap-2.5">
-            {/* MODO */}
-            <span
-              className="
-              text-[13px] sm:text-[14px] font-semibold tracking-tight
-              text-[color:var(--foreground)]
-            "
-            >
-              {mode}
-            </span>
-
-            {/* BADGE PREMIUM */}
+          {/* Módulo atual (mobile: a navegação fica no rodapé) */}
+          {activeItem && (
             <span
               className={`
-                relative overflow-hidden
-
-                px-2.5
-                py-[2px]
-                rounded-full
-
-                text-[10px] font-medium
-
-                border
-
-                ${
-                  isCompras
-                    ? `
-                      bg-[color:var(--surface-200)]
-                      text-[color:var(--foreground)]
-                      border-[color:var(--border-soft)]
-                    `
-                    : `
-                      bg-[color:var(--danger-soft)]
-                      text-[color:var(--danger)]
-                      border-[color:var(--danger)]
-                    `
-                }
+                lg:hidden
+                inline-flex min-w-0 items-center gap-1.5
+                border-l border-[color:var(--border-strong)] pl-3
+                text-[15px] font-semibold
+                ${moduleTone(activeItem.key).text}
               `}
             >
-              {/* shimmer */}
-              <span className="absolute inset-0 opacity-0 group-hover:opacity-100 transition">
-                <span className="absolute inset-0 bg-[linear-gradient(120deg,transparent,rgba(255,255,255,0.5),transparent)] animate-[shimmer_2s_linear_infinite]" />
-              </span>
-
-              <span className="relative">ativo</span>
+              <activeItem.icon size={16} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">{activeItem.label}</span>
             </span>
-          </div>
+          )}
         </div>
-      </div>
 
-      {/* ================= DIREITA ================= */}
-      <div className="relative z-10 flex items-center gap-2 shrink-0">
-        {/* 🔔 NOTIFICAÇÕES */}
-        <NotificationBell />
+        {/* ================= MÓDULOS (desktop) ================= */}
+        <nav aria-label="Módulos" className="hidden lg:block min-w-0">
+          <ul className="flex items-center gap-1">
+            {MODULE_ITEMS.map(({ key, label, icon: Icon }) => {
+              const current = active === key ? ("page" as const) : undefined;
 
-        {/* 👤 AVATAR */}
-        <UserAvatar name="HMN" />
+              return (
+                <li key={key}>
+                  {key === "RELATORIOS" ? (
+                    // Rota simples: link real (abrir em nova aba funciona); o clique passa pela proteção de rascunho.
+                    <Link
+                      href="/relatorios"
+                      aria-current={current}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        navigate(key);
+                      }}
+                      className={itemClass(key)}
+                    >
+                      <Icon size={17} aria-hidden="true" />
+                      <span className={labelClass}>{label}</span>
+                      {indicator(key)}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-current={current}
+                      onClick={() => navigate(key)}
+                      className={itemClass(key)}
+                    >
+                      <Icon size={17} aria-hidden="true" />
+                      <span className={labelClass}>{label}</span>
+                      {indicator(key)}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
-        {/* ================= BOTÃO SAIR ================= */}
-        <motion.button
-          whileHover={{ y: -1 }}
-          whileTap={{ scale: 0.96 }}
-          onClick={handleLogout}
-          className="
-      group relative flex items-center gap-2
+        {/* ================= AÇÕES ================= */}
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+          <NotificationBell />
 
-      px-2.5
-      sm:px-3
+          <UserAvatar name="HMN" />
 
-      h-[40px]
+          <span aria-hidden="true" className="hidden lg:block h-6 w-px bg-[color:var(--border-strong)]" />
 
-      rounded-[var(--radius-md)]
-
-      border border-[color:var(--border-soft)]
-      bg-[color:var(--surface-100)]
-
-      text-[13px] font-medium
-      text-[color:var(--muted)]
-
-      transition-all duration-200
-
-      hover:border-[color:var(--border-strong)]
-      hover:bg-[color:var(--surface-200)]
-      hover:text-[color:var(--foreground)]
-
-      hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)]
-      active:scale-[0.98]
-    "
-        >
-          {/* 🔥 GLOW INTERNO PREMIUM */}
-          <div
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Sair"
+            title="Sair"
             className="
-      absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-300
-      rounded-[var(--radius-md)]
-      bg-[radial-gradient(circle_at_50%_0%,rgba(0,0,0,0.06),transparent_70%)]
-    "
-          />
+              hidden lg:inline-flex
+              h-11 min-w-11 items-center justify-center gap-2 px-2.5
 
-          {/* ÍCONE */}
-          <LogOut
-            size={15}
-            className="
-        relative
-        opacity-70
-        group-hover:opacity-100
-        transition
-      "
-          />
+              rounded-[10px]
 
-          {/* TEXTO */}
-          <span className="relative hidden sm:block">Sair</span>
+              text-[13px] font-semibold
+              text-[color:var(--muted)]
 
-          {/* LINHA BASE INTERATIVA */}
-          <div
-            className="
-      absolute bottom-0 left-0 w-full h-[2px]
-      bg-transparent group-hover:bg-black/40
-      transition
-    "
-          />
-        </motion.button>
-      </div>
-    </motion.header>
+              transition-colors
+
+              hover:bg-[color:var(--surface-200)]
+              hover:text-[color:var(--foreground)]
+            "
+          >
+            <LogOut size={17} aria-hidden="true" />
+            <span className="hidden xl:inline text-[13px] font-semibold">Sair</span>
+          </button>
+        </div>
+      </header>
+
+      <BottomNav onLogout={handleLogout} />
+
+      {dialog}
+    </>
   );
 }

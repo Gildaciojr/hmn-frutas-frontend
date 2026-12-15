@@ -52,8 +52,8 @@ export function NotificationBell() {
           group
           relative
 
-          w-10
-          h-10
+          w-11
+          h-11
 
           flex
           items-center
@@ -68,7 +68,7 @@ export function NotificationBell() {
 
           text-[color:var(--muted)]
 
-          shadow-[0_8px_24px_rgba(15,23,42,0.05)]
+          shadow-sm
 
           backdrop-blur-xl
 
@@ -81,7 +81,7 @@ export function NotificationBell() {
 
           hover:text-[color:var(--foreground)]
 
-          hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)]
+          hover:shadow-md
         "
       >
         {/* FX */}
@@ -97,7 +97,7 @@ export function NotificationBell() {
 
               rounded-full
 
-              bg-indigo-500/8
+              bg-transparent
 
               blur-[18px]
             "
@@ -145,12 +145,12 @@ export function NotificationBell() {
 
       bg-[linear-gradient(135deg,#ef4444,#dc2626)]
 
-      text-[9px]
+      text-[10.5px]
       font-bold
 
       text-white
 
-      shadow-[0_8px_20px_rgba(239,68,68,0.35)]
+      shadow-sm
     "
           >
             {naoLidos > 99 ? "99+" : naoLidos}
@@ -184,13 +184,13 @@ export function NotificationBell() {
               duration: 0.18,
             }}
             className="
-              absolute
-              right-0
-              top-[52px]
+              fixed inset-x-3 top-[calc(var(--app-header-h)+8px)]
+              sm:absolute sm:inset-x-auto sm:right-0 sm:top-[52px]
 
               z-[9999]
 
-              w-[360px]
+              w-auto sm:w-[360px]
+              max-h-[calc(100dvh-var(--app-header-h)-24px)] overflow-y-auto
 
               overflow-hidden
 
@@ -235,7 +235,7 @@ export function NotificationBell() {
 
                   rounded-full
 
-                  bg-indigo-500/8
+                  bg-transparent
 
                   blur-[32px]
                 "
@@ -246,11 +246,11 @@ export function NotificationBell() {
                   <div>
                     <p
                       className="
-                        text-[10px]
+                        text-[11px]
 
                         uppercase
 
-                        tracking-[0.20em]
+                        tracking-[0.12em]
 
                         text-[color:var(--muted-soft)]
                       "
@@ -561,7 +561,7 @@ export function NotificationBell() {
                             className="
     mt-2
 
-    text-[10px]
+    text-[11px]
 
     text-[color:var(--muted-soft)]
   "
@@ -578,7 +578,7 @@ export function NotificationBell() {
                                 items-center
                                 gap-2
 
-                                text-[10px]
+                                text-[11px]
 
                                 uppercase
 

@@ -12,6 +12,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 
 import { LoginModal } from "@/modules/auth/components/LoginModal";
+import { SESSION_EXPIRED_KEY } from "@/core/session/session-expired";
 
 export default function SelectMode() {
   const setMode = useAppStore((state) => state.setMode);
@@ -31,6 +32,11 @@ export default function SelectMode() {
   ////////////////////////////////////////////////////////////
   // MODAL
   ////////////////////////////////////////////////////////////
+
+  // Aviso após encerramento por sessão expirada (a página só renderiza no cliente).
+  const [sessaoExpirada] = useState(
+    () => typeof window !== "undefined" && window.sessionStorage.getItem(SESSION_EXPIRED_KEY) === "1",
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -217,6 +223,12 @@ export default function SelectMode() {
             />
 
             {/* LABEL */}
+            {sessaoExpirada && !token && (
+              <p role="alert" className="relative z-10 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">
+                Sua sessão expirou. Escolha um módulo para entrar novamente.
+              </p>
+            )}
+
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -259,9 +271,9 @@ export default function SelectMode() {
 
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
                   font-medium
-                  tracking-[0.34em]
+                  tracking-[0.12em]
                   uppercase
 
                   text-gray-500
@@ -327,6 +339,14 @@ export default function SelectMode() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
               onClick={() => handleSelect("COMPRAS")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleSelect("COMPRAS");
+                }
+              }}
               className="
     group
     relative
@@ -367,13 +387,13 @@ export default function SelectMode() {
               <div className="relative z-10 space-y-2">
                 {/* topo */}
                 <div className="space-y-2">
-                  <span className="text-[11px] tracking-[0.25em] uppercase text-gray-400">
+                  <span className="text-[11px] tracking-[0.12em] uppercase text-slate-500">
                     Operação
                   </span>
 
                   <h2
                     className="
-          text-[20px] md:text-[26px]
+          text-[22px] md:text-[26px]
            font-semibold text-black
           leading-tight tracking-tight
         "
@@ -391,7 +411,7 @@ export default function SelectMode() {
         pt-3 border-t border-gray-100
       "
                 >
-                  <span className="text-sm text-gray-400 group-hover:text-black transition">
+                  <span className="text-sm font-medium text-emerald-700 group-hover:text-emerald-800 transition">
                     Acessar módulo
                   </span>
 
@@ -413,6 +433,14 @@ export default function SelectMode() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
               onClick={() => handleSelect("VENDAS")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleSelect("VENDAS");
+                }
+              }}
               className="
     group
     relative
@@ -453,13 +481,13 @@ export default function SelectMode() {
               <div className="relative z-10 space-y-2">
                 {/* topo */}
                 <div className="space-y-2">
-                  <span className="text-[11px] tracking-[0.25em] uppercase text-gray-400">
+                  <span className="text-[11px] tracking-[0.12em] uppercase text-slate-500">
                     Gestão
                   </span>
 
                   <h2
                     className="
-          text-[22px] md:text-[26px] font-bold text-black
+          text-[22px] md:text-[26px] font-semibold text-black
           leading-tight tracking-tight
         "
                   >
@@ -476,7 +504,7 @@ export default function SelectMode() {
         pt-3 border-t border-gray-100
       "
                 >
-                  <span className="text-sm text-red-400 group-hover:text-red-500 transition">
+                  <span className="text-sm font-medium text-red-700 group-hover:text-red-800 transition">
                     Painel estratégico
                   </span>
 
@@ -498,6 +526,14 @@ export default function SelectMode() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.15 }}
               onClick={() => handleSelect("FINANCEIRO")}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleSelect("FINANCEIRO");
+                }
+              }}
               className="
     group
     relative
@@ -529,23 +565,23 @@ export default function SelectMode() {
             >
               {/* glow */}
               <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                <div className="absolute inset-0 rounded-[28px] bg-[radial-gradient(circle_at_50%_20%,rgba(99,102,241,0.12),transparent_60%)]" />
+                <div className="absolute inset-0 rounded-[28px] bg-[radial-gradient(circle_at_50%_20%,rgba(4,120,87,0.12),transparent_60%)]" />
               </div>
 
               {/* linha lateral */}
-              <div className="absolute left-0 top-0 h-full w-[3px] bg-indigo-500 rounded-l-[28px] opacity-0 group-hover:opacity-100 transition" />
+              <div className="absolute left-0 top-0 h-full w-[3px] bg-emerald-500 rounded-l-[28px] opacity-0 group-hover:opacity-100 transition" />
 
               <div className="relative z-10 space-y-2">
                 {/* topo */}
                 <div className="space-y-2">
-                  <span className="text-[11px] tracking-[0.25em] uppercase text-gray-400">
+                  <span className="text-[11px] tracking-[0.12em] uppercase text-slate-500">
                     Financeiro
                   </span>
 
                   <h2
                     className="
           text-[22px]
-          md:text-[20px]
+          md:text-[26px]
 
           font-semibold
 
@@ -571,7 +607,7 @@ export default function SelectMode() {
         border-t border-gray-100
       "
                 >
-                  <span className="text-sm text-indigo-500 group-hover:text-indigo-700 transition">
+                  <span className="text-sm font-medium text-emerald-700 group-hover:text-emerald-800 transition">
                     Abrir módulo
                   </span>
 

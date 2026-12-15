@@ -1,4 +1,6 @@
 "use client";
+import { AcordosDaPessoa } from "@/modules/acordos/AcordoIndicacao";
+import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { paymentErrorMessage } from "@/shared/utils/payment-time";
 
@@ -298,6 +300,7 @@ export function FornecedorFinanceiroModal({
           )}
 
           {financeiro && <p className="text-sm text-red-600">Vencido: {currency(financeiro.resumo.totalVencido)}</p>}
+          <AcordosDaPessoa tipo="SAIDA" pessoaId={fornecedorId} />
           {(registrarPagamentoError || financeiroError || pagamentosError) && <p role="alert" className="text-sm text-red-600">{paymentErrorMessage(registrarPagamentoError || financeiroError || pagamentosError)}</p>}
           <div
             className="
@@ -551,7 +554,7 @@ export function FornecedorFinanceiroModal({
                     </div>
 
                     <div className="text-xs mt-2">
-                      {transacao.statusFinanceiro}
+                      {enumLabel(statusDoTitulo(transacao))}
                     </div>
                   </div>
                 ))}
@@ -644,7 +647,7 @@ export function FornecedorFinanceiroModal({
                           text-[color:var(--muted-soft)]
                         "
                           >
-                            {pagamento.formaPagamento}
+                            {enumLabel(pagamento.formaPagamento)}
                           </div>
                         </div>
 

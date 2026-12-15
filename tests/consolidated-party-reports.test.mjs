@@ -33,14 +33,18 @@ function load(relative) {
     if (/ClienteForm|ClienteFinanceiroModal|CompraEditModal/.test(id)) return Object.fromEntries(["ClienteForm", "ClienteFinanceiroModal", "CompraEditModal"].map(name => [name, name]));
     if (id === "@/shared/hooks/useDocumentActions") return { useDocumentActions: () => ({ download, view, share: () => Promise.resolve() }) };
     if (id === "@/core/http/api") return { api: { get: (...args) => { apiCalls.push(args); return Promise.resolve({ data: apiResponse }); } } };
-    if (id.startsWith("@/")) return load("src/" + id.slice(2) + ".ts");
+    if (id === "next/link") return { __esModule: true, default: "a" };
+    if (id.startsWith("@/")) {
+      const target = path.resolve(root, "src/" + id.slice(2));
+      for (const ext of [".ts", ".tsx"]) if (fs.existsSync(target + ext)) return load(target + ext);
+    }
     if (id.startsWith(".")) {
       const target = path.resolve(path.dirname(filename), id);
       for (const ext of [".ts", ".tsx"]) if (fs.existsSync(target + ext)) return load(target + ext);
     }
     return originalRequire(id);
   };
-  mod._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
+  mod._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { fileName: filename, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
   loaded.set(filename, mod.exports);
   return mod.exports;
 }

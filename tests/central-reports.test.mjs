@@ -26,6 +26,8 @@ const components = Object.fromEntries(
     "RelatorioProducao",
     "ClienteRelatorioCard",
     "FornecedorHistorico",
+    "NegociarSaldoButton",
+    "SmartSelect",
   ].map((name) => [name, function Component() {}]),
 );
 function load(relative) {
@@ -54,7 +56,7 @@ function load(relative) {
     if (id === "@/shared/hooks/useDocumentActions")
       return { useDocumentActions: () => ({ download }) };
     if (/ClienteRelatorioCard|FornecedorHistorico/.test(id)) return components;
-    if (/AppLayout|AnalyticalReports|PartyReports|RelatorioProducao/.test(id))
+    if (/AppLayout|AnalyticalReports|PartyReports|RelatorioProducao|OnlineIndicators|NegociarSaldoDialog|SmartSelect/.test(id))
       return components;
     if (id === "@/core/http/api")
       return {
@@ -73,10 +75,12 @@ function load(relative) {
         },
       };
     if (id.startsWith("@/")) return load("src/" + id.slice(2) + ".ts");
+    if (id.startsWith(".")) return load(path.relative(root, path.resolve(path.dirname(filename), id + ".ts")));
     return originalRequire(id);
   };
   mod._compile(
     ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+      fileName: filename,
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
@@ -387,7 +391,7 @@ test("export buttons lock immediately against double clicks and recover after fa
     false,
   );
 });
-test("central switches to all five existing report areas and has bounded mobile structure", () => {
+test("central switches to the existing report areas and has bounded mobile structure", () => {
   const { default: Page } = load("app/relatorios/page.tsx");
   const instance = mount(Page);
   assert.match(text(instance.render()), /Central de Relatórios/);
@@ -422,11 +426,11 @@ test("central switches to all five existing report areas and has bounded mobile 
     const nav = nodes(instance.render()).find((node) => node.type === "nav");
     assert.match(
       nav.props.className,
-      /grid-cols-2 md:grid-cols-3 lg:grid-cols-5/,
+      /overflow-x-auto.*lg:grid-cols-6/,
     );
     assert.equal(viewport < 640, true);
     for (const node of nodes(nav).filter((node) => node.type === "button"))
-      assert.match(node.props.className, /min-w-0 min-h-\[44px\]/);
+      assert.match(node.props.className, /min-h-\[44px\]/);
   }
   for (const file of [
     "app/relatorios/page.tsx",
@@ -459,8 +463,8 @@ test("central selects parties and reuses the authenticated client and supplier r
     const instance = mount(PartyReports, { kind });
     assert.match(text(instance.render()), /Selecione um cadastro/);
     nodes(instance.render())
-      .find((node) => node.type === "select")
-      .props.onChange({ target: { value: "p1" } });
+      .find((node) => node.type === components.SmartSelect)
+      .props.onSelect("p1");
     const child = nodes(instance.render()).find(
       (node) =>
         node.type === components.FornecedorHistorico || node.props?.id === "p1",

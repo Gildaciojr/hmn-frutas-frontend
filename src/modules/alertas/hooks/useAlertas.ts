@@ -286,7 +286,7 @@ export function useAlertas() {
     // LOAD INICIAL
     //////////////////////////////////////////////////////////
 
-    loadAlertas();
+    void Promise.resolve().then(() => { if (mountedRef.current) return loadAlertas(); });
 
     //////////////////////////////////////////////////////////
     // START POLLING
@@ -309,6 +309,7 @@ export function useAlertas() {
       }
     }
 
+    window.addEventListener("hmn:operation-confirmed", handleVisibilityChange);
     document.addEventListener(
       "visibilitychange",
       handleVisibilityChange,
@@ -320,6 +321,7 @@ export function useAlertas() {
 
     return () => {
       mountedRef.current = false;
+      window.removeEventListener("hmn:operation-confirmed", handleVisibilityChange);
 
       document.removeEventListener(
         "visibilitychange",

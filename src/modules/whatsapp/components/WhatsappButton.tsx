@@ -70,7 +70,7 @@ export function WhatsappButton({
 
         flex items-center justify-center
 
-        w-9 h-9
+        w-11 h-11 md:w-9 md:h-9
 
         rounded-xl
 

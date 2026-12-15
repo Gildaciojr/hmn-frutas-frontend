@@ -1,3 +1,4 @@
+import { durableCreation } from "@/shared/utils/durable-creation";
 import { api } from "@/core/http/api";
 
 ////////////////////////////////////////////////////////////
@@ -59,6 +60,7 @@ export interface CompraFazendaFornecedor {
 
 export interface Compra {
   id: string;
+  revisao?: number;
 
   //////////////////////////////////////////////////////////
   // CLIENTE
@@ -107,6 +109,7 @@ export interface Compra {
   safra?: string | null;
 
   dataCompra: string;
+  vencimento?: string | null;
 
   numeroFolha?: string | null;
 
@@ -133,6 +136,7 @@ export interface Compra {
   motoristaTelefone?: string | null;
 
   icmsOutros?: string | number | null;
+  icmsNoCalculo?: boolean;
 
   //////////////////////////////////////////////////////////
   // PESAGEM
@@ -197,6 +201,22 @@ export interface Compra {
   createdAt: string;
 
   updatedAt: string;
+  transacoes?: {
+    id: string;
+    updatedAt?: string;
+    revisao?: number;
+    // Campos financeiros já retornados por GET /compras (somente leitura na interface).
+    valor?: string | number | null;
+    valorPago?: string | number | null;
+    valorRestante?: string | number | null;
+    statusFinanceiro?: string | null;
+    substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+    acordoOrigemId?: string | null;
+    vencimento?: string | null;
+    descricao?: string | null;
+  }[];
 }
 
 ////////////////////////////////////////////////////////////
@@ -204,6 +224,9 @@ export interface Compra {
 ////////////////////////////////////////////////////////////
 
 export interface CreateCompraPayload {
+  motivoAlteracao?: string;
+  versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
+  confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   //////////////////////////////////////////////////////////
   // CLIENTE
   //////////////////////////////////////////////////////////
@@ -217,6 +240,7 @@ export interface CreateCompraPayload {
   safra?: string;
 
   dataCompra: string;
+  vencimento?: string | null;
 
   numeroFolha?: string;
 
@@ -312,9 +336,7 @@ export async function getCompras(): Promise<Compra[]> {
 export async function createCompra(
   payload: CreateCompraPayload,
 ): Promise<Compra> {
-  const response = await api.post<ApiResponse<Compra>>("/compras", payload);
-
-  return response.data.data;
+  return durableCreation<Compra>("/compras", payload);
 }
 
 ////////////////////////////////////////////////////////////

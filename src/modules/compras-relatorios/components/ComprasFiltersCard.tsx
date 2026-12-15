@@ -99,7 +99,8 @@ export function ComprasFiltersCard({
 
   return (
     <section
-      className={` ${central ? "hmn-report-filters" : ""}
+      data-draft-ignore
+      className={` hmn-report-filters
         soft-card
         relative
         overflow-visible
@@ -145,21 +146,7 @@ export function ComprasFiltersCard({
           </p>
         </div>
 
-        <div
-          className="
-            flex
-            items-center
-            gap-2
 
-            text-[10px]
-            sm:text-[10px]
-            text-[color:var(--muted-soft)]
-          "
-        >
-          <span className="w-[6px] h-[6px] rounded-full bg-emerald-500" />
-
-          <span className="uppercase tracking-[0.18em]">Compras</span>
-        </div>
       </div>
 
       <div className="flex flex-wrap gap-2" aria-label="Períodos rápidos">
@@ -218,6 +205,7 @@ export function ComprasFiltersCard({
           <label className="label-base">Fornecedor</label>
 
           <FornecedorSelect
+            contexto="historico"
             fornecedorSelecionadoId={fornecedor?.id}
             onSelectFornecedor={(novoFornecedor) => {
               setFornecedor(novoFornecedor);
@@ -239,6 +227,8 @@ export function ComprasFiltersCard({
           <label className="label-base">Fazenda</label>
 
           <FazendaSelect
+            contexto="historico"
+            fornecedorInativo={fornecedor?.ativo === false}
             fornecedorId={fornecedor?.id}
             fazendaSelecionadaId={fazenda?.id}
             onSelectFazenda={setFazenda}
@@ -264,6 +254,7 @@ export function ComprasFiltersCard({
               maxWidth: "100%",
             }}
             type="date"
+            aria-label="Data inicial"
             value={dataInicio}
             onChange={(event) => {
               setDataInicio(event.target.value);
@@ -284,6 +275,7 @@ export function ComprasFiltersCard({
               maxWidth: "100%",
             }}
             type="date"
+            aria-label="Data final"
             value={dataFim}
             onChange={(event) => {
               setDataFim(event.target.value);
@@ -401,7 +393,7 @@ export function ComprasFiltersCard({
 
               flex-1
 
-              md:flex-none
+              md:flex-none md:w-auto
 
               px-5
 

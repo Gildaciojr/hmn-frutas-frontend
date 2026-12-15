@@ -345,7 +345,7 @@ export function ClienteForm({
         </div>
 
         {isEditMode && (
-          <span className="text-[10px] px-2 py-[4px] rounded-md bg-emerald-100 text-emerald-600 font-medium">
+          <span className="text-[11px] px-2 py-[4px] rounded-md bg-emerald-100 text-emerald-600 font-medium">
             Editando
           </span>
         )}
@@ -387,7 +387,7 @@ export function ClienteForm({
               Identificação
             </h3>
 
-            <span className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
+            <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
               Dados principais
             </span>
           </div>
@@ -439,6 +439,7 @@ export function ClienteForm({
                 <label className="label-base">CPF</label>
 
                 <input
+                  inputMode="numeric"
                   value={cpf}
                   onChange={(e) => setCpf(formatDocumento(e.target.value))}
                   placeholder="000.000.000-00"
@@ -465,6 +466,7 @@ export function ClienteForm({
                 <label className="label-base">CNPJ</label>
 
                 <input
+                  inputMode="numeric"
                   value={cnpj}
                   onChange={(e) => setCnpj(formatDocumento(e.target.value))}
                   className="input-base"
@@ -547,6 +549,13 @@ export function ClienteForm({
               />
             </div>
 
+            {/* Endereço é opcional: recolhido no cadastro novo, aberto quando já preenchido */}
+            <details
+              className="col-span-12"
+              open={Boolean(initialData?.endereco || initialData?.bairro || initialData?.cep || initialData?.cidade || initialData?.estado)}
+            >
+              <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-[color:var(--brand)]">Endereço (opcional)</summary>
+              <div className="grid grid-cols-12 gap-3 pt-2">
             {/* ENDEREÇO */}
             <div className="col-span-12 md:col-span-6">
               <label className="label-base">Endereço</label>
@@ -575,6 +584,7 @@ export function ClienteForm({
               <label className="label-base">CEP</label>
 
               <input
+                inputMode="numeric"
                 value={cep}
                 onChange={(e) => setCep(e.target.value)}
                 className="input-base"
@@ -603,12 +613,15 @@ export function ClienteForm({
                 className="input-base"
               />
             </div>
+              </div>
+            </details>
           </div>
         </div>
 
         {/* ================= OBSERVAÇÕES ================= */}
 
-        <div
+        <details
+          open={Boolean(initialData?.observacoes)}
           className="
     xl:col-span-2
 
@@ -627,30 +640,10 @@ export function ClienteForm({
     shadow-[0_10px_30px_rgba(15,23,42,0.04)]
   "
         >
-          <div className="space-y-1 mb-2">
-            <h3
-              className="
-        text-[13px]
-        font-semibold
-
-        text-[color:var(--foreground)]
-      "
-            >
-              Observações
-            </h3>
-
-            <p
-              className="
-        text-[11px]
-
-        text-[color:var(--muted-soft)]
-      "
-            >
-              Informações adicionais sobre o cliente
-            </p>
-          </div>
+          <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-[color:var(--brand)]">Observações (opcional)</summary>
 
           <textarea
+            aria-label="Observações"
             value={observacoes}
             onChange={(e) => setObservacoes(e.target.value)}
             rows={2}
@@ -678,12 +671,12 @@ export function ClienteForm({
       transition-all
       duration-200
 
-      focus:border-indigo-400
+      focus:border-emerald-400
       focus:ring-4
-      focus:ring-indigo-500/10
+      focus:ring-emerald-500/10
     "
           />
-        </div>
+        </details>
 
         {/* ================= FEEDBACK ================= */}
         <div className="space-y-2 pt-4">

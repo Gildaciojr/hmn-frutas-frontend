@@ -1,5 +1,19 @@
 "use client";
-import { getBusinessTodayYmd } from "@/shared/utils/report-period";
+import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
+import { getCarga } from '@/modules/cargas/cargas.service';
+import { acknowledgeResolvedCreation } from '@/shared/utils/durable-creation';
+import { isVersionConflict, operationalMessage } from '@/shared/utils/operational-message';
+import { expectedVersion, type ExpectedVersion } from "@/shared/utils/operational-version";
+import { OperationReview } from "@/shared/components/OperationReview";
+import { PendingCreation } from "@/shared/components/PendingCreation";
+import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, formatKgDisplay } from "@/ui/forms/FormSteps";
+import { resetDraftTracking } from "@/ui/layout/AppNavigation";
+
+import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
+import { apiDecimalToInput, parseDecimalInput, parseOptionalDecimalInput, formatWeightBR } from "@/shared/utils/decimal-input";
+import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
+import { CommercialConfirmation } from "@/shared/components/CommercialConfirmation";
+import { getBusinessTodayYmd, formatOperationalDate } from "@/shared/utils/report-period";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -17,6 +31,14 @@ import { useVendaMutations } from "../hooks/useVendas";
 
 import type { CreateVendaPayload, Venda } from "../services/vendas.service";
 
+const VENDA_STEPS = [
+  { label: "Cliente" },
+  { label: "Transporte" },
+  { label: "Mercadoria e pesos" },
+  { label: "Valores" },
+  { label: "Revisão" },
+] as const;
+
 type ModeloCaminhaoVenda = "TRUCK" | "BITRUCK" | "CARRETA";
 
 type QualidadeCompra = "GRAUDA" | "MEDIA" | "MIUDA";
@@ -24,6 +46,7 @@ type QualidadeCompra = "GRAUDA" | "MEDIA" | "MIUDA";
 type VendaSubmitMode = "NORMAL" | "SEM_CLIENTE";
 
 interface CompraOrigemOption {
+  saldoNominalExatoKg?: string; estoqueGlobalDisponivelExatoKg?: string; disponibilidadeMaximaExataKg?: string; disponibilidadeMaximaKg?: number;
   id: string;
 
   numeroFolha?: string | null;
@@ -59,14 +82,33 @@ interface NovaVendaCardProps {
   mode?: "create" | "edit";
   venda?: Venda | null;
   onSuccess?: () => void;
+  onSavingChange?: (saving: boolean) => void;
 }
 
 export function NovaVendaCard({
   mode = "create",
-  venda = null,
+  venda: incomingVenda = null,
   onSuccess,
+  onSavingChange,
 }: NovaVendaCardProps) {
+  const snapshotRef = useRef<Venda | null>(incomingVenda);
+  if (snapshotRef.current?.id !== incomingVenda?.id) snapshotRef.current = incomingVenda;
+  const venda = snapshotRef.current;
   const isEditMode = mode === "edit" && !!venda;
+  const [version, setVersion] = useState<ExpectedVersion | undefined>();
+  const [conflict, setConflict] = useState(false);
+  const [negotiating, setNegotiating] = useState(false);
+  // Etapa visual (somente apresentação abaixo de 1280 px; não afeta dados nem envio).
+  const [formStep, setFormStep] = useState(1);
+  const formRootId = isEditMode ? "venda-form-edicao" : "venda-form-nova";
+
+  function goToStep(step: number) {
+    setFormStep(step);
+    document.getElementById(`${formRootId}-etapas`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  const [motivoAlteracao,setMotivoAlteracao]=useState('');
+  const [confirmacaoComercial, setConfirmacaoComercial] = useState<ConfirmacaoComercial | undefined>();
+  const [valorNegociadoInput, setValorNegociadoInput] = useState("");
   ////////////////////////////////////////////////////////////
   // CLIENTE
   ////////////////////////////////////////////////////////////
@@ -79,7 +121,10 @@ export function NovaVendaCard({
 
   const { createVenda, updateVenda, creating, updating } = useVendaMutations();
 
-  const saving = creating || updating;
+  const submissionRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const saving = creating || updating || submitting;
+  useEffect(() => { onSavingChange?.(saving); }, [saving, onSavingChange]);
 
   ////////////////////////////////////////////////////////////
   // IDENTIFICAÇÃO
@@ -123,6 +168,9 @@ export function NovaVendaCard({
 
   const [placa, setPlaca] = useState("");
 
+  const [selectedOrigin, setSelectedOrigin] = useState<CompraOrigemOption | null>(null);
+  const [originLoading, setOriginLoading] = useState(false);
+  const contextOrigin = useRef<string | null>(null);
   const [compraOrigemId, setCompraOrigemId] = useState<string | null>(null);
 
   const [compraOrigemNumeroFolha, setCompraOrigemNumeroFolha] = useState<
@@ -158,6 +206,8 @@ export function NovaVendaCard({
   const [precoMelanciaInput, setPrecoMelanciaInput] = useState("");
 
   const [freteTotalInput, setFreteTotalInput] = useState("");
+  const [icmsInput, setIcmsInput] = useState("");
+  const [vencimento, setVencimento] = useState("");
 
   ////////////////////////////////////////////////////////////
   // STATUS
@@ -198,6 +248,9 @@ export function NovaVendaCard({
     }
 
     hydratedVendaIdRef.current = venda.id;
+    setVersion(expectedVersion(venda));
+    setConfirmacaoComercial(undefined);
+    setValorNegociadoInput("");
 
     buscaOrigemRequestRef.current += 1;
 
@@ -209,7 +262,7 @@ export function NovaVendaCard({
 
     setDataVenda(
       venda.dataVenda
-        ? new Date(venda.dataVenda).toISOString().split("T")[0]
+        ? venda.dataVenda.slice(0, 10)
         : getBusinessTodayYmd(),
     );
 
@@ -231,8 +284,8 @@ export function NovaVendaCard({
       venda.compraOrigemNumeroFolha ?? venda.numeroFolhaOrigemSnapshot ?? null,
     );
 
-    setPesoBruto(String(Math.trunc(Number(venda.pesoBruto ?? 0))));
-    setPesoDesconto(String(Math.trunc(Number(venda.pesoDesconto ?? 0))));
+    setPesoBruto(apiDecimalToInput(venda.pesoBruto));
+    setPesoDesconto(apiDecimalToInput(venda.pesoDesconto));
     setQuantidadeFrutas(
       String(Math.trunc(Number(venda.quantidadeFrutas ?? 0))),
     );
@@ -242,6 +295,8 @@ export function NovaVendaCard({
     );
 
     setFreteTotalInput(String(Math.round(Number(venda.freteTotal ?? 0) * 100)));
+    setIcmsInput(String(Math.round(Number(venda.icmsOutros ?? 0) * 100)));
+    setVencimento("");
 
 
     setObservacoes(venda.observacoes ?? "");
@@ -295,7 +350,9 @@ export function NovaVendaCard({
       return "";
     }
 
-    const numeric = Number(value.replace(/\D/g, ""));
+    const digits = moneyInputDigits(value);
+    if (digits === null) return value;
+    const numeric = Number(digits);
 
     if (Number.isNaN(numeric)) {
       return "";
@@ -307,11 +364,14 @@ export function NovaVendaCard({
   }
 
   function parseNumber(value: string): number {
-    if (!value) {
-      return 0;
-    }
+    return parseOptionalDecimalInput(value);
+  }
 
-    return Number(value.replace(/\D/g, ""));
+  function updateCommercialText(setter: (value: string) => void, current: string, next: string, money = false) {
+    const oldNumber = money ? parseMoneyInput(current) : parseOptionalDecimalInput(current);
+    const nextNumber = money ? parseMoneyInput(next) : parseOptionalDecimalInput(next);
+    if (!Object.is(oldNumber, nextNumber)) setConfirmacaoComercial(undefined);
+    setter(next);
   }
 
   function parseCurrency(value: string): number {
@@ -319,12 +379,13 @@ export function NovaVendaCard({
       return 0;
     }
 
-    return Number(value.replace(/\D/g, "")) / 100;
+    return parseMoneyInput(value);
   }
 
   function formatCurrency(value: number): string {
-    return `R$ ${value.toLocaleString("pt-BR", {
+    return `R$ ${(Number.isFinite(value) ? value : 0).toLocaleString("pt-BR", {
       minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     })}`;
   }
   function formatPhone(value: string): string {
@@ -376,16 +437,11 @@ export function NovaVendaCard({
   }
 
   function formatDataCompra(value: string): string {
-    const data = new Date(value);
-
-    if (Number.isNaN(data.getTime())) {
-      return "-";
-    }
-
-    return data.toLocaleDateString("pt-BR");
+    return formatOperationalDate(value);
   }
 
   function limparCompraOrigem() {
+    setSelectedOrigin(null); contextOrigin.current = null;
     setCompraOrigemId(null);
     setCompraOrigemNumeroFolha(null);
     setErroBuscaOrigem(null);
@@ -447,6 +503,8 @@ export function NovaVendaCard({
   }
 
   function selecionarCompraOrigem(compra: CompraOrigemOption) {
+    setSelectedOrigin(compra);
+    if (parseDecimalInput(pesoBruto) !== compra.kgBruto || parseOptionalDecimalInput(pesoDesconto) !== compra.descontoKgCalculado || parseOptionalDecimalInput(quantidadeFrutas) !== compra.quantidadeFrutas) setConfirmacaoComercial(undefined);
     setCompraOrigemId(compra.id);
 
     setNumeroVendaManual(false);
@@ -461,11 +519,11 @@ export function NovaVendaCard({
 
     setMotoristaTelefone(formatPhone(compra.motoristaTelefone ?? ""));
 
-    setPesoBruto(String(Math.trunc(compra.kgBruto ?? 0)));
+    setPesoBruto("");
 
-    setPesoDesconto(String(Math.trunc(compra.descontoKgCalculado ?? 0)));
+    setPesoDesconto("0");
 
-    setQuantidadeFrutas(String(Math.trunc(compra.quantidadeFrutas ?? 0)));
+    setQuantidadeFrutas("");
 
     setErroBuscaOrigem(null);
 
@@ -496,7 +554,17 @@ export function NovaVendaCard({
   // PARSED
   ////////////////////////////////////////////////////////////
 
-  const pesoBrutoNumber = useMemo(() => parseNumber(pesoBruto), [pesoBruto]);
+  useEffect(() => {
+    if (isEditMode) return;
+    const id = new URLSearchParams(window.location.search).get('carga');
+    if (!id) return;
+    contextOrigin.current = id;
+    let cancelled = false;
+    void Promise.resolve().then(() => { if (cancelled) return null; setOriginLoading(true); return getCarga(id); }).then(data => { if (cancelled || !data) return; if (!data.novaVendaVinculada.permitida) { setErroBuscaOrigem('Esta carga não permite uma nova venda vinculada. Reconsulte sua disponibilidade.'); return; } selecionarCompraOrigem({ ...data.compra, ...data.estoque }); }).catch((e: unknown) => { if (!cancelled) setErroBuscaOrigem(operationalMessage(e)); }).finally(() => { if (!cancelled) setOriginLoading(false); });
+    return () => { cancelled = true; };
+  }, [isEditMode]);
+
+  const pesoBrutoNumber = useMemo(() => parseDecimalInput(pesoBruto), [pesoBruto]);
 
   const pesoDescontoNumber = useMemo(
     () => parseNumber(pesoDesconto),
@@ -517,6 +585,18 @@ export function NovaVendaCard({
     () => parseCurrency(freteTotalInput),
     [freteTotalInput],
   );
+
+  const icms = useMemo(() => parseCurrency(icmsInput), [icmsInput]);
+  const icmsAlterado = Boolean(isEditMode && venda && icms !== Number(venda.icmsOutros ?? 0));
+  // Venda antiga só passa a descontar o ICMS se o valor for informado de novo.
+  const icmsDescontado = !isEditMode || venda?.icmsNoCalculo || icmsAlterado ? icms : 0;
+
+  const baseComercialAlterada = Boolean(isEditMode && venda && (
+    icmsAlterado ||
+    pesoBrutoNumber !== Number(venda.pesoBruto) || pesoDescontoNumber !== Number(venda.pesoDesconto ?? 0) ||
+    precoMelancia !== Number(venda.precoMelancia) || freteTotal !== Number(venda.freteTotal ?? 0) ||
+    quantidadeFrutasNumber !== Number(venda.quantidadeFrutas ?? 0)
+  ));
 
   ////////////////////////////////////////////////////////////
   // PESO LÍQUIDO
@@ -549,32 +629,36 @@ export function NovaVendaCard({
   ////////////////////////////////////////////////////////////
 
   const valorMelancia = useMemo(() => {
+    if (confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR) return parseCurrency(valorNegociadoInput);
+    if (isEditMode && venda && (confirmacaoComercial === ConfirmacaoComercial.MANTER ||
+      (!baseComercialAlterada && confirmacaoComercial === undefined))) return Number(venda.valorMelancia ?? 0);
     if (!pesoLiquido || !precoMelancia) {
       return 0;
     }
 
-    return pesoLiquido * precoMelancia;
-  }, [pesoLiquido, precoMelancia]);
+    return previewMoneyProduct(pesoLiquido, precoMelancia);
+  }, [pesoLiquido, precoMelancia, confirmacaoComercial, valorNegociadoInput, isEditMode, venda, baseComercialAlterada]);
 
   ////////////////////////////////////////////////////////////
   // TOTAL FINAL
   ////////////////////////////////////////////////////////////
 
   const valorTotal = useMemo(() => {
-    const calculado = valorMelancia - freteTotal;
+    if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal);
+    const calculado = previewMoneyDifference(valorMelancia, freteTotal, icmsDescontado);
 
     if (calculado <= 0) {
       return 0;
     }
 
     return calculado;
-  }, [valorMelancia, freteTotal]);
+  }, [valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
 
   ////////////////////////////////////////////////////////////
   // ESTOQUE
   ////////////////////////////////////////////////////////////
 
-  const quantidadeKg = useMemo(() => pesoBrutoNumber, [pesoBrutoNumber]);
+
 
   ////////////////////////////////////////////////////////////
   // STATUS VISUAL
@@ -584,7 +668,7 @@ export function NovaVendaCard({
 
   const vendaVinculada = Boolean(compraOrigemId);
 
-  const numeroOperacionalManual = numeroVendaManual && !vendaVinculada;
+  const numeroOperacionalManual = numeroVendaManual;
 
   const numerosOperacionaisValidos =
     !numeroOperacionalManual ||
@@ -630,6 +714,16 @@ export function NovaVendaCard({
   ////////////////////////////////////////////////////////////
 
   async function handleSubmit(mode: VendaSubmitMode) {
+    if (submissionRef.current || creating || updating) return;
+    if ((baseComercialAlterada || negotiating) && confirmacaoComercial === undefined) {
+      setError("Selecione a confirmação comercial para os dados-base alterados.");
+      return;
+    }
+    if (!Number.isFinite(pesoBrutoNumber) || !Number.isFinite(pesoDescontoNumber) ||
+      (quantidadeFrutasNumber !== 0 && !Number.isInteger(quantidadeFrutasNumber))) {
+      setError("Confira os pesos e a quantidade inteira de frutas.");
+      return;
+    }
     //////////////////////////////////////////////////////////
     // RESET
     //////////////////////////////////////////////////////////
@@ -674,7 +768,7 @@ export function NovaVendaCard({
     // FRUTAS
     //////////////////////////////////////////////////////////
 
-    if (!quantidadeFrutasNumber || quantidadeFrutasNumber <= 0) {
+    if ((!isEditMode && !quantidadeFrutasNumber) || quantidadeFrutasNumber < 0) {
       setError("Informe a quantidade de frutas");
 
       return;
@@ -712,6 +806,10 @@ export function NovaVendaCard({
       return;
     }
 
+    if (!isEditMode && (originLoading || (contextOrigin.current && !compraOrigemId))) { setError('Confira a carga de origem antes de registrar a venda.'); return; }
+    submissionRef.current = true;
+    setSubmitting(true);
+    onSavingChange?.(true);
     try {
       ////////////////////////////////////////////////////////
       // CREATE
@@ -726,6 +824,7 @@ export function NovaVendaCard({
         : undefined;
 
       const payload: CreateVendaPayload = {
+        confirmacaoComercial,
         //////////////////////////////////////////////////////
         // CLIENTE
         //////////////////////////////////////////////////////
@@ -764,7 +863,7 @@ export function NovaVendaCard({
         // TRANSPORTE
         //////////////////////////////////////////////////////
 
-        placa,
+        placa: placa.trim() || undefined,
 
         modeloCaminhao: modeloCaminhao || undefined,
 
@@ -782,17 +881,13 @@ export function NovaVendaCard({
 
         pesoDesconto: pesoDescontoNumber,
 
-        pesoLiquido,
-
-        quantidadeFrutas: quantidadeFrutasNumber,
-
-        mediaFruta,
+        quantidadeFrutas: quantidadeFrutasNumber > 0 ? quantidadeFrutasNumber : undefined,
 
         //////////////////////////////////////////////////////
         // ESTOQUE
         //////////////////////////////////////////////////////
 
-        quantidadeKg,
+
 
         //////////////////////////////////////////////////////
         // FINANCEIRO
@@ -800,11 +895,12 @@ export function NovaVendaCard({
 
         precoMelancia,
 
-        valorMelancia,
+        ...(confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? { valorMelancia } : {}),
 
         freteTotal,
 
-        valorTotal,
+        ...(isEditMode ? (icmsAlterado ? { icmsOutros: icms } : {}) : icms > 0 ? { icmsOutros: icms } : {}),
+        ...(vencimento ? { vencimento } : {}),
 
         //////////////////////////////////////////////////////
         // STATUS
@@ -821,7 +917,7 @@ export function NovaVendaCard({
       const vendaSalva = isEditMode
         ? await updateVenda({
             id: venda.id,
-            payload,
+            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined },
           })
         : await createVenda(payload);
 
@@ -835,8 +931,13 @@ export function NovaVendaCard({
       ////////////////////////////////////////////////////////
       // RESET
       ////////////////////////////////////////////////////////
+      resetDraftTracking();
+      goToStep(1);
+
 
       setNumeroPedido("");
+      setConfirmacaoComercial(undefined);
+      setValorNegociadoInput("");
 
       setNumeroRomaneio("");
 
@@ -869,6 +970,8 @@ export function NovaVendaCard({
       setPrecoMelanciaInput("");
 
       setFreteTotalInput("");
+      setIcmsInput("");
+      setVencimento("");
 
       setObservacoes("");
 
@@ -904,36 +1007,78 @@ export function NovaVendaCard({
         });
       }
     } catch (err) {
-      if (typeof err === "object" && err !== null && "response" in err) {
-        const errorResponse = err as {
-          response?: {
-            data?: {
-              message?: string | string[];
-            };
-          };
-        };
-
-        const backendMessage = errorResponse.response?.data?.message;
-
-        if (Array.isArray(backendMessage)) {
-          setError(backendMessage.join(", "));
-
-          return;
-        }
-
-        if (backendMessage) {
-          setError(backendMessage);
-
-          return;
-        }
-      }
-
-      setError("Erro ao registrar venda");
+ if(isEditMode&&isVersionConflict(err))setConflict(true);
+ setError(operationalMessage(err));
+ } finally {
+      submissionRef.current = false;
+      setSubmitting(false);
+      onSavingChange?.(false);
     }
   }
 
+
+  ////////////////////////////////////////////////////////////
+  // REVISÃO (somente exibição do que será enviado; sem cálculo novo)
+  ////////////////////////////////////////////////////////////
+
+  const rotuloConfirmacao =
+    confirmacaoComercial === ConfirmacaoComercial.MANTER
+      ? "Manter valor"
+      : confirmacaoComercial === ConfirmacaoComercial.RECALCULAR
+        ? "Recalcular"
+        : confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR
+          ? "Valor negociado"
+          : "Cálculo padrão";
+
+  const numerosRevisao = numeroOperacionalManual
+    ? [numeroPedido, numeroRomaneio].filter(Boolean).join(" · ") || "Informar manualmente"
+    : isEditMode
+      ? "Mantidos (sem alteração)"
+      : "Automático";
+
+  const revisaoVenda = [
+    { label: "Cliente", value: cliente?.nome ?? "Sem cliente selecionado" },
+    { label: "Data", value: dataVenda ? dataVenda.split("-").reverse().join("/") : "—" },
+    { label: "Pedido / romaneio", value: numerosRevisao },
+    { label: "Compra de origem", value: compraOrigemNumeroFolha ? `Folha ${compraOrigemNumeroFolha}` : compraOrigemId ? "Vinculada" : "Sem vínculo" },
+    { label: "Motorista", value: motoristaNome || "—" },
+    { label: "Tel. motorista", value: motoristaTelefone || "—" },
+    { label: "Placa", value: placa || "—" },
+    { label: "Modelo", value: modeloCaminhao || "—" },
+    { label: "Produto", value: produto || "—" },
+    { label: "Qualidade", value: qualidade || "—" },
+    { label: "Cidade", value: cidadePreenchida || "—" },
+    { label: "Local de entrega", value: localEntregaPreenchido || "—" },
+    { label: "Tel. cliente", value: telefonePreenchido || "—" },
+    { label: "Peso bruto", value: formatKgDisplay(pesoBrutoNumber) },
+    { label: "Peso desconto", value: formatKgDisplay(pesoDescontoNumber) },
+    { label: "Peso líquido", value: formatKgDisplay(pesoLiquido) },
+    { label: "Frutas", value: quantidadeFrutasNumber > 0 ? quantidadeFrutasNumber.toLocaleString("pt-BR") : "—" },
+    { label: "Preço da melancia (kg)", value: formatCurrency(precoMelancia) },
+    { label: "Confirmação comercial", value: rotuloConfirmacao },
+    { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
+    { label: "Frete", value: formatCurrency(freteTotal) },
+    { label: "ICMS / outros", value: formatCurrency(icms) },
+    { label: "Vencimento", value: vencimento ? vencimento.split("-").reverse().join("/") : "—" },
+    { label: "Observações", value: observacoes || "—" },
+    { label: "Total", value: formatCurrency(valorTotal), strong: true },
+  ];
+
+  // Mesmas condições que já desabilitam "Finalizar venda".
+  const pendenciasVenda = [
+    { falta: !cliente, label: "Cliente", step: 1 },
+    { falta: !numerosOperacionaisValidos, label: "Pedido e romaneio", step: 2 },
+    { falta: !pesoBrutoNumber, label: "Peso bruto", step: 3 },
+    { falta: !isEditMode && !quantidadeFrutasNumber, label: "Quantidade de frutas", step: 3 },
+    { falta: !precoMelancia, label: "Preço da melancia", step: 4 },
+    { falta: Boolean(precoMelancia) && Boolean(pesoBrutoNumber) && !valorTotal, label: "Total acima de zero", step: 4 },
+  ].filter((item) => item.falta);
+
   return (
     <motion.div
+      id={formRootId}
+      data-wizard="venda"
+      data-form-step={formStep} data-draft-selection={cliente?.id??""} data-draft-partner={cliente?.nome??""}
       initial={{
         opacity: 0,
         y: 18,
@@ -949,14 +1094,16 @@ export function NovaVendaCard({
       }}
       className="
         group
+        @container
+        scroll-mt-[calc(var(--app-header-h)+12px)]
         relative
-        overflow-hidden
+        overflow-clip
 
         rounded-[18px]
         sm:rounded-[20px]
 
         border
-        border-white/10
+        border-[color:var(--border-strong)]
 
         bg-[linear-gradient(180deg,rgba(255,255,255,0.76),rgba(248,250,252,0.60))]
 
@@ -966,7 +1113,7 @@ export function NovaVendaCard({
         shadow-[0_12px_36px_rgba(15,23,42,0.06)]
         sm:shadow-[0_24px_80px_rgba(15,23,42,0.08)]
 
-        sm:hover:border-white/20
+        sm:hover:border-black/25
 
         sm:hover:shadow-[0_34px_100px_rgba(15,23,42,0.12)]
 
@@ -980,6 +1127,14 @@ export function NovaVendaCard({
         space-y-4
       "
     >
+      <div className="relative z-10 space-y-3">
+        
+        {pesoBruto.trim() && !Number.isFinite(pesoBrutoNumber) && <p role="alert" className="text-sm text-red-700">Peso inválido. Exemplo: 1.000,75 kg.</p>}
+        {!isEditMode && <PendingCreation resource="/vendas" />}
+        {originLoading && <p role="status" className="text-sm text-emerald-800">Conferindo carga e disponibilidade…</p>}
+        {selectedOrigin && <div className="my-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950"><p className="font-semibold">Origem: folha {selectedOrigin.numeroFolha ?? 'sem número'} · {selectedOrigin.placa}</p><p className="mt-1 break-words text-xs">Saldo nominal: {formatWeightBR(selectedOrigin.saldoNominalExatoKg ?? '0')} kg · Estoque global: {formatWeightBR(selectedOrigin.estoqueGlobalDisponivelExatoKg ?? '0')} kg · Máximo consultado: {formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg ?? '0')} kg</p><p className="mt-1 text-xs">Informe o peso desta venda parcial. O saldo consultado não é uma reserva.</p></div>}
+        {conflict && venda && <OperationReview resource={`/vendas/${venda.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setConfirmacaoComercial(undefined); }} />}
+      </div>
       {/* ================================================= */}
       {/* CAMADA VISUAL */}
       {/* ================================================= */}
@@ -1005,7 +1160,7 @@ export function NovaVendaCard({
                   bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.14),transparent_55%)]
                 `
                 : `
-                  bg-[radial-gradient(circle_at_85%_12%,rgba(99,102,241,0.08),transparent_55%)]
+                  bg-[radial-gradient(circle_at_85%_12%,rgba(4,120,87,0.08),transparent_55%)]
                 `
             }
           `}
@@ -1115,46 +1270,7 @@ export function NovaVendaCard({
             </div>
 
             {/* LABELS */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className="
-                  text-[9px]
-                  uppercase
-
-                  tracking-[0.26em]
-
-                  text-[color:var(--muted-soft)]
-                "
-              >
-                vendas
-              </span>
-
-              <div
-                className="
-                  w-[3px]
-                  h-[3px]
-
-                  rounded-full
-
-                  bg-white/30
-                "
-              />
-
-              <span
-                className="
-                  text-[9px]
-                  uppercase
-
-                  tracking-[0.18em]
-
-                  text-emerald-600
-
-                  font-medium
-                "
-              >
-                operação ativa
-              </span>
-            </div>
+            
           </div>
 
           {/* TITLE */}
@@ -1181,73 +1297,7 @@ export function NovaVendaCard({
               </h2>
 
               {/* BADGE */}
-              <div
-                className="
-                  flex
-                  items-center
-                  gap-1.5
-
-                  px-3
-                  py-2.5
-                  sm:py-2
-
-                  rounded-full
-
-                  border
-                  border-emerald-300/20
-
-                  bg-emerald-500/10
-
-                  backdrop-blur-none
-                  sm:backdrop-blur-xl
-                "
-              >
-                <div
-                  className="
-                    relative
-
-                    w-[6px]
-                    h-[6px]
-                  "
-                >
-                  <div
-                    className="
-                      w-full
-                      h-full
-
-                      rounded-full
-
-                      bg-emerald-500
-                    "
-                  />
-
-                  <div
-                    className="
-                      absolute
-                      inset-0
-
-                      rounded-full
-
-                      bg-emerald-500
-
-                      sm:animate-ping
-
-                      opacity-40
-                    "
-                  />
-                </div>
-
-                <span
-                  className="
-                    text-[10px]
-                    font-medium
-
-                    text-emerald-600
-                  "
-                >
-                  sincronizado
-                </span>
-              </div>
+              
             </div>
           </div>
         </div>
@@ -1256,196 +1306,18 @@ export function NovaVendaCard({
         {/* STATUS */}
         {/* ============================================= */}
 
-        <div
-          className="
-            flex
-            items-center
-
-            shrink-0
-          "
-        >
-          <div
-            className={`
-              group
-              relative
-              overflow-hidden
-
-              flex
-              items-center
-              gap-2
-
-              h-[42px]
-              md:h-[40px]
-
-              px-3
-
-              rounded-[12px]
-
-              border
-
-              backdrop-blur-none
-              sm:backdrop-blur-xl
-
-              transition-all
-              duration-300
-
-              ${
-                hasValue
-                  ? `
-                    border-emerald-300/20
-
-                    bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(16,185,129,0.06))]
-
-                    shadow-[0_6px_18px_rgba(16,185,129,0.08)]
-                    sm:shadow-[0_10px_30px_rgba(16,185,129,0.12)]
-                  `
-                  : `
-                    border-white/10
-
-                    bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(248,250,252,0.55))]
-
-                    shadow-[0_6px_18px_rgba(15,23,42,0.04)]
-                    sm:shadow-[0_10px_30px_rgba(15,23,42,0.05)]
-                  `
-              }
-            `}
-          >
-            {/* ================================================= */}
-            {/* FX */}
-            {/* ================================================= */}
-
-            <div
-              className="
-                absolute
-                inset-0
-
-                hidden
-                sm:block
-                opacity-0
-                sm:group-hover:opacity-100
-
-                transition-all
-                duration-500
-              "
-            >
-              <div
-                className={`
-                  absolute
-                  inset-0
-
-                  ${
-                    hasValue
-                      ? `
-                        bg-[radial-gradient(circle_at_85%_15%,rgba(16,185,129,0.14),transparent_60%)]
-                      `
-                      : `
-                        bg-[radial-gradient(circle_at_85%_15%,rgba(255,255,255,0.08),transparent_60%)]
-                      `
-                  }
-                `}
-              />
-            </div>
-
-            {/* ================================================= */}
-            {/* DOT */}
-            {/* ================================================= */}
-
-            <div className="relative z-10">
-              <div
-                className={`
-                  w-[7px]
-                  h-[7px]
-
-                  rounded-full
-
-                  ${
-                    hasValue ? "bg-emerald-500" : "bg-[color:var(--muted-soft)]"
-                  }
-                `}
-              />
-
-              {hasValue && (
-                <div
-                  className="
-                    absolute
-                    inset-0
-
-                    rounded-full
-
-                    bg-emerald-500
-
-                    sm:animate-ping
-
-                    opacity-40
-                  "
-                />
-              )}
-            </div>
-
-            {/* ================================================= */}
-            {/* TEXT */}
-            {/* ================================================= */}
-
-            <div
-              className="
-                relative
-                z-10
-
-                flex
-                items-center
-                gap-2
-              "
-            >
-              <span
-                className="
-                  text-[10px]
-                  font-medium
-
-                  tracking-tight
-
-                  text-[color:var(--foreground)]
-                "
-              >
-                {hasValue ? "Operação em cálculo" : "Pronto para venda"}
-              </span>
-
-              <div
-                className="
-                  w-[3px]
-                  h-[3px]
-
-                  rounded-full
-
-                  bg-white/20
-                "
-              />
-
-              <span
-                className={`
-                  text-[9px]
-
-                  uppercase
-
-                  tracking-[0.14em]
-
-                  ${
-                    hasValue
-                      ? "text-emerald-600"
-                      : "text-[color:var(--muted-soft)]"
-                  }
-                `}
-              >
-                live
-              </span>
-            </div>
-          </div>
-        </div>
+        
       </div>
+      {/* ETAPAS (mobile/tablet) */}
+      <div id={`${formRootId}-etapas`} className="relative z-10 scroll-mt-[calc(var(--app-header-h)+12px)]">
+        <FormStepper always steps={VENDA_STEPS} current={formStep} onChange={goToStep} idPrefix={formRootId} />
+      </div>
+
       {/* ================================================= */}
       {/* CLIENTE */}
       {/* ================================================= */}
 
-      <div
+      <div data-step="1"
         className="
           relative
           z-20
@@ -1503,11 +1375,11 @@ export function NovaVendaCard({
             {/* LABEL */}
             <span
               className="
-                text-[9px]
+                text-[10.5px]
 
                 uppercase
 
-                tracking-[0.22em]
+                tracking-[0.12em]
 
                 text-[color:var(--muted-soft)]
               "
@@ -1594,7 +1466,7 @@ export function NovaVendaCard({
                   relative
                   z-10
 
-                  text-[9px]
+                  text-[10.5px]
                   font-medium
 
                   tracking-[0.10em]
@@ -1653,7 +1525,7 @@ export function NovaVendaCard({
 
     focus-within:border-[color:var(--brand)]/40
 
-    focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.14)]
+    focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.14)]
   `}
         >
           {/* ================================================= */}
@@ -1692,7 +1564,7 @@ export function NovaVendaCard({
                         bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.12),transparent_58%)]
                       `
                       : `
-                        bg-[radial-gradient(circle_at_85%_12%,rgba(99,102,241,0.10),transparent_58%)]
+                        bg-[radial-gradient(circle_at_85%_12%,rgba(4,120,87,0.10),transparent_58%)]
                       `
                   }
                 `}
@@ -1704,7 +1576,7 @@ export function NovaVendaCard({
           {/* ============================================= */}
 
           <div className="relative z-10">
-            <ClienteSelect />
+            <ClienteSelect preservarId={isEditMode ? (venda?.clienteId ?? undefined) : undefined} />
           </div>
         </div>
 
@@ -1748,8 +1620,8 @@ export function NovaVendaCard({
           grid
 
           grid-cols-1
-          md:grid-cols-2
-          xl:grid-cols-12
+          @3xl:grid-cols-2
+          @5xl:grid-cols-12
 
           gap-2
           xl:gap-3
@@ -1761,11 +1633,11 @@ export function NovaVendaCard({
         {/* DADOS DA VENDA */}
         {/* ================================================= */}
 
-        <div
+        <div data-step="2 3"
           className="
             col-span-1
-            md:col-span-2
-            xl:col-span-8
+            @3xl:col-span-2
+            @5xl:col-span-8
 
             relative
             overflow-hidden
@@ -1776,7 +1648,7 @@ export function NovaVendaCard({
             rounded-[16px]
 
             border
-            border-white/10
+            border-[color:var(--border-strong)]
 
             bg-[linear-gradient(180deg,rgba(255,255,255,0.74),rgba(248,250,252,0.56))]
 
@@ -1792,7 +1664,7 @@ export function NovaVendaCard({
             transition-all
             duration-300
 
-            sm:hover:border-white/20
+            sm:hover:border-black/25
 
             sm:hover:shadow-[0_16px_40px_rgba(15,23,42,0.08)]
           "
@@ -1907,7 +1779,7 @@ export function NovaVendaCard({
 
                 <p
                   className="
-                    text-[10px]
+                    text-[11px]
 
                     uppercase
 
@@ -1952,14 +1824,14 @@ export function NovaVendaCard({
                 gap-2
 
                 h-[42px]
-                md:h-[36px]
+                xl:h-[40px]
 
                 px-3
 
                 rounded-full
 
                 border
-                border-emerald-300/16
+                border-emerald-300/70
 
                 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(16,185,129,0.06))]
 
@@ -2018,7 +1890,7 @@ export function NovaVendaCard({
                   relative
                   z-10
 
-                  text-[10px]
+                  text-[11px]
                   font-medium
 
                   tracking-[0.12em]
@@ -2028,8 +1900,7 @@ export function NovaVendaCard({
                   text-emerald-600
                 "
               >
-                venda ativa
-              </span>
+                Prévia</span>
             </div>
           </div>
 
@@ -2038,21 +1909,21 @@ export function NovaVendaCard({
               grid
 
               grid-cols-1
-              sm:grid-cols-2
-              md:grid-cols-4
-              xl:grid-cols-12
+              @@4xl:grid-cols-2
+              @3xl:grid-cols-4
+              @5xl:grid-cols-12
 
               gap-1.5
               xl:gap-2
             "
           >
             {/* DATA */}
-            <div className="col-span-1 xl:col-span-2 space-y-0.5">
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-0.5">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -2073,12 +1944,12 @@ export function NovaVendaCard({
                   overflow-hidden
 
                   h-[46px]
-                  md:h-[36px]
+                  xl:h-[40px]
 
                   rounded-[16px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2088,11 +1959,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  sm:hover:border-white/20
+                  sm:hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_2px_rgba(99,102,241,0.08)]
+                  focus-within:shadow-[0_0_0_2px_rgba(4,120,87,0.08)]
                 "
               >
                 {/* FX */}
@@ -2111,7 +1982,7 @@ export function NovaVendaCard({
                       transition-all
                       duration-500
 
-                      bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.08),transparent_60%)]
+                      bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.08),transparent_60%)]
                     "
                   />
 
@@ -2132,6 +2003,7 @@ export function NovaVendaCard({
 
                 <input
                   type="date"
+                  aria-label="Data da venda"
                   value={dataVenda}
                   onChange={(e) => setDataVenda(e.target.value)}
                   className="
@@ -2165,12 +2037,12 @@ export function NovaVendaCard({
             </div>
 
             {/* NÚMEROS */}
-            <div className="col-span-1 xl:col-span-2 space-y-3">
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-3">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -2183,87 +2055,7 @@ export function NovaVendaCard({
                 </span>
               </div>
 
-              {vendaVinculada ? (
-                <div
-                  className="
-                    group
-                    relative
-                    overflow-hidden
-
-                    min-h-[42px]
-                    md:min-h-[36px]
-
-                    rounded-[14px]
-
-                    border
-                    border-white/10
-
-                    bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
-
-                    backdrop-blur-xl
-
-                    px-4
-                    py-2
-                  "
-                >
-                  <div className="absolute inset-0 pointer-events-none">
-                    <div
-                      className="
-                        absolute
-                        inset-0
-
-                        opacity-0
-                        group-hover:opacity-100
-
-                        transition-all
-                        duration-500
-
-                        bg-[radial-gradient(circle_at_85%_10%,rgba(16,185,129,0.08),transparent_60%)]
-                      "
-                    />
-
-                    <div
-                      className="
-                        absolute
-                        inset-x-0
-                        top-0
-                        h-[1px]
-
-                        bg-gradient-to-r
-                        from-transparent
-                        via-white/30
-                        to-transparent
-                      "
-                    />
-                  </div>
-
-                  <div className="relative z-10 flex h-full flex-col justify-center gap-1">
-                    <span
-                      className="
-                        text-[11px]
-                        md:text-[10px]
-                        font-medium
-
-                        text-[color:var(--foreground)]
-                      "
-                    >
-                      Pedido e romaneio serão iguais à folha da compra
-                    </span>
-
-                    <span
-                      className="
-                        text-[13px]
-                        md:text-[12px]
-                        font-semibold
-
-                        text-emerald-700
-                      "
-                    >
-                      {compraOrigemNumeroFolha ?? "-"}
-                    </span>
-                  </div>
-                </div>
-              ) : (
+              {(
                 <>
                   <div
                     className="
@@ -2273,7 +2065,7 @@ export function NovaVendaCard({
                       rounded-[14px]
 
                       border
-                      border-white/10
+                      border-[color:var(--border-strong)]
 
                       bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2303,7 +2095,7 @@ export function NovaVendaCard({
                             w-4
                           "
                         />
-                        Gerar automaticamente
+                        {isEditMode ? "Manter os identificadores atuais" : "Gerar automaticamente"}
                       </label>
 
                       <label
@@ -2334,11 +2126,11 @@ export function NovaVendaCard({
                   </div>
 
                   {numeroVendaManual && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 @@4xl:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <span
                           className="
-                            text-[8px]
+                            text-[10px]
 
                             uppercase
 
@@ -2357,12 +2149,12 @@ export function NovaVendaCard({
                             overflow-hidden
 
                             h-[42px]
-                            md:h-[36px]
+                            xl:h-[40px]
 
                             rounded-[14px]
 
                             border
-                            border-white/10
+                            border-[color:var(--border-strong)]
 
                             bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2371,11 +2163,11 @@ export function NovaVendaCard({
                             transition-all
                             duration-300
 
-                            hover:border-white/20
+                            hover:border-black/25
 
                             focus-within:border-[color:var(--brand)]/40
 
-                            focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                           "
                         >
                           <input
@@ -2413,7 +2205,7 @@ export function NovaVendaCard({
                       <div className="space-y-1">
                         <span
                           className="
-                            text-[8px]
+                            text-[10px]
 
                             uppercase
 
@@ -2432,12 +2224,12 @@ export function NovaVendaCard({
                             overflow-hidden
 
                             h-[42px]
-                            md:h-[36px]
+                            xl:h-[40px]
 
                             rounded-[14px]
 
                             border
-                            border-white/10
+                            border-[color:var(--border-strong)]
 
                             bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2446,11 +2238,11 @@ export function NovaVendaCard({
                             transition-all
                             duration-300
 
-                            hover:border-white/20
+                            hover:border-black/25
 
                             focus-within:border-[color:var(--brand)]/40
 
-                            focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                           "
                         >
                           <input
@@ -2491,12 +2283,12 @@ export function NovaVendaCard({
             </div>
 
             {/* MOTORISTA */}
-            <div className="col-span-1 xl:col-span-3 space-y-1">
+            <div data-step="2" className="col-span-1 @5xl:col-span-3 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -2517,12 +2309,12 @@ export function NovaVendaCard({
                   overflow-hidden
 
                   h-[42px]
-                  md:h-[36px]
+                  xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2531,11 +2323,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -2551,7 +2343,7 @@ export function NovaVendaCard({
                       transition-all
                       duration-500
 
-                      bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.08),transparent_60%)]
+                      bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.08),transparent_60%)]
                     "
                   />
 
@@ -2572,6 +2364,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Motorista"
                   value={motoristaNome}
                   onChange={(e) => setMotoristaNome(e.target.value)}
                   className="
@@ -2602,16 +2395,18 @@ export function NovaVendaCard({
             </div>
 
             {/* TELEFONE MOTORISTA */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[8px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">
+                <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">
                   Tel. motorista
                 </span>
               </div>
 
-              <div className="group relative overflow-hidden h-[36px] rounded-[14px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))] backdrop-blur-xl transition-all duration-300 hover:border-white/20 focus-within:border-[color:var(--brand)]/40 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]">
+              <div className="group relative overflow-hidden h-[44px] xl:h-[40px] rounded-[14px] border border-[color:var(--border-strong)] bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))] backdrop-blur-xl transition-all duration-300 hover:border-black/25 focus-within:border-[color:var(--brand)]/40 focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]">
                 <input
                   type="text"
+                  inputMode="tel"
+                  aria-label="Telefone do motorista"
                   value={motoristaTelefone}
                   onChange={(e) =>
                     setMotoristaTelefone(formatPhone(e.target.value))
@@ -2622,12 +2417,12 @@ export function NovaVendaCard({
             </div>
 
             {/* PLACA */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-        text-[8px]
+        text-[10px]
         uppercase
         tracking-[0.16em]
         text-[color:var(--muted-soft)]
@@ -2644,12 +2439,12 @@ export function NovaVendaCard({
       relative
       overflow-visible
 
-      h-[36px]
+      h-[44px] xl:h-[40px]
 
       rounded-[14px]
 
       border
-      border-white/10
+      border-[color:var(--border-strong)]
 
       bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2658,11 +2453,11 @@ export function NovaVendaCard({
       transition-all
       duration-300
 
-      hover:border-white/20
+      hover:border-black/25
 
       focus-within:border-[color:var(--brand)]/40
 
-      focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+      focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
     "
               >
                 {/* FX */}
@@ -2699,6 +2494,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Placa"
                   value={placa}
                   onChange={(e) => {
                     const placaNormalizada = normalizarPlaca(e.target.value);
@@ -2709,6 +2505,7 @@ export function NovaVendaCard({
                       return;
                     }
 
+                    if (compraOrigemId) return;
                     limparCompraOrigem();
 
                     if (placaNormalizada.length < 3) {
@@ -2815,12 +2612,10 @@ export function NovaVendaCard({
                               </span>
                             </div>
 
-                            <div className="mt-1 text-[10px] text-slate-500">
+                            <div className="mt-1 text-[11px] text-slate-500">
                               {formatDataCompra(compra.dataCompra)}
                               {" • "}
-                              {formatNumberBR(
-                                String(Math.trunc(compra.kgBruto ?? 0)),
-                              )}{" "}
+                              {formatWeightBR(compra.disponibilidadeMaximaExataKg ?? compra.kgBruto)}{" "}
                               kg
                               {" • "}
                               {formatNumberBR(
@@ -2875,15 +2670,16 @@ export function NovaVendaCard({
             </div>
 
             {/* MODELO CAMINHÃO */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[8px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">
+                <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">
                   Modelo
                 </span>
               </div>
 
-              <div className="group relative overflow-visible h-[36px] rounded-[12px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))] backdrop-blur-xl transition-all duration-300 hover:border-white/20 focus-within:border-[color:var(--brand)]/40 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]">
+              <div className="group relative overflow-visible h-[44px] xl:h-[40px] rounded-[12px] border border-[color:var(--border-strong)] bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))] backdrop-blur-xl transition-all duration-300 hover:border-black/25 focus-within:border-[color:var(--brand)]/40 focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]">
                 <select
+                  aria-label="Modelo do caminhão"
                   value={modeloCaminhao}
                   onChange={(e) =>
                     setModeloCaminhao(
@@ -2901,12 +2697,12 @@ export function NovaVendaCard({
             </div>
 
             {/* PRODUTO */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-2 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -2926,12 +2722,12 @@ export function NovaVendaCard({
                   relative
                   overflow-hidden
 
-                  h-[36px]
+                  h-[44px] xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -2940,11 +2736,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -2981,6 +2777,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Produto"
                   value={produto}
                   onChange={(e) => setProduto(e.target.value)}
                   placeholder="Melancia"
@@ -3012,12 +2809,12 @@ export function NovaVendaCard({
             </div>
 
             {/* CIDADE */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-2 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3037,12 +2834,12 @@ export function NovaVendaCard({
                   relative
                   overflow-hidden
 
-                  h-[36px]
+                  h-[44px] xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -3051,11 +2848,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -3071,7 +2868,7 @@ export function NovaVendaCard({
                       transition-all
                       duration-500
 
-                      bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.08),transparent_60%)]
+                      bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.08),transparent_60%)]
                     "
                   />
 
@@ -3092,6 +2889,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Cidade"
                   value={cidadePreenchida}
                   onChange={(e) => setCidade(e.target.value)}
                   className="
@@ -3122,12 +2920,12 @@ export function NovaVendaCard({
             </div>
 
             {/* LOCAL DE ENTREGA */}
-            <div className="col-span-1 xl:col-span-4 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-4 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3147,12 +2945,12 @@ export function NovaVendaCard({
                   relative
                   overflow-hidden
 
-                  h-[36px]
+                  h-[44px] xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -3161,11 +2959,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -3181,7 +2979,7 @@ export function NovaVendaCard({
                       transition-all
                       duration-500
 
-                      bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.08),transparent_60%)]
+                      bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.08),transparent_60%)]
                     "
                   />
 
@@ -3202,6 +3000,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Local de entrega"
                   value={localEntregaPreenchido}
                   onChange={(e) => setLocalEntrega(e.target.value)}
                   className="
@@ -3232,12 +3031,12 @@ export function NovaVendaCard({
             </div>
 
             {/* QUALIDADE */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-2 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3251,7 +3050,7 @@ export function NovaVendaCard({
 
                 <span
                   className="
-                    text-[9px]
+                    text-[10.5px]
 
                     uppercase
 
@@ -3269,12 +3068,12 @@ export function NovaVendaCard({
                   relative
                   overflow-hidden
 
-                  h-[36px]
+                  h-[44px] xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -3283,11 +3082,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -3324,6 +3123,7 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  aria-label="Qualidade"
                   value={qualidade}
                   onChange={(e) => setQualidade(e.target.value)}
                   className="
@@ -3354,12 +3154,12 @@ export function NovaVendaCard({
             </div>
 
             {/* TELEFONE */}
-            <div className="col-span-1 xl:col-span-2 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-2 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3379,12 +3179,12 @@ export function NovaVendaCard({
                   relative
                   overflow-hidden
 
-                  h-[36px]
+                  h-[44px] xl:h-[40px]
 
                   rounded-[14px]
 
                   border
-                  border-white/10
+                  border-[color:var(--border-strong)]
 
                   bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
 
@@ -3393,11 +3193,11 @@ export function NovaVendaCard({
                   transition-all
                   duration-300
 
-                  hover:border-white/20
+                  hover:border-black/25
 
                   focus-within:border-[color:var(--brand)]/40
 
-                  focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.10)]
+                  focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
                 "
               >
                 {/* FX */}
@@ -3413,7 +3213,7 @@ export function NovaVendaCard({
                       transition-all
                       duration-500
 
-                      bg-[radial-gradient(circle_at_85%_10%,rgba(99,102,241,0.08),transparent_60%)]
+                      bg-[radial-gradient(circle_at_85%_10%,rgba(4,120,87,0.08),transparent_60%)]
                     "
                   />
 
@@ -3434,6 +3234,8 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
+                  inputMode="tel"
+                  aria-label="Telefone do cliente"
                   value={telefonePreenchido}
                   onChange={(e) => setTelefone(e.target.value)}
                   className="
@@ -3464,12 +3266,12 @@ export function NovaVendaCard({
             </div>
 
             {/* PESO BRUTO */}
-            <div className="col-span-1 xl:col-span-3 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-3 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3502,7 +3304,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -3530,7 +3332,7 @@ export function NovaVendaCard({
                   rounded-[12px]
 
                   border
-                  border-emerald-300/16
+                  border-emerald-300/70
 
                   bg-[linear-gradient(180deg,rgba(16,185,129,0.10),rgba(255,255,255,0.72))]
 
@@ -3619,7 +3421,7 @@ export function NovaVendaCard({
                     bg-emerald-500/12
 
                     border
-                    border-emerald-300/16
+                    border-emerald-300/70
                   "
                 >
                   <div
@@ -3640,10 +3442,10 @@ export function NovaVendaCard({
 
                 <input
                   type="text"
-                  inputMode="numeric"
-                  value={formatNumberBR(pesoBruto)}
+                  inputMode="decimal"
+                  aria-label="Peso bruto" value={pesoBruto}
                   onChange={(e) =>
-                    setPesoBruto(e.target.value.replace(/\D/g, ""))
+                    updateCommercialText(setPesoBruto, pesoBruto, e.target.value)
                   }
                   placeholder="0"
                   className="
@@ -3683,7 +3485,7 @@ export function NovaVendaCard({
                       top-1/2
                       -translate-y-1/2
 
-                      text-[10px]
+                      text-[11px]
                       font-medium
 
                       tracking-[0.12em]
@@ -3697,15 +3499,15 @@ export function NovaVendaCard({
                   </div>
                 )}
               </div>
-            </div>
+            <p className="mt-1 text-xs text-[color:var(--muted)]">Pesos em pt-BR: use vírgula para frações. {selectedOrigin&&<>Disponível nesta carga: <strong>{formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg)} kg</strong>. Saldo consultado, sem reserva.</>}</p></div>
 
             {/* PESO DESCONTO */}
-            <div className="col-span-1 xl:col-span-3 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-3 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3738,7 +3540,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -3766,7 +3568,7 @@ export function NovaVendaCard({
                   rounded-[12px]
 
                   border
-                  border-amber-300/14
+                  border-amber-300/70
 
                   bg-[linear-gradient(180deg,rgba(251,191,36,0.08),rgba(255,255,255,0.72))]
 
@@ -3849,7 +3651,7 @@ export function NovaVendaCard({
                     bg-amber-500/10
 
                     border
-                    border-amber-300/16
+                    border-amber-300/70
                   "
                 >
                   <div
@@ -3867,10 +3669,10 @@ export function NovaVendaCard({
                 {/* INPUT */}
                 <input
                   type="text"
-                  inputMode="numeric"
-                  value={formatNumberBR(pesoDesconto)}
+                  inputMode="decimal"
+                  aria-label="Peso desconto" value={pesoDesconto}
                   onChange={(e) =>
-                    setPesoDesconto(e.target.value.replace(/\D/g, ""))
+                    updateCommercialText(setPesoDesconto, pesoDesconto, e.target.value)
                   }
                   placeholder="0"
                   className="
@@ -3907,7 +3709,7 @@ export function NovaVendaCard({
                       top-1/2
                       -translate-y-1/2
 
-                      text-[10px]
+                      text-[11px]
                       font-medium
 
                       tracking-[0.12em]
@@ -3924,12 +3726,12 @@ export function NovaVendaCard({
             </div>
 
             {/* FRUTAS */}
-            <div className="col-span-1 xl:col-span-3 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-3 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -3962,7 +3764,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -3990,7 +3792,7 @@ export function NovaVendaCard({
                   rounded-[12px]
 
                   border
-                  border-violet-300/14
+                  border-violet-300/70
 
                   bg-[linear-gradient(180deg,rgba(139,92,246,0.08),rgba(255,255,255,0.72))]
 
@@ -4073,7 +3875,7 @@ export function NovaVendaCard({
                     bg-violet-500/10
 
                     border
-                    border-violet-300/16
+                    border-violet-300/70
                   "
                 >
                   <div
@@ -4092,9 +3894,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  value={formatNumberBR(quantidadeFrutas)}
+                  aria-label="Quantidade de frutas" value={quantidadeFrutas}
                   onChange={(e) =>
-                    setQuantidadeFrutas(e.target.value.replace(/\D/g, ""))
+                    updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, e.target.value)
                   }
                   placeholder="0"
                   className="
@@ -4131,7 +3933,7 @@ export function NovaVendaCard({
                       top-1/2
                       -translate-y-1/2
 
-                      text-[10px]
+                      text-[11px]
                       font-medium
 
                       tracking-[0.12em]
@@ -4147,12 +3949,12 @@ export function NovaVendaCard({
               </div>
             </div>
             {/* MÉDIA */}
-            <div className="col-span-1 xl:col-span-3 space-y-1">
+            <div data-step="3" className="col-span-1 @5xl:col-span-3 space-y-1">
               {/* LABEL */}
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -4185,7 +3987,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -4213,7 +4015,7 @@ export function NovaVendaCard({
                   rounded-[12px]
 
                   border
-                  border-emerald-300/16
+                  border-emerald-300/70
 
                   bg-[linear-gradient(180deg,rgba(16,185,129,0.10),rgba(255,255,255,0.72))]
 
@@ -4303,7 +4105,7 @@ export function NovaVendaCard({
                     bg-emerald-500/12
 
                     border
-                    border-emerald-300/16
+                    border-emerald-300/70
                   "
                 >
                   <div
@@ -4353,7 +4155,7 @@ export function NovaVendaCard({
                   {mediaFruta > 0 && (
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
                         font-medium
 
                         tracking-[0.10em]
@@ -4376,11 +4178,11 @@ export function NovaVendaCard({
         {/* FINANCEIRO */}
         {/* ================================================= */}
 
-        <div
+        <div data-step="4"
           className="
             col-span-1
-            md:col-span-2
-            xl:col-span-3
+            @3xl:col-span-2
+            @5xl:col-span-3
 
             relative
             overflow-hidden
@@ -4389,7 +4191,7 @@ export function NovaVendaCard({
             xl:rounded-[16px]
 
             border
-            border-white/10
+            border-[color:var(--border-strong)]
 
             bg-[linear-gradient(180deg,rgba(255,255,255,0.74),rgba(248,250,252,0.56))]
 
@@ -4403,7 +4205,7 @@ export function NovaVendaCard({
             transition-all
             duration-300
 
-            hover:border-white/20
+            hover:border-black/25
 
             hover:shadow-[0_26px_70px_rgba(15,23,42,0.12)]
           "
@@ -4510,11 +4312,11 @@ export function NovaVendaCard({
 
                 <p
                   className="
-                    text-[9px]
+                    text-[10.5px]
 
                     uppercase
 
-                    tracking-[0.22em]
+                    tracking-[0.12em]
 
                     text-[color:var(--muted-soft)]
                   "
@@ -4558,14 +4360,14 @@ export function NovaVendaCard({
                 gap-2
 
                 h-[42px]
-                md:h-[36px]
+                xl:h-[40px]
 
                 px-3
 
                 rounded-full
 
                 border
-                border-emerald-300/16
+                border-emerald-300/70
 
                 bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(16,185,129,0.06))]
 
@@ -4619,7 +4421,7 @@ export function NovaVendaCard({
                   relative
                   z-10
 
-                  text-[10px]
+                  text-[11px]
                   font-medium
 
                   tracking-[0.12em]
@@ -4641,7 +4443,7 @@ export function NovaVendaCard({
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -4674,7 +4476,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -4697,12 +4499,12 @@ export function NovaVendaCard({
                   overflow-hidden
 
                   h-[42px]
-                  md:h-[36px]
+                  xl:h-[40px]
 
                   rounded-[18px]
 
                   border
-                  border-emerald-300/16
+                  border-emerald-300/70
 
                   bg-[linear-gradient(180deg,rgba(16,185,129,0.10),rgba(255,255,255,0.72))]
 
@@ -4788,7 +4590,7 @@ export function NovaVendaCard({
                     bg-emerald-500/12
 
                     border
-                    border-emerald-300/16
+                    border-emerald-300/70
                   "
                 >
                   <span
@@ -4810,9 +4612,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  value={formatCurrencyInput(precoMelanciaInput)}
+                  aria-label="Preço da melancia" value={formatCurrencyInput(precoMelanciaInput)}
                   onChange={(e) =>
-                    setPrecoMelanciaInput(e.target.value.replace(/\D/g, ""))
+                    updateCommercialText(setPrecoMelanciaInput, precoMelanciaInput, normalizeMoneyEdit(e.target.value, precoMelanciaInput, e.nativeEvent), true)
                   }
                   placeholder="0,00"
                   className="
@@ -4854,7 +4656,7 @@ export function NovaVendaCard({
                       -translate-y-1/2
 
                       text-[11px]
-                      md:text-[10px]
+                      md:text-[11px]
                       font-medium
 
                       tracking-[0.12em]
@@ -4876,7 +4678,7 @@ export function NovaVendaCard({
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -4909,7 +4711,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -4936,7 +4738,7 @@ export function NovaVendaCard({
                   rounded-[18px]
 
                   border
-                  border-emerald-300/14
+                  border-emerald-300/70
 
                   bg-[linear-gradient(180deg,rgba(16,185,129,0.08),rgba(255,255,255,0.72))]
 
@@ -5014,7 +4816,7 @@ export function NovaVendaCard({
                     bg-emerald-500/12
 
                     border
-                    border-emerald-300/16
+                    border-emerald-300/70
                   "
                 >
                   <span
@@ -5062,7 +4864,7 @@ export function NovaVendaCard({
                   {valorMelancia > 0 && (
                     <span
                       className="
-                        text-[10px]
+                        text-[11px]
                         font-medium
 
                         tracking-[0.12em]
@@ -5085,7 +4887,7 @@ export function NovaVendaCard({
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -5118,7 +4920,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-                        text-[9px]
+                        text-[10.5px]
 
                         uppercase
 
@@ -5141,12 +4943,12 @@ export function NovaVendaCard({
                   overflow-hidden
 
                   h-[42px]
-                  md:h-[36px]
+                  xl:h-[40px]
 
                   rounded-[18px]
 
                   border
-                  border-amber-300/14
+                  border-amber-300/70
 
                   bg-[linear-gradient(180deg,rgba(251,191,36,0.08),rgba(255,255,255,0.72))]
 
@@ -5226,7 +5028,7 @@ export function NovaVendaCard({
                     bg-amber-500/12
 
                     border
-                    border-amber-300/16
+                    border-amber-300/70
                   "
                 >
                   <span
@@ -5245,9 +5047,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  value={formatCurrencyInput(freteTotalInput)}
+                  aria-label="Valor do frete" value={formatCurrencyInput(freteTotalInput)}
                   onChange={(e) =>
-                    setFreteTotalInput(e.target.value.replace(/\D/g, ""))
+                    updateCommercialText(setFreteTotalInput, freteTotalInput, normalizeMoneyEdit(e.target.value, freteTotalInput, e.nativeEvent), true)
                   }
                   placeholder="0,00"
                   className="
@@ -5287,7 +5089,7 @@ export function NovaVendaCard({
                       -translate-y-1/2
 
                       text-[11px]
-                      md:text-[10px]
+                      md:text-[11px]
                       font-medium
 
                       tracking-[0.12em]
@@ -5308,7 +5110,7 @@ export function NovaVendaCard({
               <div className="flex items-center justify-between">
                 <span
                   className="
-                    text-[8px]
+                    text-[10px]
 
                     uppercase
 
@@ -5344,7 +5146,7 @@ export function NovaVendaCard({
 
                   <span
                     className={`
-                      text-[9px]
+                      text-[10.5px]
 
                       uppercase
 
@@ -5384,7 +5186,7 @@ export function NovaVendaCard({
                   ${
                     hasValue
                       ? `
-                        border-emerald-300/18
+                        border-emerald-300/70
 
                         bg-[linear-gradient(180deg,rgba(16,185,129,0.14),rgba(255,255,255,0.78))]
 
@@ -5393,13 +5195,13 @@ export function NovaVendaCard({
                         hover:border-emerald-300/30
                       `
                       : `
-                        border-white/10
+                        border-[color:var(--border-strong)]
 
                         bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(248,250,252,0.62))]
 
                         shadow-[0_12px_34px_rgba(15,23,42,0.06)]
 
-                        hover:border-white/20
+                        hover:border-black/25
                       `
                   }
                 `}
@@ -5507,11 +5309,11 @@ export function NovaVendaCard({
                         ${
                           hasValue
                             ? `
-                              border-emerald-300/18
+                              border-emerald-300/70
                               bg-emerald-500/12
                             `
                             : `
-                              border-white/10
+                              border-[color:var(--border-strong)]
                               bg-white/10
                             `
                         }
@@ -5575,11 +5377,11 @@ export function NovaVendaCard({
                       ${
                         hasValue
                           ? `
-                            border-emerald-300/18
+                            border-emerald-300/70
                             bg-emerald-500/10
                           `
                           : `
-                            border-white/10
+                            border-[color:var(--border-strong)]
                             bg-white/10
                           `
                       }
@@ -5624,7 +5426,7 @@ export function NovaVendaCard({
                     <span
                       className={`
                         text-[11px]
-                        md:text-[10px]
+                        md:text-[11px]
 
                         font-medium
 
@@ -5649,13 +5451,52 @@ export function NovaVendaCard({
         </div>
 
         {/* ============================================= */}
+        {/* CONFIRMAÇÃO COMERCIAL + OBSERVAÇÕES (junto dos valores; mesmos campos e handlers) */}
+        {/* ============================================= */}
+
+        <div data-step="4" className="col-span-full relative z-10 min-w-0 space-y-3 rounded-[16px] border border-[color:var(--border-soft)] bg-white p-3 sm:p-4">
+        {isEditMode && <label className="block text-sm font-medium">Motivo da alteração comercial ou financeira<textarea value={motivoAlteracao} maxLength={2000} onChange={e=>setMotivoAlteracao(e.target.value)} className="mt-1 min-h-20 w-full rounded-xl border p-3"/><span className="text-xs text-slate-600">Obrigatório quando houver alteração comercial efetiva.</span></label>}
+          <CommercialConfirmation
+            value={confirmacaoComercial}
+            onChange={(value) => { setConfirmacaoComercial(value); setNegotiating(value === ConfirmacaoComercial.NEGOCIAR); }}
+            label="valor da mercadoria; frete e ICMS deduzidos no total"
+            creation={!isEditMode}
+          />
+          {negotiating && (
+            <label className="block text-sm space-y-2">
+              <span>Valor negociado da mercadoria (R$)</span>
+              <input className="input-base" inputMode="decimal"
+                aria-label="Valor negociado da mercadoria" value={formatCurrencyInput(valorNegociadoInput)}
+                onChange={(event) => { const next = normalizeMoneyEdit(event.target.value, valorNegociadoInput, event.nativeEvent); if (parseCurrency(next) !== parseCurrency(valorNegociadoInput)) setConfirmacaoComercial(undefined); setValorNegociadoInput(next); }} />
+            </label>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-sm space-y-2">
+              <span>ICMS / outros (R$, opcional)</span>
+              <input className="input-base" inputMode="numeric" aria-label="ICMS / outros da venda" placeholder="0,00"
+                value={formatCurrencyInput(icmsInput)}
+                onChange={(event) => updateCommercialText(setIcmsInput, icmsInput, normalizeMoneyEdit(event.target.value, icmsInput, event.nativeEvent), true)} />
+            </label>
+            <label className="block text-sm space-y-2">
+              <span>{isEditMode ? "Novo vencimento (em branco mantém o atual)" : "Vencimento (opcional)"}</span>
+              <input type="date" className="input-base" aria-label="Vencimento da venda" value={vencimento} onChange={(event) => setVencimento(event.target.value)} />
+            </label>
+          </div>
+          <label className="block text-sm space-y-2">
+            <span>Observações</span>
+            <textarea className="input-base min-h-[88px]" rows={3}
+              value={observacoes} onChange={(event) => setObservacoes(event.target.value)} />
+          </label>
+        </div>
+
+        {/* ============================================= */}
         {/* FEEDBACK */}
         {/* ============================================= */}
 
         <div
           className="
                 col-span-1
-                xl:col-span-3
+                @5xl:col-span-3
 
                 relative
                 z-10
@@ -5709,7 +5550,7 @@ export function NovaVendaCard({
                 <div className="min-w-0">
                   <p
                     className="
-                          text-[9px]
+                          text-[10.5px]
                           uppercase
                           tracking-[0.18em]
 
@@ -5837,26 +5678,38 @@ export function NovaVendaCard({
           )}
         </div>
 
+        {/* REVISÃO (mobile/tablet): leitura dos valores já calculados acima, sem nova fórmula */}
+        <section data-step="5" data-step-review aria-labelledby={`${formRootId}-revisao`} className="col-span-full relative z-10 min-w-0 rounded-[16px] border border-[color:var(--border-soft)] bg-white p-3 sm:p-4">
+          <h3 id={`${formRootId}-revisao`} className="mb-2 text-[15px] font-semibold">Revisão da venda</h3>
+          <ReviewList rows={revisaoVenda} />
+          <div className="mt-2">
+            <PendingFields items={pendenciasVenda} onGo={goToStep} />
+          </div>
+        </section>
+
+        {!isEditMode && success && !successClientePendente && romaneioSalvo && (
+          <div className="col-span-full relative z-10 min-w-0">
+            <RomaneioShareActions key={romaneioSalvo.documentUrl} {...romaneioSalvo} />
+          </div>
+        )}
+
         {/* ============================================= */}
         {/* BOTÃO FINAL */}
         {/* ============================================= */}
 
-        <div
+        <div data-step="5"
           className="
                 col-span-1
-                xl:col-span-3
+                @5xl:col-span-3
 
                 flex
                 flex-col
                 gap-3
 
                 -translate-y-0
-                xl:-translate-y-8
+
               "
         >
-          {!isEditMode && success && !successClientePendente && romaneioSalvo && (
-            <RomaneioShareActions key={romaneioSalvo.documentUrl} {...romaneioSalvo} />
-          )}
 
           {!isEditMode && !cliente && confirmandoSemCliente && (
             <div
@@ -5921,11 +5774,11 @@ export function NovaVendaCard({
               !cliente ||
               !pesoBrutoNumber ||
               !precoMelancia ||
-              !quantidadeFrutasNumber ||
+              (!isEditMode && !quantidadeFrutasNumber) ||
               !valorTotal ||
               !numerosOperacionaisValidos
             }
-            className={`
+            className={`hidden 
                   group
                   relative
                   overflow-hidden
@@ -5952,11 +5805,11 @@ export function NovaVendaCard({
                     !cliente ||
                     !pesoBrutoNumber ||
                     !precoMelancia ||
-                    !quantidadeFrutasNumber ||
+                    (!isEditMode && !quantidadeFrutasNumber) ||
                     !valorTotal ||
                     !numerosOperacionaisValidos
                       ? `
-  border-white/10
+  border-[color:var(--border-strong)]
 
   bg-[linear-gradient(135deg,#0f172a,#1e293b)]
 
@@ -5964,10 +5817,11 @@ export function NovaVendaCard({
 
   shadow-[0_10px_28px_rgba(15,23,42,0.22)]
 
-  opacity-[0.92]
+  opacity-60
+  cursor-not-allowed
 `
                       : `
-                        border-emerald-300/18
+                        border-emerald-300/70
 
                         bg-[linear-gradient(135deg,#059669,#047857)]
 
@@ -5993,7 +5847,7 @@ export function NovaVendaCard({
                 !cliente ||
                 !pesoBrutoNumber ||
                 !precoMelancia ||
-                !quantidadeFrutasNumber ||
+                (!isEditMode && !quantidadeFrutasNumber) ||
                 !valorTotal ||
                 !numerosOperacionaisValidos
               ) && (
@@ -6096,7 +5950,7 @@ export function NovaVendaCard({
                   <div className="flex items-center gap-1 leading-none">
                     <span
                       className="
-          text-[9px]
+          text-[10.5px]
 
           uppercase
 
@@ -6121,7 +5975,7 @@ export function NovaVendaCard({
 
                     <span
                       className="
-          text-[10px]
+          text-[11px]
           font-medium
 
           tracking-tight
@@ -6129,8 +5983,7 @@ export function NovaVendaCard({
           text-white/88
         "
                     >
-                      pronto
-                    </span>
+                      Prévia</span>
                   </div>
                 </div>
 
@@ -6168,7 +6021,7 @@ export function NovaVendaCard({
 
                   <span
                     className="
-        text-[9px]
+        text-[10.5px]
 
         uppercase
 
@@ -6268,6 +6121,31 @@ export function NovaVendaCard({
           )}
         </div>
       </div>
+
+      {/* RODAPÉ DE ETAPAS (mobile/tablet): navegação + resumo já calculado */}
+      <FormStepFooter always action={<button type="button" onClick={() => {
+              void handleSubmit("NORMAL");
+            }} disabled={
+              saving ||
+              !cliente ||
+              !pesoBrutoNumber ||
+              !precoMelancia ||
+              (!isEditMode && !quantidadeFrutasNumber) ||
+              !valorTotal ||
+              !numerosOperacionaisValidos
+            } className="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white disabled:opacity-50">Confirmar venda</button>}
+        current={formStep}
+        total={VENDA_STEPS.length}
+        flush={isEditMode}
+        onBack={() => goToStep(Math.max(1, formStep - 1))}
+        onNext={() => goToStep(Math.min(VENDA_STEPS.length, formStep + 1))}
+        summary={
+          <div className="grid grid-cols-2 gap-3">
+            <SummaryPair label="Peso líquido" value={formatKgDisplay(pesoLiquido)} />
+            <SummaryPair label="Total da venda" value={formatCurrency(valorTotal)} tone="brand" />
+          </div>
+        }
+      />
     </motion.div>
   );
 }

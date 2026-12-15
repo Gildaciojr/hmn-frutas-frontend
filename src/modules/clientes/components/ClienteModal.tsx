@@ -1,4 +1,8 @@
 "use client";
+import { OperacaoHistoricoAcoes } from "@/modules/gestao/OperacaoHistoricoAcoes";
+import { CadastroAcoes } from "@/modules/gestao/GestaoRegistro";
+import { AcordosDaPessoa } from "@/modules/acordos/AcordoIndicacao";
+import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,6 +26,7 @@ import {
 
 // ================= TYPES =================
 interface Cliente {
+  ativo?: boolean;
   id: string;
   nome: string;
   telefone?: string;
@@ -298,7 +303,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                       {isViewMode && (
                         <span
                           className="
-              text-[10px]
+              text-[11px]
               px-2 py-[3px]
               rounded-full
               bg-emerald-100
@@ -391,6 +396,8 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                     onRetry={() => void report.refetch()} onPdf={() => void handleReportPdf()} pdfLoading={pdfLoading} pdfError={pdfError} />}
                 </div>}
 
+                {isViewMode && cliente?.id && <CadastroAcoes tipo="CLIENTE" id={cliente.id} nome={cliente.nome} ativo={cliente.ativo}/> }
+                {isViewMode && cliente?.id && <AcordosDaPessoa tipo="ENTRADA" pessoaId={cliente.id} />}
                 {/* 🔴 VISUALIZAÇÃO */}
                 {isViewMode && !isEditMode && !showReport && (
                   <div className="space-y-6">
@@ -620,7 +627,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                   rounded-full
 
-                                  text-[10px]
+                                  text-[11px]
                                   font-semibold
                                   uppercase
                                   tracking-[0.14em]
@@ -696,7 +703,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                             // STATUS
                             ////////////////////////////////////////////////////
 
-                            const status = t.statusFinanceiro ?? "PENDENTE";
+                            const status = statusDoTitulo(t);
 
                             ////////////////////////////////////////////////////
                             // VALORES
@@ -832,7 +839,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
         rounded-full
 
-        text-[8px]
+        text-[10px]
         font-semibold
         uppercase
         tracking-[0.14em]
@@ -843,7 +850,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                           {statusConfig.label}
                                         </span>
 
-                                        <span className="text-[10px] text-[color:var(--muted-soft)]">
+                                        <span className="text-[11px] text-[color:var(--muted-soft)]">
                                           {new Date(t.createdAt).toLocaleString(
                                             "pt-BR",
                                           )}
@@ -876,7 +883,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
           rounded-lg
 
-          text-[9px]
+          text-[10.5px]
 
           bg-[color:var(--surface-200)]
 
@@ -896,7 +903,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
           rounded-lg
 
-          text-[9px]
+          text-[10.5px]
 
           bg-emerald-50
 
@@ -905,7 +912,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
           text-emerald-700
         "
                                           >
-                                            {t.formaPagamento}
+                                            {enumLabel(t.formaPagamento)}
                                           </span>
                                         )}
                                       </div>
@@ -937,13 +944,13 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             <div className="flex items-center gap-2">
                                               <div className="w-2 h-2 rounded-full bg-red-500" />
 
-                                              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-red-600">
+                                              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-red-600">
                                                 Compra registrada
                                               </span>
                                             </div>
 
                                             {t.compra.numeroFolha && (
-                                              <span className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <span className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Pedido #{t.compra.numeroFolha}
                                               </span>
                                             )}
@@ -952,7 +959,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                           {/* GRID */}
                                           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Safra
                                               </p>
 
@@ -962,7 +969,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Modelo
                                               </p>
 
@@ -972,7 +979,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Placa
                                               </p>
 
@@ -982,7 +989,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Peso bruto
                                               </p>
 
@@ -995,7 +1002,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Peso líquido
                                               </p>
 
@@ -1008,7 +1015,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Desconto
                                               </p>
 
@@ -1022,7 +1029,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Frutas
                                               </p>
 
@@ -1035,7 +1042,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Média
                                               </p>
 
@@ -1047,7 +1054,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Preço/KG
                                               </p>
 
@@ -1059,7 +1066,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Total bruto
                                               </p>
 
@@ -1071,7 +1078,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </div>
 
                                             <div>
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Valor final
                                               </p>
 
@@ -1117,13 +1124,13 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             <div className="flex items-center gap-2">
                                               <div className="w-2 h-2 rounded-full bg-emerald-500" />
 
-                                              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-600">
+                                              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-600">
                                                 Venda registrada
                                               </span>
                                             </div>
 
                                             {t.venda.id && (
-                                              <span className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <span className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Venda #{t.venda.id.slice(0, 8)}
                                               </span>
                                             )}
@@ -1133,24 +1140,20 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-3 gap-y-3">
                                             {/* DATA */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Data venda
                                               </p>
 
                                               <p className="text-[12px] font-medium break-words leading-tight">
                                                 {t.venda.dataVenda
-                                                  ? new Date(
-                                                      t.venda.dataVenda,
-                                                    ).toLocaleDateString(
-                                                      "pt-BR",
-                                                    )
+                                                  ? formatOperationalDate(t.venda.dataVenda)
                                                   : "—"}
                                               </p>
                                             </div>
 
                                             {/* PEDIDO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Nº pedido
                                               </p>
 
@@ -1161,7 +1164,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* ROMANEIO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Romaneio
                                               </p>
 
@@ -1172,7 +1175,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* MODELO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Modelo
                                               </p>
 
@@ -1183,7 +1186,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* PLACA */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Placa
                                               </p>
 
@@ -1194,7 +1197,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* LOCAL ENTREGA */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Entrega
                                               </p>
 
@@ -1205,7 +1208,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* PESO BRUTO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Peso bruto
                                               </p>
 
@@ -1219,7 +1222,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* DESCONTO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Desconto
                                               </p>
 
@@ -1233,7 +1236,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* PESO LÍQUIDO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Peso líquido
                                               </p>
 
@@ -1247,7 +1250,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* QUANTIDADE */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Frutas
                                               </p>
 
@@ -1260,7 +1263,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* MÉDIA */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Média
                                               </p>
 
@@ -1273,7 +1276,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* PREÇO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Preço melancia
                                               </p>
 
@@ -1288,7 +1291,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* FRETE */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Frete
                                               </p>
 
@@ -1301,7 +1304,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* TOTAL */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Valor venda
                                               </p>
 
@@ -1314,7 +1317,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* STATUS */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Status
                                               </p>
 
@@ -1325,7 +1328,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                             {/* REGISTRO */}
                                             <div className="min-w-0">
-                                              <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                 Registrada em
                                               </p>
 
@@ -1418,7 +1421,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
         bg-emerald-200
 
-        text-[9px]
+        text-[10.5px]
 
         shrink-0
       "
@@ -1432,6 +1435,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                             </button>
                                           </div>
 
+                                          <OperacaoHistoricoAcoes tipo="venda" id={t.venda.id} referencia={t.venda.numeroPedido??t.venda.id} cancelada={t.statusFinanceiro==='CANCELADO'}/>
                                           {/* OBSERVAÇÕES */}
                                           {t.venda.observacoes && (
                                             <div
@@ -1440,7 +1444,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
           border-t border-emerald-100
         "
                                             >
-                                              <p className="text-[10px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)] mb-1">
+                                              <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)] mb-1">
                                                 Observações
                                               </p>
 
@@ -1456,13 +1460,13 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                       {(valorPago > 0 || valorRestante > 0) && (
                                         <div className="flex flex-wrap gap-2 pt-1">
                                           {valorPago > 0 && (
-                                            <span className="text-[10px] px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span className="text-[11px] px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                                               Pago: {formatCurrency(valorPago)}
                                             </span>
                                           )}
 
                                           {valorRestante > 0 && (
-                                            <span className="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                                            <span className="text-[11px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
                                               Restante:{" "}
                                               {formatCurrency(valorRestante)}
                                             </span>
@@ -1491,11 +1495,11 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
     "
                                         >
                                           <div className="flex items-center justify-between">
-                                            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+                                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
                                               Pagamentos realizados
                                             </p>
 
-                                            <span className="text-[10px] text-[color:var(--muted-soft)]">
+                                            <span className="text-[11px] text-[color:var(--muted-soft)]">
                                               {pagamentosTransacao.length}{" "}
                                               baixa(s)
                                             </span>
@@ -1524,10 +1528,10 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                                 >
                                                   <div className="space-y-0.5">
                                                     <p className="text-[11px] font-medium text-emerald-700">
-                                                      {pagamento.formaPagamento}
+                                                      {enumLabel(pagamento.formaPagamento)}
                                                     </p>
 
-                                                    <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                                    <p className="text-[11px] text-[color:var(--muted-soft)]">
                                                       {pagamento.pagoEm
                                                         ? new Date(
                                                             pagamento.pagoEm,
@@ -1548,7 +1552,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                                     {parseDecimal(
                                                       pagamento.valorRestanteApos,
                                                     ) > 0 && (
-                                                      <p className="text-[10px] text-amber-600">
+                                                      <p className="text-[11px] text-amber-600">
                                                         Restante:{" "}
                                                         {formatCurrency(
                                                           pagamento.valorRestanteApos,
@@ -1565,14 +1569,14 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                                       {/* FORMA PAGAMENTO */}
                                       {t.formaPagamento && (
-                                        <div className="text-[10px] text-[color:var(--muted-soft)]">
-                                          Forma pagamento: {t.formaPagamento}
+                                        <div className="text-[11px] text-[color:var(--muted-soft)]">
+                                          Forma pagamento: {enumLabel(t.formaPagamento)}
                                         </div>
                                       )}
 
                                       {/* VENCIMENTO */}
                                       {t.vencimento && (
-                                        <div className="text-[10px] text-[color:var(--muted-soft)]">
+                                        <div className="text-[11px] text-[color:var(--muted-soft)]">
                                           Vencimento:{" "}
                                           {formatOperationalDate(t.vencimento)}
                                         </div>
@@ -1626,7 +1630,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
       transition-all duration-200
     "
                                     >
-                                      <span className="text-[9px] font-bold">
+                                      <span className="text-[10.5px] font-bold">
                                         Registrar Pagamento
                                       </span>
                                     </button>
@@ -1663,7 +1667,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                       {formatCurrency(valor)}
                                     </span>
 
-                                    <p className="text-[10px] text-[color:var(--muted-soft)]">
+                                    <p className="text-[11px] text-[color:var(--muted-soft)]">
                                       {isEntrada ? "Entrada" : "Saída"}
                                     </p>
                                   </div>
@@ -1678,7 +1682,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                 )}
 
                 {/* 🟢 CRIAÇÃO */}
-                {(!isViewMode || isEditMode) && (
+                {(!isViewMode || (isEditMode && data)) && (
                   <ClienteForm
                     initialData={
                       isEditMode && data

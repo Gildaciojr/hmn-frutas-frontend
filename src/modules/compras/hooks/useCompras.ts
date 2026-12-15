@@ -1,3 +1,4 @@
+import { durableCreation } from "@/shared/utils/durable-creation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/core/http/api";
@@ -49,6 +50,7 @@ export interface CompraFornecedor {
 
 export interface Compra {
   id: string;
+  revisao?: number;
 
   ////////////////////////////////////////////////////////////
   // LEGADO (VENDAS / COMPATIBILIDADE)
@@ -96,6 +98,7 @@ export interface Compra {
 
   safra?: string | null;
   dataCompra: string;
+  vencimento?: string | null;
 
   ////////////////////////////////////////////////////////////
   // CAMINHÃO
@@ -120,6 +123,7 @@ export interface Compra {
   motoristaTelefone?: string | null;
 
   icmsOutros?: string | number | null;
+  icmsNoCalculo?: boolean;
 
   ////////////////////////////////////////////////////////////
   // PESAGEM
@@ -187,7 +191,13 @@ export interface Compra {
   observacoes?: string | null;
 
   transacoes?: {
+    revisao?: number;
+    updatedAt?: string;
     id: string;
+    vencimento?: string | null;
+    substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
 
     valorPago?: string | number | null;
 
@@ -204,6 +214,9 @@ export interface Compra {
 }
 
 export interface CreateCompraPayload {
+  motivoAlteracao?: string;
+  versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
+  confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   ////////////////////////////////////////////////////////////
   // NOVO FLUXO COMPRAS
   ////////////////////////////////////////////////////////////
@@ -225,6 +238,7 @@ export interface CreateCompraPayload {
   safra?: string;
 
   dataCompra: string;
+  vencimento?: string | null;
 
   ////////////////////////////////////////////////////////////
   // CAMINHÃO
@@ -311,9 +325,7 @@ async function getCompra(id: string): Promise<Compra> {
 }
 
 async function createCompra(payload: CreateCompraPayload): Promise<Compra> {
-  const response = await api.post<ApiResponse<Compra>>("/compras", payload);
-
-  return response.data.data;
+  return durableCreation<Compra>("/compras", payload);
 }
 
 async function updateCompra(
@@ -364,6 +376,7 @@ export function useCompras() {
 
     onSuccess: async (_, variables) => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['relatorio-producao'] }),
         queryClient.refetchQueries({ queryKey: ["compras"] }),
         queryClient.refetchQueries({ queryKey: ["compras-dashboard"] }),
         queryClient.refetchQueries({ queryKey: ["admin-dashboard"] }),
@@ -402,6 +415,7 @@ export function useCompras() {
 
     onSuccess: async (_, variables) => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['relatorio-producao'] }),
         queryClient.refetchQueries({ queryKey: ["compras"] }),
         queryClient.refetchQueries({ queryKey: ["compras-dashboard"] }),
         queryClient.refetchQueries({ queryKey: ["admin-dashboard"] }),
@@ -429,6 +443,9 @@ export function useCompras() {
         queryClient.invalidateQueries({
           queryKey: ["compra", variables.id],
         }),
+        ...["painel", "alertas", "financeiro", "vendas", "vendas-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "relatorios-parceiros"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
       ]);
     },
   });

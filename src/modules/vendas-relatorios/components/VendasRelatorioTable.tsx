@@ -1,5 +1,6 @@
 "use client";
 import { formatOperationalDate } from "@/shared/utils/report-period";
+import { OperacaoBotoes, type AcaoOperacao } from "../../documentos/OperacaoBotoes";
 import type {
   VendaRelatorioItem,
   VendasReportResponse,
@@ -11,6 +12,7 @@ interface Props {
   onRetry?: () => void;
   pagination?: VendasReportResponse["pagination"];
   onPageChange?: (page: number) => void;
+  onAcao?: (vendaId: string, acao: AcaoOperacao) => void;
 }
 const currency = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -42,7 +44,7 @@ function cells(venda: VendaRelatorioItem) {
     currency.format(Number(venda.valorPorKg)),
     currency.format(Number(venda.valorTotal)),
     operationalStatus[venda.status],
-    paymentStatus[venda.statusPagamento],
+    venda.situacaoAcordo ?? paymentStatus[venda.statusPagamento],
   ];
 }
 const headers = [
@@ -63,6 +65,7 @@ export function VendasRelatorioTable({
   onRetry,
   pagination,
   onPageChange,
+  onAcao,
 }: Props) {
   return (
     <section
@@ -120,6 +123,15 @@ export function VendasRelatorioTable({
                     </div>
                   ))}
                 </div>
+                {onAcao && (
+                  <div className="mt-3">
+                    <OperacaoBotoes tipo="venda" id={venda.id}
+                      referencia={venda.numeroPedido ?? venda.numeroRomaneio ?? ""}
+                      cancelada={venda.status === "CANCELADA"}
+                      onAcao={(acao) => onAcao(venda.id, acao)}
+                    />
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -132,6 +144,7 @@ export function VendasRelatorioTable({
                       {header}
                     </th>
                   ))}
+                  {onAcao && <th className="text-left p-3 border-b">Ações</th>}
                 </tr>
               </thead>
               <tbody>
@@ -148,6 +161,15 @@ export function VendasRelatorioTable({
                         {value}
                       </td>
                     ))}
+                    {onAcao && (
+                      <td className="p-3">
+                        <OperacaoBotoes tipo="venda" id={venda.id}
+                          referencia={venda.numeroPedido ?? venda.numeroRomaneio ?? ""}
+                          cancelada={venda.status === "CANCELADA"}
+                          onAcao={(acao) => onAcao(venda.id, acao)}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

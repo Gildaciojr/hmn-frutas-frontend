@@ -1,7 +1,13 @@
 "use client";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
 import { useMemo, useState } from "react";
+import { expectedVersion, type OperationalSnapshot } from "@/shared/utils/operational-version";
+import { OperationReview } from "@/shared/components/OperationReview";
+import { apiDecimalToInput } from "@/shared/utils/decimal-input";
+import { purchaseCommercialRevision } from "@/shared/utils/commercial-revision";
 
+import { isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
 import { AnimatePresence, motion } from "framer-motion";
 
 import { useCompra, useCompras } from "../hooks/useCompras";
@@ -28,6 +34,8 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
   const { data: compra, isLoading } = useCompra(compraId ?? undefined);
 
   const { updateCompra, updating } = useCompras();
+  const [motivoAlteracao,setMotivoAlteracao]=useState('');
+  const dialogRef = useModalFocus(open, () => { if (!updating) onClose(); });
 
   ////////////////////////////////////////////////////////////
   // FORM
@@ -46,6 +54,7 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
       safra: compra.safra ?? "",
 
       dataCompra: compra.dataCompra?.slice(0, 10) ?? "",
+      vencimento: compra.transacoes?.[0]?.vencimento?.slice(0, 10) ?? "",
 
       controleInterno: compra.controleInterno ?? false,
 
@@ -63,18 +72,18 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
 
       numeroFolha: compra.numeroFolha ?? "",
 
-      kgBruto: String(compra.kgBruto ?? ""),
+      kgBruto: apiDecimalToInput(compra.kgBruto),
 
       quantidadeFrutas: String(compra.quantidadeFrutas ?? ""),
 
       tipoDesconto: compra.tipoDesconto,
 
       descontoPercentualAplicado: compra.descontoPercentualAplicado
-        ? String(compra.descontoPercentualAplicado)
+        ? apiDecimalToInput(compra.descontoPercentualAplicado)
         : "",
 
       descontoKgManual: compra.descontoKgManual
-        ? String(compra.descontoKgManual)
+        ? apiDecimalToInput(compra.descontoKgManual)
         : "",
 
       precoKg: String(Math.round(Number(compra.precoKg ?? 0) * 100)),
@@ -83,9 +92,12 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
 
       icmsOutros: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
 
-      valorTotalManual: "",
+      valorTotalManual: String(Math.round(Number(compra.valorTotal) * 100)),
+      valorTotalAnterior: Number(compra.valorTotal),
+      icmsNoCalculo: compra.icmsNoCalculo,
+      icmsOutrosAnterior: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
 
-      editarValorFinal: false,
+      editarValorFinal: true,
 
       caminhoes: String(compra.caminhoes ?? 1),
 
@@ -123,7 +135,7 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
             p-4
           "
         >
-          <motion.div
+          <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Editar compra" tabIndex={-1}
             initial={{
               opacity: 0,
               scale: 0.98,
@@ -175,21 +187,24 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
             <div className="p-6">
               {isLoading && <div>Carregando compra...</div>}
 
+              {compra && <label className="mb-3 block text-sm font-medium">Motivo da alteração comercial ou financeira<textarea value={motivoAlteracao} maxLength={2000} onChange={e=>setMotivoAlteracao(e.target.value)} className="mt-1 min-h-20 w-full rounded-xl border p-3"/><span className="text-xs text-slate-600">Obrigatório ao alterar valores, vencimento ou dados comerciais. Metadados simples não exigem motivo.</span></label>}
               {!isLoading && compra && initialValues && (
                 <CompraEditFormState
                   key={compra.id}
                   initialValues={initialValues}
+                  snapshot={compra}
                   updating={updating}
                   onSubmit={async (payload) => {
                     try {
                       await updateCompra({
                         id: compra.id,
-                        payload,
+                        payload: { ...payload, motivoAlteracao: motivoAlteracao.trim() || undefined },
                       });
 
                       onClose();
                     } catch (error) {
                       console.error(error);
+                      throw error;
                     }
                   }}
                 />
@@ -234,32 +249,50 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
 }
 function CompraEditFormState({
   initialValues,
+  snapshot,
   updating,
   onSubmit,
 }: {
   initialValues: CompraFormValues;
+  snapshot: OperationalSnapshot & { id: string };
 
   updating: boolean;
 
   onSubmit: Parameters<typeof CompraForm>[0]["onSubmit"];
 }) {
+  const [originalValues] = useState(initialValues);
+  const [version, setVersion] = useState(() => expectedVersion(snapshot));
+  const [conflict, setConflict] = useState(false);
   const [values, setValues] = useState<CompraFormValues>(initialValues);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleChange: CompraFormChangeHandler = (field, value) => {
-    setValues((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      if (purchaseCommercialRevision(current) !== purchaseCommercialRevision(next) || (field === "valorTotalManual" && current.valorTotalManual !== value)) next.confirmacaoComercial = undefined;
+      return next;
+    });
   };
 
   return (
+    <>
+    {submitError && <p role="alert" className="mb-3 text-sm text-red-700">{submitError}</p>}
+    {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined })); }} />}
     <CompraForm
       mode="edit"
+      originalValues={originalValues}
       values={values}
       loading={updating}
       submitLabel="Salvar alterações"
       onChange={handleChange}
-      onSubmit={onSubmit}
+      onSubmit={async (payload) => {
+        setSubmitError(null);
+        try { await onSubmit({ ...payload, versaoEsperada: version }); }
+        catch (error) {
+          if (isVersionConflict(error)) setConflict(true);
+          setSubmitError(operationalMessage(error)); }
+      }}
     />
+    </>
   );
 }

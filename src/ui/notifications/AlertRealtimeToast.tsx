@@ -248,7 +248,7 @@ export function AlertRealtimeToast() {
 
                 <span
                   className="
-                    text-[10px]
+                    text-[11px]
 
                     uppercase
 

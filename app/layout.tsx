@@ -20,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-br" suppressHydrationWarning>
+    <html data-scroll-behavior="smooth" lang="pt-br" suppressHydrationWarning>
       <body className="noise-overlay antialiased">
           <ReactQueryProvider>
             <ClientProviders>{children}</ClientProviders>

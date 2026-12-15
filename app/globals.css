@@ -8,44 +8,75 @@
   --surface-200: #f4f4f5;
   --surface-300: #e9e9ec;
 
-  --muted: #71717a;
-  --muted-soft: #a1a1aa;
+  /* Texto secundário com contraste AA sobre branco (7,58:1 e 4,83:1). */
+  --muted: #475569;
+  --muted-soft: #71717a;
+  --muted-foreground: var(--muted);
 
-  --border-soft: rgba(0, 0, 0, 0.05);
-  --border-strong: rgba(0, 0, 0, 0.1);
+  --border-soft: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --border: var(--border-strong);
 
-  --brand: #6366f1; /* Indigo moderno (nível SaaS) */
-  --brand-soft: rgba(99, 102, 241, 0.12);
+  /* Identidade HMN: verde da casca (primária) e vermelho da polpa (acento). */
+  --brand: #047857;
+  --brand-soft: rgba(4, 120, 87, 0.1);
 
-  --brand-strong: #4f46e5;
-  --brand-light: #818cf8;
+  --brand-strong: #065f46;
+  --brand-light: #059669;
 
-  --accent-success: #22c55e;
-  --accent-success-soft: rgba(34, 197, 94, 0.12);
+  --accent: #dc2626;
+  --accent-strong: #b91c1c;
+  --accent-soft: rgba(220, 38, 38, 0.1);
+
+  --accent-success: #059669;
+  --accent-success-soft: rgba(5, 150, 105, 0.1);
 
   --accent-warning: #f59e0b;
   --accent-warning-soft: rgba(245, 158, 11, 0.12);
 
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
 
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-lg: 18px;
 
-  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.06);
-  --shadow-card: 0 12px 40px rgba(0, 0, 0, 0.08);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.05);
+
+  /* Shell: alturas usadas para compensar header fixo e bottom nav. */
+  --app-header-h: 56px;
+  --app-bottom-nav-h: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --font-app: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-app);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Tailwind 4 usa currentColor como cor padrão de borda: classes "border" sem
+   cor viravam contornos pretos. Padrão neutro (utilitários com cor prevalecem). */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: rgba(0, 0, 0, 0.12);
+  }
 }
 html,
 body {
@@ -77,27 +108,102 @@ body {
   min-height: 100vh;
   margin: 0;
 
-  background:
-    radial-gradient(
-      circle at 10% 10%,
-      rgba(239, 68, 68, 0.06),
-      transparent 30%
-    ),
-    radial-gradient(circle at 90% 90%, rgba(0, 0, 0, 0.04), transparent 35%),
-    linear-gradient(180deg, #ffffff 0%, #f7f7f8 100%);
+  background: var(--background);
 
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-app);
 
-  text-rendering: geometricPrecision;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+/* Valores monetários e pesos alinhados por coluna. */
+.tabular,
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foco visível para teclado em todos os controles (inputs mantêm o anel próprio). */
+:where(button, a, [role="button"], [tabindex], summary, select):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Campos numéricos/monetários: alinhamento consistente de dígitos. */
+input[inputmode="decimal"],
+input[inputmode="numeric"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Distância do rodapé fixo de formulários: acima do bottom nav no mobile;
+   zero no tablet/desktop ou com o teclado virtual aberto (nav oculto). */
+:root {
+  --bottom-nav-offset: calc(var(--app-bottom-nav-h) + var(--safe-bottom));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --bottom-nav-offset: 0px;
+  }
+}
+
+:root[data-keyboard-open] {
+  --bottom-nav-offset: 0px;
+}
+
+/* Etapas visuais de formulário (FormSteps): abaixo de 1280 px mostra só a
+   etapa atual; as demais seções seguem montadas (estado preservado). */
+@media (max-width: 1279.98px) {
+  [data-form-step="1"] [data-step]:not([data-step~="1"]),
+  [data-form-step="2"] [data-step]:not([data-step~="2"]),
+  [data-form-step="3"] [data-step]:not([data-step~="3"]),
+  [data-form-step="4"] [data-step]:not([data-step~="4"]),
+  [data-form-step="5"] [data-step]:not([data-step~="5"]),
+  [data-form-step="6"] [data-step]:not([data-step~="6"]) {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1280px) {
+  [data-step-review] {
+    display: none !important;
+  }
+}
+
+/* Assistente de nova carga: etapas em todas as larguras. */
+[data-wizard][data-form-step="1"] [data-step]:not([data-step~="1"]),
+[data-wizard][data-form-step="2"] [data-step]:not([data-step~="2"]),
+[data-wizard][data-form-step="3"] [data-step]:not([data-step~="3"]),
+[data-wizard][data-form-step="4"] [data-step]:not([data-step~="4"]),
+[data-wizard][data-form-step="5"] [data-step]:not([data-step~="5"]) {
+  display: none !important;
+}
+
+[data-wizard] [data-step-review] {
+  display: block !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reset no nível base: os utilitários tipográficos continuam autoritativos. */
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 }
 
 button {
@@ -111,8 +217,8 @@ select {
 }
 
 ::selection {
-  background: rgba(34, 197, 94, 0.32);
-  color: #ffffff;
+  background: rgba(4, 120, 87, 0.22);
+  color: var(--foreground);
 }
 
 ::-webkit-scrollbar {
@@ -121,17 +227,20 @@ select {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.03);
+  background: transparent;
 }
 
+/* Barra visível sobre fundo claro (antes: branco translúcido, invisível). */
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.18);
   border-radius: 999px;
-  border: 2px solid rgba(0, 0, 0, 0.25);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(34, 197, 94, 0.42);
+  background: rgba(4, 120, 87, 0.45);
+  background-clip: padding-box;
 }
 
 /* ===================================================== */
@@ -203,21 +312,29 @@ select {
   min-width: 0;
   max-width: 100%;
 
-  padding: 11px 13px;
+  min-height: 44px;
+  padding: 10px 13px;
 
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border-strong);
 
-  background: linear-gradient(180deg, #ffffff, #fafafa);
+  background: #ffffff;
 
-  font-size: 13px;
+  font-size: 14px;
   color: var(--foreground);
 
-  transition: all 0.25s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.02),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02);
+}
+
+@media (min-width: 1024px) {
+  .input-base {
+    min-height: 40px;
+    font-size: 13px;
+  }
 }
 
 .input-base::placeholder {
@@ -226,7 +343,7 @@ select {
 
 /* HOVER */
 .input-base:hover {
-  border-color: var(--border-strong);
+  border-color: rgba(0, 0, 0, 0.24);
   background: #ffffff;
 }
 
@@ -234,9 +351,7 @@ select {
 .input-base:focus {
   border-color: var(--brand);
 
-  box-shadow:
-    0 0 0 3px var(--brand-soft),
-    0 6px 20px rgba(99, 102, 241, 0.15);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 
   background: #ffffff;
 }
@@ -249,14 +364,14 @@ select {
 
 /* ================= LABEL ================= */
 .label-base {
-  font-size: 10.5px;
+  font-size: 11px;
 
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
 
-  color: var(--muted-soft);
+  color: var(--muted);
 
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ================= BUTTON PRIMARY ================= */
@@ -265,34 +380,37 @@ select {
   align-items: center;
   justify-content: center;
 
-  height: 42px;
+  min-height: 44px;
   width: 100%;
 
   border-radius: var(--radius-md);
 
-  background: linear-gradient(180deg, var(--brand-light), var(--brand-strong));
+  background: var(--brand);
 
   color: #ffffff;
 
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 
   border: none;
 
   box-shadow:
-    0 12px 30px rgba(99, 102, 241, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    0 1px 2px rgba(4, 120, 87, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 
-  transition: all 0.25s ease;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.1s ease;
 }
 
 /* HOVER */
 .btn-primary:hover {
-  transform: translateY(-1px);
+  background: var(--brand-strong);
 
   box-shadow:
-    0 18px 45px rgba(99, 102, 241, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    0 4px 14px rgba(4, 120, 87, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 /* ACTIVE */
@@ -356,3 +474,10 @@ select {
     transform: translateX(100%);
   }
 }
+
+/* Seletores de cadastro: entrada suave da janela de busca. */
+@keyframes hmn-sheet-in { from { transform: translateY(24px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes hmn-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.hmn-select-sheet { animation: hmn-sheet-in 180ms ease-out; }
+.hmn-select-backdrop { animation: hmn-fade-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .hmn-select-sheet, .hmn-select-backdrop { animation: none; } }

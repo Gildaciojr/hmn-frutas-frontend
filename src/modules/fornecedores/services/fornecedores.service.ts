@@ -30,6 +30,7 @@ export function parseDecimal(
 ////////////////////////////////////////////////////////////
 
 export interface FazendaFornecedor {
+  ativo?: boolean;
   id: string;
 
   fornecedorId: string;
@@ -48,6 +49,7 @@ export interface FazendaFornecedor {
 }
 
 export interface Fornecedor {
+  ativo?: boolean;
   id: string;
 
   nome: string;
@@ -195,6 +197,10 @@ export interface TransacaoFornecedor {
   valorRestante: string | number;
 
   statusFinanceiro: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "VENCIDO";
+  substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+  acordoOrigemId?: string | null;
 
   vencimento?: string | null;
 
@@ -267,6 +273,10 @@ export interface HistoricoOperacionalFornecedor {
   ////////////////////////////////////////////////////////////
 
   statusFinanceiro: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "VENCIDO";
+  substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+  acordoOrigemId?: string | null;
 
   valorPago: number;
 
@@ -453,9 +463,10 @@ export async function getFornecedorHistorico(
 
 export async function getFazendasFornecedor(
   fornecedorId: string,
+  incluirInativas = false,
 ): Promise<FazendaFornecedor[]> {
   const response = await api.get<ApiResponse<FazendaFornecedor[]>>(
-    `/fornecedores/${fornecedorId}/fazendas`,
+    `/fornecedores/${fornecedorId}/fazendas${incluirInativas ? "?situacao=TODOS" : ""}`,
   );
 
   return response.data.data;
@@ -484,3 +495,5 @@ export async function updateFazenda(
 
   return response.data.data;
 }
+
+export async function getFornecedoresHistoricos():Promise<Fornecedor[]>{return (await api.get<ApiResponse<Fornecedor[]>>("/fornecedores?situacao=TODOS")).data.data;}

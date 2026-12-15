@@ -134,7 +134,7 @@ export function AdminOperacoesResumo() {
         <div className="space-y-[0.10px]">
           <div className="flex items-center gap-1">
             <div className="w-2 h-1 rounded-full bg-[color:var(--brand)]" />
-            <span className="text-[9px] uppercase tracking-[0.28em] text-[color:var(--muted-soft)]">
+            <span className="text-[10.5px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
               Fluxo
             </span>
           </div>
@@ -143,7 +143,7 @@ export function AdminOperacoesResumo() {
             Pagamentos
           </h2>
 
-          <p className="text-[11px] sm:text-[10px] text-[color:var(--muted)]">
+          <p className="text-[11px] sm:text-[11px] text-[color:var(--muted)]">
             Recebimentos e pagamentos realizados
           </p>
         </div>
@@ -167,7 +167,7 @@ export function AdminOperacoesResumo() {
                       bg-[color:var(--brand)]
                       text-white
                       border-[color:var(--brand)]
-                      shadow-[0_6px_18px_rgba(99,102,241,0.35)]
+                      shadow-[0_6px_18px_rgba(4,120,87,0.35)]
                     `
                     : `
                       bg-[color:var(--surface-200)]
@@ -461,9 +461,9 @@ export function AdminOperacoesResumo() {
 
               border
 
-              text-[9px]
+              text-[10.5px]
               uppercase
-              tracking-[0.20em]
+              tracking-[0.12em]
 
               ${
                 isEntrada
@@ -517,7 +517,7 @@ export function AdminOperacoesResumo() {
 
                 bg-black/[0.04]
 
-                text-[10px]
+                text-[11px]
 
                 text-[color:var(--muted)]
               "
@@ -535,7 +535,7 @@ export function AdminOperacoesResumo() {
 
                 bg-black/[0.04]
 
-                text-[10px]
+                text-[11px]
 
                 text-[color:var(--muted)]
               "
@@ -552,7 +552,7 @@ export function AdminOperacoesResumo() {
 
       bg-orange-50
 
-      text-[10px]
+      text-[11px]
 
       text-orange-600
 
@@ -590,7 +590,7 @@ export function AdminOperacoesResumo() {
                           className="
           mt-1
 
-          text-[9px]
+          text-[10.5px]
           uppercase
           tracking-[0.18em]
 

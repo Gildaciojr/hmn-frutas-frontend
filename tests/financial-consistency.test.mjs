@@ -26,7 +26,7 @@ function load(relative) {
   const filename = path.resolve(root, relative);
   if (loaded.has(filename)) return loaded.get(filename);
   const source = fs.readFileSync(filename, "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: {
+  const js = ts.transpileModule(source, { fileName: filename, compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
     jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
   } }).outputText;
@@ -53,7 +53,11 @@ function load(relative) {
     if (id === "@/core/http/api") return { api: { get: async (...args) => {
       apiCalls.push(args); return { data: { success: true, data: {} } };
     } } };
-    if (id.startsWith("@/")) return load("src/" + id.slice(2) + ".ts");
+    if (id === "next/link") return { __esModule: true, default: "a" };
+    if (id.startsWith("@/")) {
+      const target = path.resolve(root, "src/" + id.slice(2));
+      for (const ext of [".ts", ".tsx"]) if (fs.existsSync(target + ext)) return load(target + ext);
+    }
     if (id.startsWith(".") && !id.endsWith(".json")) {
       const target = path.resolve(path.dirname(filename), id);
       for (const ext of [".ts", ".tsx"]) if (fs.existsSync(target + ext)) return load(target + ext);

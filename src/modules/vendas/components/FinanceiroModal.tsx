@@ -211,7 +211,7 @@ export function FinanceiroModal() {
                       ? "bg-[radial-gradient(circle_at_90%_0%,rgba(16,185,129,0.14),transparent_45%)]"
                       : isSaida
                         ? "bg-[radial-gradient(circle_at_90%_0%,rgba(239,68,68,0.14),transparent_45%)]"
-                        : "bg-[radial-gradient(circle_at_90%_0%,rgba(99,102,241,0.12),transparent_45%)]"
+                        : "bg-[radial-gradient(circle_at_90%_0%,rgba(4,120,87,0.12),transparent_45%)]"
                   }
                 `}
               />
@@ -263,7 +263,7 @@ export function FinanceiroModal() {
                     `}
                   />
 
-                  <span className="text-[10px] uppercase tracking-[0.30em] text-[color:var(--muted-soft)]">
+                  <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
                     Financeiro
                   </span>
                 </div>
@@ -337,7 +337,7 @@ export function FinanceiroModal() {
                 >
                   {/* VALOR */}
                   <div className="space-y-2">
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+                    <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
                       Valor
                     </span>
 
@@ -380,20 +380,20 @@ export function FinanceiroModal() {
 
                           focus:border-[color:var(--brand)]
                           focus:ring-4
-                          focus:ring-[rgba(99,102,241,0.12)]
+                          focus:ring-[rgba(4,120,87,0.12)]
                         "
                       />
 
                       {/* glow */}
                       <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                        <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_85%_15%,rgba(99,102,241,0.10),transparent_60%)]" />
+                        <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_85%_15%,rgba(4,120,87,0.10),transparent_60%)]" />
                       </div>
                     </div>
                   </div>
 
                   {/* DESCRIÇÃO */}
                   <div className="space-y-2">
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
+                    <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
                       Descrição
                     </span>
 
@@ -429,7 +429,7 @@ export function FinanceiroModal() {
 
                         focus:border-[color:var(--brand)]
                         focus:ring-4
-                        focus:ring-[rgba(99,102,241,0.12)]
+                        focus:ring-[rgba(4,120,87,0.12)]
                       "
                     />
                   </div>

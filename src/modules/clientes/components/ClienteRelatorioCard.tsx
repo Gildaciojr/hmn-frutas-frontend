@@ -1,4 +1,6 @@
 "use client";
+import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
+import { displayPaymentNote } from "@/shared/utils/payment-recovery";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import type { ClienteRelatorioResponse } from "../services/clientes.service";
 interface Props {
@@ -114,7 +116,7 @@ export function ClienteRelatorioCard({
               {currency.format(venda.valorTotal)}
             </p>
             <p>
-              {venda.status} · Pagamento: {venda.statusPagamento}
+              {enumLabel(venda.status)} · Pagamento: {enumLabel(venda.statusPagamento)}
             </p>
           </article>
         ))}
@@ -133,7 +135,7 @@ export function ClienteRelatorioCard({
           >
             <p className="font-semibold">
               {title.referencia || title.descricao || title.id} ·{" "}
-              {title.statusFinanceiro}
+              {enumLabel(statusDoTitulo(title))}
             </p>
             <p>
               Nominal: {currency.format(title.valor)} · Recebido:{" "}
@@ -148,10 +150,10 @@ export function ClienteRelatorioCard({
               title.pagamentos.map((event) => (
                 <div key={event.id} className="mt-2 border-t pt-2">
                   <p>
-                    {instant(event.pagoEm)} · {event.formaPagamento} ·{" "}
+                    {instant(event.pagoEm)} · {enumLabel(event.formaPagamento)} ·{" "}
                     {currency.format(event.valor)}
                   </p>
-                  {event.observacoes && <p>{event.observacoes}</p>}
+                  {displayPaymentNote(event.observacoes) && <p>{displayPaymentNote(event.observacoes)}</p>}
                 </div>
               ))
             ) : (

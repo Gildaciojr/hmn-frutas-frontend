@@ -332,7 +332,7 @@ export function DespesaOperacionalModal({ open, onClose }: Props) {
 
           text-[11px]
 
-          sm:text-[10px]
+          sm:text-[11px]
           font-semibold
 
           uppercase

@@ -1,7 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
-
 interface Props {
   label: string;
   value: string;
@@ -16,223 +14,81 @@ export function KpiCard({ label, value, delta, highlight }: Props) {
   const isPositive = typeof delta === "number" ? delta >= 0 : null;
 
   return (
-    <motion.div
+    <div
       className={`
-    group
-    relative
-    overflow-hidden
+        relative
+        min-w-0
+        overflow-hidden
 
-    ${highlight ? "px-3 py-3 sm:px-4 sm:py-4" : "px-3 py-3 sm:px-3 sm:py-2.5"}
+        px-3 py-2.5
+        sm:px-4 sm:py-3
 
-    rounded-[var(--radius-md)]
+        rounded-[var(--radius-md)]
 
-    border
-
-    transition-all
-    duration-300
-
-    sm:hover:-translate-y-[3px]
-
-    will-change-transform
-
-    ${
-      highlight
-        ? `
-          border-emerald-300/30
-
-          bg-[linear-gradient(180deg,rgba(15,23,42,0.96),rgba(17,24,39,0.94))]
-
-          shadow-[0_14px_38px_rgba(16,185,129,0.12)]
-
-          hover:shadow-[0_18px_50px_rgba(16,185,129,0.18)]
-
-          backdrop-blur-sm
-        `
-        : `
-          border-white/8
-
-          bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(248,250,252,0.58))]
-
-          backdrop-blur-sm
-
-          shadow-[0_8px_22px_rgba(15,23,42,0.06)]
-
-          hover:border-white/16
-
-          hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.70))]
-
-          hover:shadow-[0_14px_34px_rgba(15,23,42,0.10)]
-        `
-    }
-  `}
-    >
-      {/* ================= CAMADA VISUAL ================= */}
-      <div className="absolute inset-0 pointer-events-none">
-        {/* GRADIENT BASE */}
-        <div
-          className="
-      absolute inset-0
-
-      bg-gradient-to-br
-      from-transparent
-      via-black/[0.015]
-      to-black/[0.03]
-    "
-        />
-
-        {/* 🔥 GLOW */}
-        <div
-          className="
-      absolute inset-0
-
-      opacity-0
-      group-hover:opacity-100
-
-      transition-opacity
-      duration-300
-
-      pointer-events-none
-    "
-        >
-          <div
-            className={`
-        absolute
-
-        top-0
-        right-0
-
-        w-[80px]
-        h-[80px]
-
-        sm:w-[120px]
-        sm:h-[120px]
-
-        rounded-full
-
-        blur-[24px]
+        border
 
         ${
           highlight
-            ? "bg-emerald-400/16"
-            : hasValue
-              ? "bg-emerald-400/10"
-              : "bg-black/5"
+            ? "border-emerald-200 bg-emerald-50/70"
+            : "border-[color:var(--border-soft)] bg-white"
         }
+
+        shadow-[var(--shadow-soft)]
       `}
-          />
-        </div>
+    >
+      {/* Faixa de destaque (identidade, não depende só de cor: o rótulo informa) */}
+      {highlight && (
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-[color:var(--brand)]" />
+      )}
 
-        {/* LINHA SUPERIOR */}
-        <div
-          className="
-      absolute inset-x-0 top-0 h-[1px]
+      {/* ================= HEADER ================= */}
+      <div className="flex items-center justify-between gap-2">
+        <p
+          className={`
+            truncate
+            text-[11px] sm:text-[12px]
+            font-semibold
+            uppercase
+            tracking-[0.06em]
 
-      bg-gradient-to-r
-      from-transparent
-      via-black/10
-      to-transparent
+            ${highlight ? "text-[color:var(--brand)]" : "text-[color:var(--muted)]"}
+          `}
+        >
+          {label}
+        </p>
 
-      opacity-40
-    "
-        />
-      </div>
-
-      {/* ================= CONTEÚDO ================= */}
-      <div className="relative z-10 flex flex-col justify-between h-full">
-        {/* HEADER */}
-        <div className="flex items-center justify-between">
-          <p
+        {/* DELTA */}
+        {typeof delta === "number" && (
+          <span
             className={`
-              text-[9px]
-              sm:text-[10px]
+              shrink-0
+              text-[11px] font-semibold tabular
 
-              uppercase
-              tracking-[0.08em]
-              sm:tracking-[0.18em]
-
-              ${
-                highlight
-                  ? "text-emerald-600"
-                  : "text-[color:var(--muted-soft)]"
-              }
+              ${isPositive ? "text-emerald-700" : "text-red-700"}
             `}
           >
-            {label}
-          </p>
-
-          <div className="flex items-center gap-1.5">
-            {/* DOT */}
-            <div
-              className={`
-                w-1.5 h-1.5 rounded-full
-                transition-all duration-300
-
-                ${
-                  hasValue
-                    ? "bg-emerald-500 opacity-100"
-                    : "bg-transparent opacity-0"
-                }
-              `}
-            />
-
-            {/* DELTA */}
-            {typeof delta === "number" && (
-              <span
-                className={`
-                  text-[9px] font-medium
-
-                  ${isPositive ? "text-emerald-600" : "text-red-500"}
-                `}
-              >
-                {isPositive ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}%
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* VALOR */}
-        <div className="mt-1.5 sm:mt-2 flex items-end justify-between">
-          <p
-            className={`
-              ${highlight ? "text-[18px] sm:text-[22px]" : "text-[15px] sm:text-[18px]"}
-              leading-none
-              break-words
-
-              font-semibold
-              tracking-tight
-
-              ${
-                hasValue
-                  ? "text-[color:var(--foreground)]"
-                  : "text-[color:var(--muted)]"
-              }
-            `}
-          >
-            {value}
-          </p>
-        </div>
+            {isPositive ? "↑" : "↓"} {Math.abs(delta).toFixed(1)}%
+          </span>
+        )}
       </div>
 
-      {/* ================= BASE LINE ================= */}
-      <div
+      {/* ================= VALOR ================= */}
+      <p
         className={`
-    absolute bottom-0 left-0
+          mt-1
+          ${highlight ? "text-[19px] sm:text-[22px]" : "text-[17px] sm:text-[20px]"}
+          leading-tight
+          break-words
+          tabular
 
-    h-[1.5px]
-    w-full
+          font-semibold
+          tracking-tight
 
-    transition-colors
-    duration-300
-
-    ${
-      highlight
-        ? "bg-emerald-500"
-        : hasValue
-          ? "bg-emerald-500/60"
-          : "bg-black/0 group-hover:bg-black/20"
-    }
-  `}
-      />
-    </motion.div>
+          ${hasValue ? "text-[color:var(--foreground)]" : "text-[color:var(--muted)]"}
+        `}
+      >
+        {value}
+      </p>
+    </div>
   );
 }

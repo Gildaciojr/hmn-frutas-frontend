@@ -1,4 +1,7 @@
+import { SESSION_EXPIRED_KEY } from "@/core/session/session-expired";
 import { create } from "zustand";
+import { useClienteStore } from "@/modules/clientes/store/useClienteStore";
+import { useFornecedorStore } from "@/modules/fornecedores/store/useFornecedorStore";
 
 interface AuthState {
   token: string | null;
@@ -14,16 +17,25 @@ export const useAuthStore = create<AuthState>((set) => ({
   hydrated: false,
 
   setToken: (token) => {
+    sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+    useClienteStore.getState().reset();
+    useFornecedorStore.getState().reset();
+    sessionStorage.setItem("hmn:session-epoch", crypto.randomUUID());
     sessionStorage.setItem("auth_token", token);
 
     localStorage.removeItem("auth_token");
 
     set({
       token,
+      hydrated: true,
     });
+    window.dispatchEvent(new Event("hmn:auth-change"));
   },
 
   logout: () => {
+    useClienteStore.getState().reset();
+    useFornecedorStore.getState().reset();
+    sessionStorage.setItem("hmn:session-epoch", crypto.randomUUID());
     sessionStorage.removeItem("auth_token");
     localStorage.removeItem("auth_token");
 
@@ -33,6 +45,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       token: null,
     });
+    window.dispatchEvent(new Event("hmn:auth-change"));
   },
 
   hydrate: () => {

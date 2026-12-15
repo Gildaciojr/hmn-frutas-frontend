@@ -1,4 +1,7 @@
 "use client";
+import { enumLabel } from "@/shared/utils/enum-label";
+import { formatWeightBR } from "@/shared/utils/decimal-input";
+import { formatOperationalDate } from "@/shared/utils/report-period";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
@@ -28,8 +31,8 @@ import {
   type EstoqueTimelineItem,
 } from "../hooks/useEstoque";
 
-export function EstoqueCard() {
-  const { resumo, loading } = useEstoque();
+export function EstoqueCard({ compact = false }: { compact?: boolean }) {
+  const { resumo, loading, error, refetch } = useEstoque();
   const [open, setOpen] = useState(false);
   const [selectedCompraId, setSelectedCompraId] = useState<string | null>(null);
   const [selectedVenda, setSelectedVenda] = useState<Venda | null>(null);
@@ -66,7 +69,7 @@ export function EstoqueCard() {
 
   function formatDate(value: string | Date) {
     const date = new Date(value);
-    return date.toLocaleDateString("pt-BR");
+    return formatOperationalDate(date.toISOString());
   }
 
   function formatTime(value: string | Date) {
@@ -170,7 +173,7 @@ export function EstoqueCard() {
   return (
     <>
       {/* ================= TRIGGER COMPACTO ================= */}
-      <motion.div
+      {compact ? (<button type="button" onClick={() => error ? void refetch() : setOpen(true)} className="flex min-h-20 w-full items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white p-3 text-left shadow-[var(--shadow-soft)] sm:p-4"><div className="min-w-0"><p className="text-xs font-medium text-[color:var(--muted)]">Estoque global disponível</p><p className="mt-1 break-words text-xl font-semibold tabular-nums text-emerald-900">{loading ? "Consultando…" : error ? "Consulta indisponível" : formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}</p><p className="mt-1 text-xs text-[color:var(--muted)]">{error ? "Toque para tentar novamente" : "Movimentos vinculados e avulsos · sem reserva"}</p></div><span className="shrink-0 text-xs font-semibold text-emerald-800">Ver movimentos →</span></button>) : (<motion.div
         onClick={() => setOpen(true)}
         className="
   cursor-pointer
@@ -257,7 +260,7 @@ export function EstoqueCard() {
                 <Boxes size={20} />
               </div>
 
-              <p className="truncate text-[10px] uppercase tracking-[0.20em] font-semibold text-[color:var(--muted-soft)]">
+              <p className="truncate text-[11px] uppercase tracking-[0.12em] font-semibold text-[color:var(--muted-soft)]">
                 Controle de estoque
               </p>
             </div>
@@ -268,7 +271,7 @@ export function EstoqueCard() {
 
                 px-2.5 py-[3px]
                 rounded-full
-                text-[10px]
+                text-[11px]
                 border
                 transition-colors duration-300
 
@@ -306,7 +309,7 @@ export function EstoqueCard() {
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[color:var(--muted-soft)]">
                 <ArrowDownToLine size={13} className="text-emerald-600" />
-                <span className="text-[9px] uppercase tracking-[0.16em]">
+                <span className="text-[10.5px] uppercase tracking-[0.16em]">
                   Entradas
                 </span>
               </div>
@@ -319,7 +322,7 @@ export function EstoqueCard() {
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[color:var(--muted-soft)]">
                 <ArrowUpFromLine size={13} className="text-rose-500" />
-                <span className="text-[9px] uppercase tracking-[0.16em]">
+                <span className="text-[10.5px] uppercase tracking-[0.16em]">
                   Saídas
                 </span>
               </div>
@@ -331,8 +334,8 @@ export function EstoqueCard() {
 
             <div className="col-span-2 sm:col-span-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[color:var(--muted-soft)]">
-                <Activity size={13} className="text-indigo-500" />
-                <span className="text-[9px] uppercase tracking-[0.16em]">
+                <Activity size={13} className="text-emerald-500" />
+                <span className="text-[10.5px] uppercase tracking-[0.16em]">
                   Movimentações
                 </span>
               </div>
@@ -364,7 +367,7 @@ export function EstoqueCard() {
       }
     `}
         />
-      </motion.div>
+      </motion.div>)}
 
       {/* ================= MODAL ================= */}
       {typeof document !== "undefined" &&
@@ -550,11 +553,11 @@ export function EstoqueCard() {
 
                       <span
                         className="
-                          text-[9px]
+                          text-[10.5px]
 
                           uppercase
 
-                          tracking-[0.34em]
+                          tracking-[0.12em]
 
                           font-semibold
 
@@ -675,7 +678,7 @@ export function EstoqueCard() {
                       className="
                         relative z-10
 
-                        text-[10px]
+                        text-[11px]
 
                         font-semibold
 
@@ -751,14 +754,14 @@ export function EstoqueCard() {
                 <div className="space-y-5">
               {/* ================= HERO ================= */}
               <div className="rounded-[20px] border border-emerald-100 bg-emerald-50/60 p-4 sm:p-5">
-                <p className="text-[10px] uppercase tracking-[0.18em] font-semibold text-emerald-700">
+                <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-emerald-700">
                   Estoque disponível
                 </p>
                 <p className="mt-2 text-[28px] sm:text-[34px] font-semibold tracking-[-0.045em] leading-none text-[color:var(--foreground)]">
-                  {formatKg(totalKg)}
+                  {formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}
                 </p>
                 <p className="mt-2 text-[11px] sm:text-[12px] text-[color:var(--muted)]">
-                  {resumo.timeline.length} movimentações recentes
+                  {resumo.timeline.length} entradas e saídas recentes · Perdas efetivas: {formatKg(resumo.totalKgPerdido ?? 0)}
                 </p>
               </div>
 
@@ -766,7 +769,7 @@ export function EstoqueCard() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Stat
                   label="Disponível"
-                  value={formatKg(totalKg)}
+                  value={formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}
                 />
 
                 <Stat
@@ -780,7 +783,7 @@ export function EstoqueCard() {
                 />
 
                 <Stat
-                  label="Lucro"
+                  label="Diferença nominal"
                   value={formatCurrency(lucro)}
                 />
               </div>
@@ -924,11 +927,11 @@ export function EstoqueCard() {
                             </p>
 
                             <div className="flex flex-wrap gap-1.5">
-                              {isEntrada && item.numeroFolha && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">Folha {item.numeroFolha}</span>}
-                              {!isEntrada && item.numeroPedido && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[9px] font-semibold text-indigo-700">Pedido {item.numeroPedido}</span>}
-                              {item.placa && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">{item.placa}</span>}
-                              {isEntrada && item.modeloCaminhao && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-semibold text-slate-600">{item.modeloCaminhao}</span>}
-                              {!isEntrada && item.statusPagamento && <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${getStatusPagamentoClasses(item.statusPagamento)}`}>{item.statusPagamento}</span>}
+                              {isEntrada && item.numeroFolha && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">Folha {item.numeroFolha}</span>}
+                              {!isEntrada && item.numeroPedido && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">Pedido {item.numeroPedido}</span>}
+                              {item.placa && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">{item.placa}</span>}
+                              {isEntrada && item.modeloCaminhao && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">{enumLabel(item.modeloCaminhao)}</span>}
+                              {!isEntrada && item.statusPagamento && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${getStatusPagamentoClasses(item.statusPagamento)}`}>{enumLabel(item.statusPagamento)}</span>}
                             </div>
                           </div>
                         </div>
@@ -1058,7 +1061,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
       rounded-full
 
-      bg-indigo-400/10
+      bg-emerald-400/10
 
       blur-[20px]
     "
@@ -1068,12 +1071,12 @@ function Stat({ label, value }: { label: string; value: string }) {
       {/* LABEL */}
       <p
         className="
-          text-[10px]
+          text-[11px]
 
           sm:text-[11px]
           
           uppercase
-          tracking-[0.30em]
+          tracking-[0.12em]
           text-[color:var(--muted-soft)]
         "
       >

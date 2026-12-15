@@ -1,6 +1,9 @@
 "use client";
+import { CadastroAcoes, FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { operationalMessage } from "@/shared/utils/operational-message";
 
 import { createPortal } from "react-dom";
 
@@ -47,7 +50,7 @@ type Tab = "dados" | "fazendas" | "resumo" | "historico";
 // COMPONENT
 ////////////////////////////////////////////////////////////
 
-export function FornecedorModal({ open, fornecedor, onClose }: Props) {
+export function FornecedorModal({ open, fornecedor: fornecedorOriginal, onClose }: Props) {
   ////////////////////////////////////////////////////////////
   // STATE
   ////////////////////////////////////////////////////////////
@@ -57,22 +60,29 @@ export function FornecedorModal({ open, fornecedor, onClose }: Props) {
   const [editingFornecedor, setEditingFornecedor] = useState(false);
 
   const [creatingFazenda, setCreatingFazenda] = useState(false);
+  const [editingFazenda, setEditingFazenda] = useState<FazendaFornecedor | null>(null);
+  const [fazendaError, setFazendaError] = useState<string | null>(null);
+  const [fazendaNotice, setFazendaNotice] = useState<string | null>(null);
+  const savingFazenda = useRef(false);
+  const queryClient = useQueryClient();
 
   ////////////////////////////////////////////////////////////
   // QUERIES
   ////////////////////////////////////////////////////////////
 
-  const fornecedorId = fornecedor?.id;
+  const fornecedorId = fornecedorOriginal?.id;
 
   const resumoQuery = useFornecedorResumo(fornecedorId);
 
-  const fazendasQuery = useFazendasFornecedor(fornecedorId);
+  const fazendasQuery = useFazendasFornecedor(fornecedorId, true);
+  const [situacaoFazenda,setSituacaoFazenda]=useState<SituacaoCadastro>('ATIVOS');
 
   ////////////////////////////////////////////////////////////
   // MUTATIONS
   ////////////////////////////////////////////////////////////
 
-  const { updateFornecedor, updating } = useFornecedores();
+  const { fornecedores, updateFornecedor, updating } = useFornecedores(true);
+  const fornecedor=fornecedores.find(f=>f.id===fornecedorId)??fornecedorOriginal;
 
   useEffect(() => {
     if (!open || !fornecedor) {
@@ -101,11 +111,15 @@ export function FornecedorModal({ open, fornecedor, onClose }: Props) {
 ////////////////////////////////////////////////////////////
 
 function handleClose() {
+  if (savingFazenda.current) return;
   setTab("dados");
 
   setEditingFornecedor(false);
 
   setCreatingFazenda(false);
+  setEditingFazenda(null);
+  setFazendaError(null);
+  setFazendaNotice(null);
 
   onClose();
 }
@@ -170,6 +184,23 @@ async function handleCreateFazenda(data: {
   setCreatingFazenda(false);
 
   await fazendasQuery.refetch();
+}
+
+async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado?: string; observacoes?: string }) {
+  if (!editingFazenda || savingFazenda.current) return;
+  savingFazenda.current = true;
+  setFazendaError(null);
+  setFazendaNotice(null);
+  try {
+    await fazendasQuery.updateFazenda({ id: editingFazenda.id, payload: data });
+    await queryClient.invalidateQueries();
+    setEditingFazenda(null);
+    setFazendaNotice("Fazenda atualizada.");
+  } catch (error: unknown) {
+    setFazendaError(operationalMessage(error));
+  } finally {
+    savingFazenda.current = false;
+  }
 }
 
   ////////////////////////////////////////////////////////////
@@ -356,6 +387,7 @@ async function handleCreateFazenda(data: {
               sm:grid-cols-4
 
               lg:grid-cols-1
+              lg:content-start
 
               gap-2
               bg-slate-50
@@ -407,6 +439,7 @@ async function handleCreateFazenda(data: {
           >
             {tab === "dados" && (
               <>
+                <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
                 {!editingFornecedor ? (
                   <div className="space-y-5">
                     <button
@@ -432,8 +465,8 @@ bg-white
 
 shadow-[0_6px_20px_rgba(15,23,42,0.04)]
 
-sm:hover:border-indigo-200
-sm:hover:bg-indigo-50/60
+sm:hover:border-emerald-200
+sm:hover:bg-emerald-50/60
 
 transition-all
 duration-300
@@ -489,7 +522,8 @@ duration-300
                   </h3>
 
                   <button
-                    onClick={() => setCreatingFazenda(!creatingFazenda)}
+                    disabled={fazendasQuery.updating}
+                    onClick={() => { setCreatingFazenda(!creatingFazenda); setEditingFazenda(null); setFazendaError(null); setFazendaNotice(null); }}
                     className="
                       h-[46px]
                       sm:h-10
@@ -517,8 +551,18 @@ duration-300
                   <FazendaForm onSubmit={handleCreateFazenda} />
                 )}
 
+                {fazendaError && <p role="alert" className="text-sm text-red-700">{fazendaError}</p>}
+                {fazendaNotice && <p role="status" className="text-sm text-emerald-800">{fazendaNotice}</p>}
+                {editingFazenda && (
+                  <section aria-label={`Editar fazenda ${editingFazenda.nome}`} className="space-y-3 rounded-xl border border-emerald-200 p-3">
+                    <h4 className="font-semibold">Editar fazenda: {editingFazenda.nome}</h4>
+                    <FazendaForm key={editingFazenda.id} fazenda={editingFazenda} loading={fazendasQuery.updating} onSubmit={handleUpdateFazenda} />
+                    <button type="button" disabled={fazendasQuery.updating} className="min-h-11 rounded-xl border px-4 text-sm" onClick={() => { setEditingFazenda(null); setFazendaError(null); }}>Voltar</button>
+                  </section>
+                )}
+                <FiltroSituacaoCadastro value={situacaoFazenda} onChange={setSituacaoFazenda} label="Situação das fazendas"/>
                 <div className="space-y-3">
-                  {fazendasQuery.fazendas.map((fazenda: FazendaFornecedor) => (
+                  {fazendasQuery.fazendas.filter(f=>situacaoFazenda==='TODOS'||(f.ativo!==false)===(situacaoFazenda==='ATIVOS')).map((fazenda: FazendaFornecedor) => (
                     <div
                       key={fazenda.id}
                       className="
@@ -536,6 +580,10 @@ duration-300
                       <div className="text-sm text-[color:var(--muted)]">
                         {fazenda.cidade} • {fazenda.estado}
                       </div>
+                      <button type="button" disabled={fazendasQuery.updating} aria-label={`Editar fazenda ${fazenda.nome}`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-medium" onClick={() => { setEditingFazenda(fazenda); setCreatingFazenda(false); setFazendaError(null); setFazendaNotice(null); }}>
+                        <Pencil size={14} aria-hidden="true" />Editar fazenda
+                      </button>
+                      <CadastroAcoes tipo="FAZENDA" id={fazenda.id} nome={fazenda.nome} ativo={fazenda.ativo}/>
                     </div>
                   ))}
                 </div>
@@ -768,14 +816,14 @@ function TabButton({
   ${
     active
       ? `
-        border-indigo-400/20
+        border-emerald-400/20
 
-        bg-[linear-gradient(135deg,#6366f1,#4f46e5)]
+        bg-[linear-gradient(135deg,#047857,#065f46)]
 
         text-white
 
         shadow-none
-        sm:shadow-[0_10px_24px_rgba(99,102,241,0.24)]
+        sm:shadow-[0_10px_24px_rgba(4,120,87,0.24)]
       `
       : `
         border-[color:var(--border-soft)]
@@ -784,8 +832,8 @@ function TabButton({
 
         text-[color:var(--foreground)]
 
-        sm:hover:border-indigo-200
-        sm:hover:bg-indigo-50/60
+        sm:hover:border-emerald-200
+        sm:hover:bg-emerald-50/60
       `
   }
 `}
@@ -829,7 +877,7 @@ function ResumoCard({
     >
       <div
         className="
-          text-[10px]
+          text-[11px]
 
           uppercase
 
@@ -899,7 +947,7 @@ function Info({
     >
       <div
         className="
-          text-[10px]
+          text-[11px]
 
           uppercase
 

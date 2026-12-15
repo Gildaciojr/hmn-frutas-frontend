@@ -1,4 +1,5 @@
 import { api } from "@/core/http/api";
+import { guardedPayment } from "@/shared/utils/payment-recovery";
 
 ////////////////////////////////////////////////////////////
 // PAGAMENTO
@@ -44,6 +45,10 @@ export interface FornecedorTransacao {
   valorRestante: string | number;
 
   statusFinanceiro: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "VENCIDO";
+  substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+  acordoOrigemId?: string | null;
 
   vencimento?: string | null;
 
@@ -196,10 +201,6 @@ export async function registrarPagamentoFornecedor(
   fornecedorId: string,
   payload: RegistrarPagamentoFornecedorPayload,
 ) {
-  const response = await api.post(
-    `/financeiro/fornecedor/${fornecedorId}/pagamento`,
-    payload,
-  );
-
-  return response.data;
+  const data = await guardedPayment(`/financeiro/fornecedor/${fornecedorId}/pagamento`, payload, true);
+  return { success: true, data };
 }

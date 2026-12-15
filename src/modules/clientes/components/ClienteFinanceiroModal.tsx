@@ -1,4 +1,5 @@
 "use client";
+import { AcordoIndicacao } from "@/modules/acordos/AcordoIndicacao";
 import { localPaymentDateTime, paymentErrorMessage } from "@/shared/utils/payment-time";
 
 import { useState } from "react";
@@ -272,7 +273,7 @@ export function ClienteFinanceiroModal({
 
               <p
                 className="
-                  text-[10px]
+                  text-[11px]
                   text-[color:var(--muted-soft)]
                 "
               >
@@ -304,6 +305,7 @@ export function ClienteFinanceiroModal({
         {/* BODY */}
 
         <div className="p-3 sm:p-4 space-y-3 overflow-y-auto scrollbar-thin">
+          <AcordoIndicacao id={transacao.acordoReferenciaId ?? transacao.substituidaPorAcordoId ?? transacao.acordoOrigemId} situacao={transacao.situacaoAcordo} />
           {/* RESUMO */}
 
           <div
@@ -319,7 +321,7 @@ export function ClienteFinanceiroModal({
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-8">
               <div>
-                <p className="text-[10px] text-emerald-700">Valor total</p>
+                <p className="text-[11px] text-emerald-700">Valor total</p>
 
                 <p className="text-[14px] font-bold text-emerald-700">
                   {formatCurrency(transacao.valor)}
@@ -729,7 +731,7 @@ export function ClienteFinanceiroModal({
           "
         >
           <button
-            disabled={pagamentoMutation.isPending || transacao.tipo !== "ENTRADA" || transacao.statusFinanceiro === "CANCELADO" || valorRestante <= 0 || !dataPagamento}
+            disabled={pagamentoMutation.isPending || transacao.tipo !== "ENTRADA" || transacao.statusFinanceiro === "CANCELADO" || Boolean(transacao.acordoOrigemId) || valorRestante <= 0 || !dataPagamento}
             onClick={() => {
               if (!valorPagamento) {
                 return;

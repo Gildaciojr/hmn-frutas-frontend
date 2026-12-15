@@ -1,4 +1,6 @@
 "use client";
+import { VendasGlobais } from "./VendasGlobais";
+import { formatOperationalDate } from "@/shared/utils/report-period";
 
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
@@ -6,6 +8,9 @@ import { useVendas } from "@/modules/vendas/hooks/useVendas";
 import type { Venda } from "@/modules/vendas/services/vendas.service";
 import { VendaEditModal } from "@/modules/vendas/components/VendaEditModal";
 import { RomaneioShareActions } from "@/shared/components/RomaneioShareActions";
+import { FinanceiroDetalhesModal } from "./FinanceiroDetalhes";
+import { FinanceListState, FinanceToolbar, LoadMore } from "./FinanceToolbar";
+import { proximoVencimento, useFinanceList, type Situacao } from "./finance-list";
 
 function formatCurrency(value: number | string) {
   return `R$ ${Number(value).toLocaleString("pt-BR", {
@@ -14,7 +19,7 @@ function formatCurrency(value: number | string) {
 }
 
 function formatDate(date: string) {
-  return new Date(date).toLocaleDateString("pt-BR");
+  return formatOperationalDate(date);
 }
 
 // 🔥 STATUS VISUAL MELHORADO
@@ -40,8 +45,24 @@ function getStatusMeta(status: "PAGO" | "PENDENTE" | "PARCIAL") {
   }
 }
 
-export function FinanceiroVendasTable() {
-  const { vendas, loading } = useVendas();
+// Limite atual de GET /vendas (registros mais recentes).
+const LIMITE_LISTAGEM_VENDAS = 200;
+
+type VendaProcessada = Venda & { atraso: boolean };
+
+function textosDaVenda(venda: VendaProcessada) {
+  return [venda.cliente?.nome, venda.clienteNomeSnapshot, venda.numeroPedido, venda.numeroRomaneio, venda.compraOrigemNumeroFolha, venda.numeroFolhaOrigemSnapshot, venda.placa];
+}
+
+function situacoesDaVenda(venda: VendaProcessada): Situacao[] {
+  if (venda.status === "CANCELADA") return ["CANCELADO"];
+  return venda.atraso ? [venda.statusPagamento, "VENCIDO"] : [venda.statusPagamento];
+}
+
+function VendasRecentesTable() {
+  const { vendas, loading, error, refetch } = useVendas();
+
+  const [detalheId, setDetalheId] = useState<string | null>(null);
 
   const [vendaEditando, setVendaEditando] = useState<Venda | null>(null);
 
@@ -60,9 +81,23 @@ export function FinanceiroVendasTable() {
     });
   }, [vendas]);
 
+  const lista = useFinanceList(vendasProcessadas, textosDaVenda, situacoesDaVenda);
+  const detalhe = vendasProcessadas.find((venda) => venda.id === detalheId);
+
   return (
     <>
       <div className="space-y-3">
+        <FinanceToolbar
+          rotuloBusca="Buscar cliente, pedido, romaneio ou folha"
+          busca={lista.busca}
+          onBusca={lista.setBusca}
+          situacao={lista.situacao}
+          onSituacao={lista.setSituacao}
+          exibidos={lista.visiveis.length}
+          total={lista.filtrados.length}
+          aviso={vendas.length >= LIMITE_LISTAGEM_VENDAS ? `busca limitada às ${LIMITE_LISTAGEM_VENDAS} vendas mais recentes` : undefined}
+        />
+        <FinanceListState erro={Boolean(error)} vazioFiltrado={!loading && vendas.length > 0 && lista.filtrados.length === 0} onRetry={() => void refetch()} />
         {vendaRomaneio && (
           <RomaneioShareActions
             key={`${vendaRomaneio.id}-${vendaRomaneio.updatedAt}`}
@@ -95,13 +130,13 @@ export function FinanceiroVendasTable() {
           {/* HEAD */}
           <div
             className="
-            grid
+            hidden md:grid
             min-w-[920px]
              grid-cols-[minmax(180px,2fr)_90px_110px_130px_130px_110px_100px]
 
             px-3 py-2
 
-            text-[10px]
+            text-[11px]
             uppercase tracking-[0.14em]
             text-[color:var(--muted-soft)]
             border-b border-[color:var(--border-soft)]
@@ -117,7 +152,7 @@ export function FinanceiroVendasTable() {
           </div>
 
           {/* BODY */}
-          <div className="max-h-[360px] sm:max-h-[460px] overflow-auto overflow-x-auto">
+          <div className="md:max-h-[460px] md:overflow-auto">
             {/* LOADING */}
             {loading && (
               <div className="divide-y divide-[color:var(--border-soft)]">
@@ -193,7 +228,7 @@ export function FinanceiroVendasTable() {
 
             {/* LISTA */}
             {!loading &&
-              vendasProcessadas.map((venda, i) => {
+              lista.visiveis.map((venda, i) => {
                 const statusMeta = getStatusMeta(venda.statusPagamento);
 
                 const clientePendente = venda.clienteId === null;
@@ -209,55 +244,59 @@ export function FinanceiroVendasTable() {
                     key={venda.id}
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.015 }}
+                    transition={{ delay: Math.min(i, 20) * 0.015 }}
                     className="
-                    grid grid-cols-[minmax(180px,2fr)_90px_110px_130px_130px_110px_100px]
-                    px-3 py-2
+                    grid grid-cols-2 gap-x-3 gap-y-2 md:gap-0 md:min-w-[920px] md:grid-cols-[minmax(180px,2fr)_90px_110px_130px_130px_110px_100px]
+                    px-3 py-3 md:py-2
                     text-[12px]
                     border-b border-[color:var(--border-soft)]
 
                     odd:bg-white
                     even:bg-[color:var(--surface-200)]/35
 
-                    hover:bg-[rgba(99,102,241,0.04)]
+                    hover:bg-[rgba(4,120,87,0.04)]
                     transition
                     items-center
                   "
                   >
                     {/* CLIENTE */}
-                    <div className="flex flex-col leading-tight min-w-[180px]">
+                    <div className="col-span-2 md:col-span-1 flex flex-col leading-tight min-w-0 md:min-w-[180px]">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate font-medium text-[color:var(--foreground)]">
                           {nomeCliente}
                         </span>
 
                         {clientePendente && (
-                          <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[8px] font-medium tracking-[0.04em] text-amber-700">
+                          <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.04em] text-amber-700">
                             CLIENTE PENDENTE
                           </span>
                         )}
                       </div>
 
-                      <span className="text-[11px] sm:text-[10px] text-[color:var(--muted-soft)]">
+                      <span className="max-md:hidden text-[11px] sm:text-[11px] text-[color:var(--muted-soft)]">
                         {clientePendente ? "—" : venda.cliente?.telefone ?? "—"}
                       </span>
 
+                      <span className="text-[12px] text-[color:var(--muted)] md:hidden">
+                        {venda.numeroPedido ? `Pedido ${venda.numeroPedido}` : "Sem pedido"}
+                        {proximoVencimento(venda.transacoes ?? []) ? ` · vence ${formatDate(proximoVencimento(venda.transacoes ?? []) ?? "")}` : ""}
+                      </span>
                       {venda.usuarioResponsavelNome && (
-                        <span className="text-[10px] text-[color:var(--muted-soft)]">
+                        <span className="max-md:hidden text-[11px] text-[color:var(--muted-soft)]">
                           Por: {venda.usuarioResponsavelNome}
                         </span>
                       )}
                     </div>
 
                     {/* KG */}
-                    <span>{venda.quantidadeKg}</span>
+                    <span data-label="KG" className="max-md:hidden tabular max-md:before:block max-md:before:content-[attr(data-label)] max-md:before:text-[11px] max-md:before:font-semibold max-md:before:uppercase max-md:before:tracking-[0.06em] max-md:before:text-[color:var(--muted)]">{Number(venda.quantidadeKg ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}</span>
 
                     {/* VALOR */}
                     {/* VALOR */}
-                    <span>{formatCurrency(venda.valorPorKg ?? 0)}</span>
+                    <span data-label="R$/KG" className="max-md:hidden tabular max-md:before:block max-md:before:content-[attr(data-label)] max-md:before:text-[11px] max-md:before:font-semibold max-md:before:uppercase max-md:before:tracking-[0.06em] max-md:before:text-[color:var(--muted)]">{formatCurrency(venda.valorPorKg ?? 0)}</span>
 
                     {/* TOTAL */}
-                    <span className="font-medium">
+                    <span data-label="Total" className="font-semibold tabular max-md:before:block max-md:before:content-[attr(data-label)] max-md:before:text-[11px] max-md:before:font-semibold max-md:before:uppercase max-md:before:tracking-[0.06em] max-md:before:text-[color:var(--muted)]">
                       {formatCurrency(venda.valorTotal)}
                     </span>
 
@@ -269,7 +308,7 @@ export function FinanceiroVendasTable() {
                         font-medium
                         tracking-[0.04em]
                         rounded-full
-                        text-[9px]
+                        text-[10.5px]
                         border
                         ${statusMeta.className}
                       `}
@@ -278,22 +317,23 @@ export function FinanceiroVendasTable() {
                       </span>
 
                       {venda.atraso && (
-                        <span className="text-[10px] text-red-500">⚠</span>
+                        <span className="text-[11px] text-red-500">⚠</span>
                       )}
                     </div>
 
                     {/* DATA */}
-                    <span className="text-[color:var(--muted)] text-[11px]">
+                    <span data-label="Data" className="max-md:hidden text-[color:var(--muted)] text-[12px] md:text-[11px] tabular max-md:before:block max-md:before:content-[attr(data-label)] max-md:before:text-[11px] max-md:before:font-semibold max-md:before:uppercase max-md:before:tracking-[0.06em] max-md:before:text-[color:var(--muted)]">
                       {formatDate(venda.createdAt)}
                     </span>
 
                     {/* AÇÕES */}
                     <div
                       className="
+    col-span-2 md:col-span-1
     flex
     flex-wrap
     items-center
-    justify-end
+    justify-start md:justify-end
 
     gap-1.5
 
@@ -302,12 +342,14 @@ export function FinanceiroVendasTable() {
                     >
                       <button
                         type="button"
+                        onClick={() => setDetalheId(venda.id)}
                         className="
-      h-7
-      sm:h-6
+      min-h-11
+      min-w-11
+      sm:min-h-9
 
-      px-2.5
-      sm:px-2
+      px-3.5
+      sm:px-3
 
       rounded-lg
 
@@ -336,8 +378,9 @@ export function FinanceiroVendasTable() {
                         type="button"
                         onClick={() => setVendaEditando(venda)}
                         className="
-      h-7
-      sm:h-6
+      min-h-11
+      min-w-11
+      sm:min-h-9
 
       px-2.5
       sm:px-2
@@ -370,7 +413,7 @@ export function FinanceiroVendasTable() {
                         onClick={() => setRomaneioVendaId(venda.id)}
                         disabled={clientePendente}
                         title={clientePendente ? "Vincule um cliente antes de gerar o romaneio" : "Compartilhar romaneio"}
-                        className="min-h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+                        className="min-h-11 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
                       >
                         Romaneio
                       </button>
@@ -379,6 +422,7 @@ export function FinanceiroVendasTable() {
                 );
               })}
 
+            <LoadMore restantes={lista.restantes} onClick={lista.carregarMais} />
             {/* EMPTY */}
             {!loading && vendas.length === 0 && (
               <div className="flex flex-col items-center justify-center py-10 space-y-3">
@@ -409,6 +453,34 @@ export function FinanceiroVendasTable() {
         </div>
       </div>
 
+      {detalhe && (
+        <FinanceiroDetalhesModal
+          titulo={detalhe.cliente?.nome ?? detalhe.clienteNomeSnapshot ?? "Cliente pendente"}
+          identificacao={[
+            ["Pedido", detalhe.numeroPedido ?? "—"],
+            ["Romaneio", detalhe.numeroRomaneio ?? "—"],
+            ["Folha de origem", detalhe.compraOrigemNumeroFolha ?? detalhe.numeroFolhaOrigemSnapshot ?? "—"],
+            ["Data", detalhe.dataVenda ? formatDate(detalhe.dataVenda) : formatDate(detalhe.createdAt)],
+            ["Peso (kg)", Number(detalhe.quantidadeKg ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })],
+            ["Preço por kg", formatCurrency(detalhe.valorPorKg ?? 0)],
+            ["Valor da operação", formatCurrency(detalhe.valorTotal)],
+            ["Placa", detalhe.placa ?? "—"],
+            ["Responsável", detalhe.usuarioResponsavelNome ?? "—"],
+          ]}
+          situacoes={situacoesDaVenda(detalhe)}
+          titulos={detalhe.transacoes ?? []}
+          onClose={() => setDetalheId(null)}
+          onDocumento={
+            detalhe.clienteId === null
+              ? undefined
+              : () => {
+                  setRomaneioVendaId(detalhe.id);
+                  setDetalheId(null);
+                }
+          }
+        />
+      )}
+
       <VendaEditModal
         venda={vendaEditando}
         open={!!vendaEditando}
@@ -417,3 +489,5 @@ export function FinanceiroVendasTable() {
     </>
   );
 }
+
+export function FinanceiroVendasTable(){const [recentes,setRecentes]=useState(false);return <><div data-draft-ignore className="mb-3 flex flex-wrap gap-2"><button type="button" aria-pressed={!recentes} onClick={()=>setRecentes(false)} className="min-h-11 rounded-xl border px-3 text-sm">Busca global</button><button type="button" aria-pressed={recentes} onClick={()=>setRecentes(true)} className="min-h-11 rounded-xl border px-3 text-sm">Últimas 200 · situações e vencimento</button></div>{recentes?<VendasRecentesTable/>:<VendasGlobais/>}</>}

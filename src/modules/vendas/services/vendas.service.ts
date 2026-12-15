@@ -1,3 +1,4 @@
+import { durableCreation } from "@/shared/utils/durable-creation";
 import { api } from "@/core/http/api";
 
 interface ApiResponse<T> {
@@ -16,6 +17,8 @@ export interface VendaCliente {
 }
 
 export interface Venda {
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
   //////////////////////////////////////////////////
   // IDENTIFICAÇÃO
   //////////////////////////////////////////////////
@@ -133,6 +136,7 @@ export interface Venda {
   descontoValor?: string | number | null;
 
   icmsOutros?: string | number | null;
+  icmsNoCalculo?: boolean;
 
   valorMelancia?: string | number;
 
@@ -167,6 +171,8 @@ export interface Venda {
   //////////////////////////////////////////////////
 
   transacoes?: {
+    revisao?: number;
+    updatedAt?: string;
     vencido?: boolean;
     id: string;
 
@@ -179,6 +185,10 @@ export interface Venda {
     valorRestante?: string | number | null;
 
     statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+    substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
+    acordoOrigemId?: string | null;
 
     formaPagamento?:
       | "DINHEIRO"
@@ -226,6 +236,9 @@ export interface Venda {
 // ================= PAYLOAD =================
 
 export interface CreateVendaPayload {
+  motivoAlteracao?: string;
+  versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
+  confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   //////////////////////////////////////////////////
   // CLIENTE
   //////////////////////////////////////////////////
@@ -388,9 +401,7 @@ export async function getVendaByRomaneio(
 }
 
 export async function createVenda(payload: CreateVendaPayload): Promise<Venda> {
-  const response = await api.post<ApiResponse<Venda>>("/vendas", payload);
-
-  return response.data.data;
+  return durableCreation<Venda>("/vendas", payload);
 }
 
 ////////////////////////////////////////////////////////////

@@ -1,7 +1,7 @@
 /* Scoped to the Central: shared dashboard filters keep their existing appearance. */
 .hmn-reports .soft-card {
-  border-color: #e2e8f0;
-  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .hmn-reports .hmn-report-filters {
@@ -142,7 +142,7 @@
 }
 
 .hmn-reports .hmn-report-filters [aria-label="Períodos rápidos"] button {
-  min-height: 40px;
+  min-height: 44px;
   border-color: #e2e8f0;
   border-radius: 10px;
   background: #fff;
@@ -227,13 +227,13 @@
 }
 
 /* Remove decorative indigo accents in the existing purchases summary only here. */
-.hmn-reports [class*="bg-indigo-400/"] {
+.hmn-reports [class*="bg-emerald-400/"] {
   background: transparent;
 }
-.hmn-reports [class*="bg-indigo-500"] {
+.hmn-reports [class*="bg-emerald-500"] {
   background: #10b981;
 }
-.hmn-reports [class*="hover:border-indigo-200"]:hover {
+.hmn-reports [class*="hover:border-emerald-200"]:hover {
   border-color: #a7f3d0;
   box-shadow: 0 4px 12px rgb(15 23 42 / 0.05);
 }

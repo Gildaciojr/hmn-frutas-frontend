@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   getClientes,
+  getClientesHistoricos,
   getClientesResumo,
   createCliente,
   updateCliente,
@@ -17,15 +18,15 @@ import {
 // CLIENTES
 ////////////////////////////////////////////////////////////
 
-export function useClientes() {
+export function useClientes(incluirInativos = false) {
   const queryClient = useQueryClient();
 
   // ================= QUERY =================
 
   const query = useQuery<Cliente[]>({
-    queryKey: ["clientes"],
+    queryKey: incluirInativos ? ["clientes","historico"] : ["clientes"],
 
-    queryFn: getClientes,
+    queryFn: incluirInativos ? getClientesHistoricos : getClientes,
 
     staleTime: 1000 * 15,
 

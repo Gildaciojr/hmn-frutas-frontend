@@ -306,13 +306,13 @@ export default function Home() {
                 px-4
                 py-2
 
-                text-[10px]
+                text-[11px]
 
                 font-medium
 
                 uppercase
 
-                tracking-[0.28em]
+                tracking-[0.12em]
 
                 text-[color:var(--muted)]
               "
@@ -374,7 +374,7 @@ export default function Home() {
     "
               >
                 <Image
-                  src={`${process.env.NEXT_PUBLIC_UPLOADS_URL}/empresa/logo-hmn.png`}
+                  src="/logo-hmn.png"
                   alt="HMN Frutas"
                   fill
                   priority
@@ -417,7 +417,7 @@ export default function Home() {
 
                 uppercase
 
-                tracking-[0.35em]
+                tracking-[0.12em]
 
                 text-[color:var(--muted-soft)]
               "

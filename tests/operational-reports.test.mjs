@@ -38,6 +38,7 @@ function load(relative) {
       queryOptions = options; return queryResult;
     } };
     if (id === "framer-motion") return { motion: { div: "div" } };
+    if (id.endsWith("GestaoRegistro")) return { OperacaoGestao: function OperacaoGestao() {} };
     if (id.endsWith("FornecedorSelect")) return { FornecedorSelect: selectors.FornecedorSelect };
     if (id.endsWith("FazendaSelect")) return { FazendaSelect: selectors.FazendaSelect };
     if (id === "@/shared/hooks/useDocumentActions") return { useDocumentActions: () => ({ download }) };

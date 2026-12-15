@@ -45,7 +45,8 @@ const {getPeriodPreset}=load('src/shared/utils/report-period.ts');
 test('sales filters combine client ID, dates, identification and both statuses',()=>{
   let submitted;const render=mount(VendasFiltersCard,{clientes:clients,onSearch:f=>submitted=f,onClear:()=>{}});
   button(render(),'Filtros avançados').props.onClick();
-  for(const [field,value]of [['cliente','client-id'],['nome','Nome ignorado por ID'],['inicio','2026-10-01'],['fim','2026-10-02'],['placa','ABC'],['numeroPedido','123'],['numeroRomaneio','456'],['status','CANCELADA'],['pagamento','PARCIAL']])change(render,'vendas-report-'+field,value);
+  nodes(render()).find(n=>n.props.label==='Cliente').props.onSelect('client-id');
+  for(const [field,value]of [['nome','Nome ignorado por ID'],['inicio','2026-10-01'],['fim','2026-10-02'],['placa','ABC'],['numeroPedido','123'],['numeroRomaneio','456'],['status','CANCELADA'],['pagamento','PARCIAL']])change(render,'vendas-report-'+field,value);
   assert.equal(nodes(render()).find(n=>n.props.id==='vendas-report-nome').props.disabled,true);
   button(render(),'Gerar relatório').props.onClick();assert.deepEqual(submitted,{clienteId:'client-id',cliente:'Nome ignorado por ID',dataInicio:'2026-10-01',dataFim:'2026-10-02',placa:'ABC',numeroPedido:'123',numeroRomaneio:'456',status:'CANCELADA',statusPagamento:'PARCIAL',page:1,pageSize:25});
 });

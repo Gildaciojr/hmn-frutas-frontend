@@ -253,7 +253,7 @@ export default function LoginPage() {
               />
 
               <Image
-                src="${process.env.NEXT_PUBLIC_UPLOADS_URL}/empresa/logo-hmn.png"
+                src="/logo-hmn.png"
                 alt="HMN"
                 width={88}
                 height={88}
@@ -286,11 +286,11 @@ export default function LoginPage() {
 
               <span
                 className="
-                  text-[10px]
+                  text-[11px]
 
                   uppercase
 
-                  tracking-[0.28em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -343,11 +343,11 @@ export default function LoginPage() {
             <div className="flex items-center justify-between">
               <span
                 className="
-                  text-[9px]
+                  text-[10.5px]
 
                   uppercase
 
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "
@@ -434,11 +434,11 @@ export default function LoginPage() {
             <div className="flex items-center justify-between">
               <span
                 className="
-                  text-[9px]
+                  text-[10.5px]
 
                   uppercase
 
-                  tracking-[0.20em]
+                  tracking-[0.12em]
 
                   text-[color:var(--muted-soft)]
                 "

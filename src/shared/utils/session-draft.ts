@@ -1,0 +1,16 @@
+import { currentActor } from "./durable-creation";
+import { hasUnsavedDraft } from "@/ui/layout/AppNavigation";
+export interface PreservedSessionDraft { route:string;savedAt:string;forms:{name:string;fields:{label:string;value:string}[]}[] }
+const key=()=>{const actor=currentActor();return actor?`hmn:05f:session-draft:${actor}`:null};
+export function preserveExpiredDraft():void{
+  if(!hasUnsavedDraft())return;
+  const slot=key();if(!slot)return;
+  const forms=[...document.querySelectorAll<HTMLElement>('[data-form-step],dialog[open]')].map(root=>({name:root.getAttribute('aria-label')??root.querySelector('h2,h3')?.textContent?.trim()??'Operação',fields:[...root.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input,select,textarea')].filter(e=>e.type!=='password'&&e.type!=='hidden'&&!e.closest('[data-draft-ignore]')&&!/^buscar/i.test(e.getAttribute('aria-label')??e.getAttribute('placeholder')??'')).map((e,i)=>({label:e.getAttribute('aria-label')??e.closest('label')?.textContent?.trim().slice(0,120)??`Campo ${i+1}`,value:e instanceof HTMLSelectElement?e.selectedOptions[0]?.textContent??e.value:e instanceof HTMLInputElement&&(e.type==='checkbox'||e.type==='radio')?(e.checked?'Selecionado':'Não selecionado'):e.value})).filter(f=>f.value!=='').slice(0,100)})).filter(f=>f.fields.length);
+  for(const [i,root]of [...document.querySelectorAll<HTMLElement>('[data-form-step],dialog[open]')].entries()){const partner=root.getAttribute('data-draft-partner');if(partner&&forms[i])forms[i].fields.unshift({label:'Parceiro selecionado',value:partner});}
+  if(!forms.length)return;
+  try{sessionStorage.setItem(slot,JSON.stringify({route:location.pathname,savedAt:new Date().toISOString(),forms}));window.dispatchEvent(new Event('hmn:session-draft-change'));}catch{try{sessionStorage.setItem('hmn:05f:draft-save-failed','1');}catch{/* Storage failure must not prevent session expiration. */}}
+}
+export function sessionDraftSnapshot():string{if(typeof window==='undefined')return'';const slot=key();return slot?sessionStorage.getItem(slot)??'':''}
+export function readPreservedDraft(raw:string):PreservedSessionDraft|null{try{const p:unknown=JSON.parse(raw);if(!p||typeof p!=='object'||!('route'in p)||typeof p.route!=='string'||!('savedAt'in p)||typeof p.savedAt!=='string'||!('forms'in p)||!Array.isArray(p.forms))return null;const forms:PreservedSessionDraft['forms']=[];for(const form of p.forms){if(!form||typeof form!=='object'||!('name'in form)||typeof form.name!=='string'||!('fields'in form)||!Array.isArray(form.fields))return null;const fields:{label:string;value:string}[]=[];for(const f of form.fields){if(!f||typeof f!=='object'||!('label'in f)||typeof f.label!=='string'||!('value'in f)||typeof f.value!=='string')return null;fields.push({label:f.label,value:f.value});}forms.push({name:form.name,fields});}return{route:p.route,savedAt:p.savedAt,forms};}catch{return null}}
+export function discardPreservedDraft(){const slot=key();if(slot)sessionStorage.removeItem(slot);window.dispatchEvent(new Event('hmn:session-draft-change'));}
+export function subscribeSessionDraft(fn:()=>void){window.addEventListener('hmn:auth-change',fn);window.addEventListener('hmn:session-draft-change',fn);return()=>{window.removeEventListener('hmn:auth-change',fn);window.removeEventListener('hmn:session-draft-change',fn)}}

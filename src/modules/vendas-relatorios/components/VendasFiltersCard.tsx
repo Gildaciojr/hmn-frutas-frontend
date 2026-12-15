@@ -5,6 +5,7 @@ import {
   getPeriodPreset,
   type PeriodPreset,
 } from "@/shared/utils/report-period";
+import { SmartSelect } from "@/shared/components/SmartSelect";
 import type {
   SearchVendaParams,
   StatusVendaRelatorio,
@@ -13,7 +14,7 @@ import type {
 
 interface Props {
   central?: boolean;
-  clientes: { id: string; nome: string }[];
+  clientes: { id: string; nome: string; ativo?: boolean }[];
   loading?: boolean;
   onSearch: (filters: SearchVendaParams) => void;
   onClear: () => void;
@@ -50,7 +51,8 @@ export function VendasFiltersCard({
   }
   return (
     <section
-      className={`${central ? "hmn-report-filters" : ""} soft-card relative rounded-[20px] sm:rounded-[24px] p-3 sm:p-5 space-y-3 min-w-0`}
+      data-draft-ignore
+      className={`hmn-report-filters soft-card relative rounded-[20px] sm:rounded-[24px] p-3 sm:p-5 space-y-3 min-w-0`}
       aria-label="Relatório analítico de vendas"
     >
       <div className="flex flex-wrap justify-between gap-2">
@@ -64,9 +66,7 @@ export function VendasFiltersCard({
               : "Filtre operações por cliente, identificação e período."}
           </p>
         </div>
-        <span className="text-xs uppercase tracking-widest text-[color:var(--muted)]">
-          Vendas
-        </span>
+
       </div>
       <div className="flex flex-wrap gap-2" aria-label="Períodos rápidos">
         {PERIOD_PRESETS.map((item) => (
@@ -98,27 +98,16 @@ export function VendasFiltersCard({
       )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
         <div className="min-w-0">
-          <label htmlFor="vendas-report-cliente" className="label-base">
-            Cliente
-          </label>
-          <select
-            id="vendas-report-cliente"
-            className={inputClass}
-            value={filters.clienteId ?? ""}
-            onChange={(e) =>
-              setFilters((current) => ({
-                ...current,
-                clienteId: e.target.value || undefined,
-              }))
-            }
-          >
-            <option value="">Todos os clientes</option>
-            {clientes.map((cliente) => (
-              <option key={cliente.id} value={cliente.id}>
-                {cliente.nome}
-              </option>
-            ))}
-          </select>
+          <span className="label-base">Cliente</span>
+          <SmartSelect
+            label="Cliente"
+            placeholder="Todos os clientes"
+            options={clientes.map((cliente) => ({ id: cliente.id, title: cliente.nome, badge: cliente.ativo === false ? "Inativo" : undefined }))}
+            selectedId={filters.clienteId}
+            emptyText="Cliente não encontrado"
+            onSelect={(clienteId) => setFilters((current) => ({ ...current, clienteId }))}
+            onClear={() => setFilters((current) => ({ ...current, clienteId: undefined }))}
+          />
         </div>
         <div className="min-w-0">
           <label htmlFor="vendas-report-inicio" className="label-base">

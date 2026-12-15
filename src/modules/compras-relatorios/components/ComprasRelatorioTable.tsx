@@ -1,8 +1,10 @@
 "use client";
 
+import { enumLabel } from "@/shared/utils/enum-label";
 import type { Compra } from "@/modules/compras/hooks/useCompras";
 import type { ComprasReportResponse } from "../services/compras-relatorios.service";
 import { formatOperationalDate } from "@/shared/utils/report-period";
+import { OperacaoBotoes, type AcaoOperacao } from "../../documentos/OperacaoBotoes";
 
 interface Props {
   compras: Compra[];
@@ -11,6 +13,7 @@ interface Props {
   onRetry?: () => void;
   pagination?: ComprasReportResponse["pagination"];
   onPageChange?: (page: number) => void;
+  onAcao?: (compraId: string, acao: AcaoOperacao) => void;
 }
 
 function formatCurrency(value: number | string) {
@@ -24,7 +27,7 @@ function formatKg(value: number) {
   return `${value.toLocaleString("pt-BR")} kg`;
 }
 
-export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagination, onPageChange }: Props) {
+export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagination, onPageChange, onAcao }: Props) {
   return (
     <section
       className="
@@ -149,7 +152,7 @@ export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagina
                 }
               `}
                   >
-                    {compra.status}
+                    {enumLabel(compra.status)}
                   </span>
                 </div>
 
@@ -195,6 +198,13 @@ export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagina
                     {formatCurrency(compra.valorTotal)}
                   </p>
                 </div>
+                {onAcao && (
+                  <OperacaoBotoes tipo="compra" id={compra.id}
+                    referencia={compra.numeroFolha ?? ""}
+                    cancelada={compra.status === "CANCELADA"}
+                    onAcao={(acao) => onAcao(compra.id, acao)}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -213,6 +223,7 @@ export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagina
                   <th className="px-4 py-3 text-left text-xs">Preço/Kg</th>
                   <th className="px-4 py-3 text-left text-xs">Total</th>
                   <th className="px-4 py-3 text-left text-xs">Status</th>
+                  {onAcao && <th className="px-4 py-3 text-left text-xs">Ações</th>}
                 </tr>
               </thead>
 
@@ -265,9 +276,18 @@ export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagina
                     }
                   `}
                       >
-                        {compra.status}
+                        {enumLabel(compra.status)}
                       </span>
                     </td>
+                    {onAcao && (
+                      <td className="px-4 py-3">
+                        <OperacaoBotoes tipo="compra" id={compra.id}
+                          referencia={compra.numeroFolha ?? ""}
+                          cancelada={compra.status === "CANCELADA"}
+                          onAcao={(acao) => onAcao(compra.id, acao)}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

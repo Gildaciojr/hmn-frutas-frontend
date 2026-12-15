@@ -1,4 +1,5 @@
 "use client";
+import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
 import { useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -8,6 +9,7 @@ import { getClientesResumo } from "../services/clientes.service";
 import { WhatsappButton } from "@/modules/whatsapp/components/WhatsappButton";
 import type { ClienteResumoItem } from "../services/clientes.service";
 import { useClienteStore } from "../store/useClienteStore";
+import { matchesSearch } from "@/shared/utils/search-match";
 
 // ================= HELPERS =================
 function formatCurrency(value: number): string {
@@ -18,7 +20,7 @@ function formatCurrency(value: number): string {
 
 export function ClientesTable() {
   const {
-    data: clientes = [],
+    data: todosClientes = [],
     isLoading,
     error,
   } = useQuery<ClienteResumoItem[]>({
@@ -43,52 +45,27 @@ export function ClientesTable() {
 
   const closeCreateModal = useClienteStore((state) => state.closeCreateModal);
 
+  const [situacaoCadastro, setSituacaoCadastro] = useState<SituacaoCadastro>('ATIVOS');
+  const clientes = useMemo(()=>todosClientes.filter(c=>situacaoCadastro==='TODOS'||(c.ativo!==false)===(situacaoCadastro==='ATIVOS')),[todosClientes,situacaoCadastro]);
   // 🔍 BUSCA
   const [search, setSearch] = useState("");
 
   // ================= FILTRO =================
   const filteredClientes = useMemo(() => {
-    const normalized = search
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .trim();
-
-    if (!normalized) {
+    if (!search.trim()) {
       return clientes;
     }
 
-    const searchPhone = normalized.replace(/\D/g, "");
-
-    return clientes.filter((cliente) => {
-      const nome = (cliente.nome || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-
-      const proprietarioNome = (cliente.proprietarioNome || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-
-      const nomeFantasia = (cliente.nomeFantasia || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-
-      const telefone = (cliente.telefone || "").replace(/\D/g, "");
-
-      return (
-        nome.includes(normalized) ||
-        proprietarioNome.includes(normalized) ||
-        nomeFantasia.includes(normalized) ||
-        (searchPhone.length > 0 && telefone.includes(searchPhone))
-      );
-    });
+    // Sem acentos, em qualquer ordem de palavras; telefone casa só pelos dígitos.
+    return clientes.filter((cliente) =>
+      matchesSearch(search, [
+        cliente.nome,
+        cliente.proprietarioNome,
+        cliente.nomeFantasia,
+        cliente.telefone,
+      ]),
+    );
   }, [clientes, search]);
-
-  console.log("SEARCH:", search);
-  console.log("FILTRADOS:", filteredClientes.length);
 
   ////////////////////////////////////////////////////////////
   // ORDENAÇÃO ERP
@@ -212,13 +189,17 @@ export function ClientesTable() {
               🔍
             </span>
 
+            <FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos clientes" />
             <input
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
               }}
               placeholder="Buscar cliente..."
+              aria-label="Buscar cliente"
               className="
+      min-h-[44px]
+      md:min-h-0
       flex-1
       min-w-0
 
@@ -265,7 +246,7 @@ export function ClientesTable() {
         className="
     hidden
 
-    lg:grid
+    xl:grid
 
     relative
 
@@ -273,7 +254,7 @@ export function ClientesTable() {
 
     items-center
 
-    lg:items-center
+    xl:items-center
 
     gap-6
 
@@ -322,13 +303,13 @@ export function ClientesTable() {
 
           <span
             className="
-        text-[10px]
+        text-[11px]
 
         font-semibold
 
         uppercase
 
-        tracking-[0.26em]
+        tracking-[0.12em]
 
         text-violet-600
       "
@@ -342,13 +323,13 @@ export function ClientesTable() {
           className="
       relative z-10
 
-      text-[10px]
+      text-[11px]
 
       font-semibold
 
       uppercase
 
-      tracking-[0.26em]
+      tracking-[0.12em]
 
       text-emerald-600
     "
@@ -361,13 +342,13 @@ export function ClientesTable() {
           className="
       relative z-10
 
-      text-[10px]
+      text-[11px]
 
       font-semibold
 
       uppercase
 
-      tracking-[0.26em]
+      tracking-[0.12em]
 
       text-blue-600
     "
@@ -380,13 +361,13 @@ export function ClientesTable() {
           className="
       relative z-10
 
-      text-[10px]
+      text-[11px]
 
       font-semibold
 
       uppercase
 
-      tracking-[0.26em]
+      tracking-[0.12em]
 
       text-amber-600
     "
@@ -398,13 +379,13 @@ export function ClientesTable() {
         <div className="relative z-10 flex justify-end pr-3">
           <span
             className="
-        text-[10px]
+        text-[11px]
 
         font-semibold
 
         uppercase
 
-        tracking-[0.26em]
+        tracking-[0.12em]
 
         text-rose-500
       "
@@ -475,19 +456,19 @@ export function ClientesTable() {
 
   grid-cols-1
 
-  lg:grid-cols-[minmax(280px,2.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(220px,0.9fr)]
+  xl:grid-cols-[minmax(280px,2.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(220px,0.9fr)]
 
   items-start
-  lg:items-center
+  xl:items-center
 
   gap-3
-  lg:gap-6
+  xl:gap-6
 
   px-4
-  lg:px-5
+  xl:px-5
 
   py-4
-  lg:py-3
+  xl:py-3
 
   rounded-[20px]
 
@@ -521,7 +502,7 @@ export function ClientesTable() {
                       flex
                       items-center
 
-                      lg:items-center
+                      xl:items-center
                       justify-center
 
                       shrink-0
@@ -577,7 +558,7 @@ export function ClientesTable() {
 
                           rounded-full
 
-                          text-[9px]
+                          text-[10.5px]
                           font-semibold
 
                           uppercase
@@ -620,7 +601,7 @@ export function ClientesTable() {
 
                           bg-[color:var(--surface-200)]
 
-                          text-[10px]
+                          text-[11px]
                           font-medium
 
                           text-[color:var(--muted)]
@@ -643,7 +624,7 @@ export function ClientesTable() {
 
                           bg-emerald-50
 
-                          text-[10px]
+                          text-[11px]
                           font-medium
 
                           text-emerald-700
@@ -664,7 +645,7 @@ export function ClientesTable() {
 
                             bg-amber-50
 
-                            text-[10px]
+                            text-[11px]
                             font-medium
 
                             text-amber-700
@@ -683,14 +664,14 @@ export function ClientesTable() {
     flex
     justify-between
 
-    lg:block
+    xl:block
 
     text-[13px]
   "
                   >
                     <span
                       className="
-      lg:hidden
+      xl:hidden
 
       text-[11px]
 
@@ -709,14 +690,14 @@ export function ClientesTable() {
     flex
     justify-between
 
-    lg:block
+    xl:block
 
     text-[13px]
   "
                   >
                     <span
                       className="
-      lg:hidden
+      xl:hidden
 
       text-[11px]
 
@@ -735,7 +716,7 @@ export function ClientesTable() {
     flex
     justify-between
 
-    lg:block
+    xl:block
 
     text-[13px]
     font-semibold
@@ -745,7 +726,7 @@ export function ClientesTable() {
                   >
                     <span
                       className="
-      lg:hidden
+      xl:hidden
 
       text-[11px]
 
@@ -776,11 +757,11 @@ export function ClientesTable() {
 
                     w-full
 
-                    lg:min-w-[210px]
+                    xl:min-w-[210px]
                   "
                   >
                     {/* STATUS */}
-                    <div className="flex justify-start lg:justify-end w-full lg:w-auto">
+                    <div className="flex justify-start xl:justify-end w-full xl:w-auto">
                       <span
                         className={`
                         inline-flex items-center justify-center
@@ -791,7 +772,7 @@ export function ClientesTable() {
 
                         rounded-full
 
-                        text-[10px]
+                        text-[11px]
                         font-semibold
 
                         tracking-[0.08em]
@@ -829,7 +810,7 @@ export function ClientesTable() {
                     </div>
 
                     {/* AÇÕES */}
-                    <div className="flex items-center gap-2 w-full lg:w-auto">
+                    <div className="flex items-center gap-2 w-full xl:w-auto">
                       {/* WHATSAPP */}
                       <WhatsappButton telefone={cliente.telefone} />
 
@@ -848,10 +829,10 @@ export function ClientesTable() {
                         relative
 
                         h-11
-                        lg:h-9
+                        xl:h-9
 
                         flex-1
-                        lg:flex-none
+                        xl:flex-none
 
                         px-4
 

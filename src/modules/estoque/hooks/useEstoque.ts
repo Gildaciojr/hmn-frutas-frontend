@@ -130,6 +130,8 @@ export interface EstoqueResumo {
   totalKgVendido: number;
 
   estoqueDisponivelKg: number;
+  estoqueDisponivelExatoKg?: string;
+  totalKgPerdido?: number;
 
   /////////////////////////////////////////////////////////
   // OPERACIONAL

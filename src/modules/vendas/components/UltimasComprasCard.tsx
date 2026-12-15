@@ -29,7 +29,7 @@ export function UltimasComprasCard() {
               <p className="text-xs text-[color:var(--muted)]">Consulta rápida das cargas disponíveis para venda</p>
             </div>
           </div>
-          <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Atualizar últimas compras" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50">
+          <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Atualizar últimas compras" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50">
             <RefreshCw size={16} className={query.isFetching ? "animate-spin" : ""} aria-hidden="true" />
           </button>
         </div>
