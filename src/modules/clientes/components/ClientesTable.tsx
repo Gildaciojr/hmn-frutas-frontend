@@ -1,5 +1,10 @@
 "use client";
-import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
+import ui from "@/ui/operational/operational.module.css";
+import { Search, UserPlus } from "lucide-react";
+import {
+  FiltroSituacaoCadastro,
+  type SituacaoCadastro,
+} from "@/modules/gestao/GestaoRegistro";
 
 import { useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -45,8 +50,17 @@ export function ClientesTable() {
 
   const closeCreateModal = useClienteStore((state) => state.closeCreateModal);
 
-  const [situacaoCadastro, setSituacaoCadastro] = useState<SituacaoCadastro>('ATIVOS');
-  const clientes = useMemo(()=>todosClientes.filter(c=>situacaoCadastro==='TODOS'||(c.ativo!==false)===(situacaoCadastro==='ATIVOS')),[todosClientes,situacaoCadastro]);
+  const [situacaoCadastro, setSituacaoCadastro] =
+    useState<SituacaoCadastro>("ATIVOS");
+  const clientes = useMemo(
+    () =>
+      todosClientes.filter(
+        (c) =>
+          situacaoCadastro === "TODOS" ||
+          (c.ativo !== false) === (situacaoCadastro === "ATIVOS"),
+      ),
+    [todosClientes, situacaoCadastro],
+  );
   // 🔍 BUSCA
   const [search, setSearch] = useState("");
 
@@ -90,12 +104,7 @@ export function ClientesTable() {
   }, [filteredClientes]);
 
   return (
-    <div
-      className="
-      relative
-      overflow-visible
-    "
-    >
+    <div className={ui.clientRegistry}>
       {/* ================= ERROR ================= */}
       {error && (
         <div className="px-6 py-6 text-sm text-red-500">
@@ -104,145 +113,48 @@ export function ClientesTable() {
       )}
 
       {/* ================= ACTION BAR ================= */}
-      <div
-        className="
-    relative
-    z-20
-
-    px-3
-    md:px-6
-
-    py-4
-
-    flex
-    flex-col
-
-    md:flex-row
-
-    items-start
-    md:items-center
-
-    justify-between
-
-    gap-3
-  "
-      >
-        {/* ESQUERDA — IDENTIDADE + CONTEXTO */}
-        <div className="flex items-center gap-4">
-          {/* IDENTIDADE VISUAL */}
-          <div className="flex items-center gap-2">
-            <div className="w-1 h-4 rounded-full bg-[color:var(--brand)]" />
-
-            <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
-              Base de clientes
-            </span>
-          </div>
-
-          {/* CONTADOR */}
-          <span className="text-[13px] text-[color:var(--foreground)] font-medium">
-            {orderedClientes.length.toLocaleString("pt-BR")} registros
-          </span>
-        </div>
-
-        {/* DIREITA — CONTROLES */}
-        <div className="flex w-full min-w-0 flex-col gap-3 md:w-auto md:flex-row md:items-center">
-          {/* 🔍 BUSCA (PREPARAÇÃO PARA ESCALA) */}
-          <div
-            className="
-    relative
-    z-30
-
-    flex
-
-    md:flex
-
-    items-center
-    gap-2
-
-    w-full
-
-    md:min-w-[280px]
-
-    px-3
-    py-2
-
-    rounded-[var(--radius-sm)]
-
-    border
-    border-[color:var(--border-soft)]
-
-    bg-white
-
-    text-[12px]
-    text-[color:var(--muted)]
-
-    shadow-sm
-  "
-          >
-            <span
-              className="
-      opacity-60
-      pointer-events-none
-      shrink-0
-    "
-            >
-              🔍
-            </span>
-
-            <FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos clientes" />
-            <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-              }}
-              placeholder="Buscar cliente..."
-              aria-label="Buscar cliente"
-              className="
-      min-h-[44px]
-      md:min-h-0
-      flex-1
-      min-w-0
-
-      bg-transparent
-
-      text-[16px]
-      md:text-[13px]
-      text-[color:var(--foreground)]
-
-      outline-none
-
-      placeholder:text-[color:var(--muted-soft)]
-    "
-            />
-          </div>
-
-          {/* BOTÃO PRINCIPAL */}
+      <div className="p-3">
+        <div className={ui.registryHeader}>
+          <h2 className="text-lg font-semibold">
+            Clientes{" "}
+            <small>
+              {orderedClientes.length.toLocaleString("pt-BR")} registros
+            </small>
+          </h2>
           <button
+            type="button"
+            className={ui.newButton}
             onClick={() => {
               setCreateMode(true);
               setSelectedCliente(null);
             }}
-            className="
-        flex items-center gap-2
-        h-[46px] px-4 md:h-auto md:py-2.5
-        rounded-[var(--radius-md)]
-        text-[13px] font-medium
-        bg-black text-white
-        hover:opacity-90
-        transition
-        shadow-[0_10px_25px_rgba(0,0,0,0.12)]
-      "
           >
-            <span className="text-[14px]">+</span>
+            <UserPlus size={16} aria-hidden="true" />
             Novo cliente
           </button>
         </div>
+        <div className={ui.searchRow}>
+          <div className={ui.searchBox}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar cliente..."
+              aria-label="Buscar cliente"
+            />
+          </div>
+          <FiltroSituacaoCadastro
+            value={situacaoCadastro}
+            onChange={setSituacaoCadastro}
+            label="Situação dos clientes"
+          />
+        </div>
       </div>
-
       <div className="h-px bg-[color:var(--border-soft)]" />
 
       {/* ================= HEADER TABELA ================= */}
-      <div
+      <div data-client-columns
         className="
     hidden
 
@@ -250,7 +162,7 @@ export function ClientesTable() {
 
     relative
 
-    grid-cols-[minmax(280px,2.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(220px,0.9fr)]
+    grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]
 
     items-center
 
@@ -397,6 +309,7 @@ export function ClientesTable() {
 
       {/* ================= LISTA ================= */}
       <div
+        data-client-list
         className="
     px-2
     py-2
@@ -432,455 +345,97 @@ export function ClientesTable() {
         {/* LISTAGEM */}
         <AnimatePresence mode="popLayout">
           {!isLoading &&
-            orderedClientes.map((cliente, i) => {
+            orderedClientes.map((cliente) => {
               const isPositivo = cliente.totalVencido <= 0;
 
               return (
                 <motion.div
                   layout
                   key={cliente.id}
-                  variants={{
-                    hidden: { opacity: 0, y: 8 },
-                    visible: { opacity: 1, y: 0 },
-                  }}
-                  whileHover={{ y: -3 }}
-                  onClick={() => {
-                    setSelectedCliente(cliente);
-                    setCreateMode(false);
-                  }}
-                  className="
-  group
-  relative
-
-  grid
-
-  grid-cols-1
-
-  xl:grid-cols-[minmax(280px,2.2fr)_minmax(120px,1fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(220px,0.9fr)]
-
-  items-start
-  xl:items-center
-
-  gap-3
-  xl:gap-6
-
-  px-4
-  xl:px-5
-
-  py-4
-  xl:py-3
-
-  rounded-[20px]
-
-  bg-[color:var(--surface-100)]
-
-  border
-  border-[color:var(--border-soft)]
-
-  shadow-[0_8px_24px_rgba(0,0,0,0.04)]
-
-  hover:border-[color:var(--border-strong)]
-  hover:shadow-[0_20px_50px_rgba(0,0,0,0.08)]
-
-  transition-all
-  duration-300
-
-  cursor-pointer
-
-  overflow-hidden
-"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className={ui.clientRow}
                 >
-                  {/* CLIENTE */}
-                  <div className="flex items-center gap-4 relative z-10 min-w-0">
-                    {/* AVATAR */}
-                    <div
-                      className={`
-                      w-12 h-12
-
-                      rounded-2xl
-
-                      flex
-                      items-center
-
-                      xl:items-center
-                      justify-center
-
-                      shrink-0
-
-                      border
-
-                      text-[14px]
-                      font-semibold
-
-                      transition-all
-                      duration-300
-
-                      ${
-                        cliente.totalPendente > 0 || cliente.saldo < 0
-                          ? `
-                            bg-amber-100
-                            border-amber-200
-                            text-amber-700
-                          `
-                          : `
-                            bg-emerald-100
-                            border-emerald-200
-                            text-emerald-700
-                          `
-                      }
-                    `}
+                  <div className={ui.clientIdentity}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCliente(cliente);
+                        setCreateMode(false);
+                      }}
+                      className="text-left font-semibold text-sm break-words"
                     >
-                      {cliente.nome.charAt(0).toUpperCase()}
-                    </div>
-
-                    {/* CONTEÚDO */}
-                    <div className="flex flex-col min-w-0 gap-1.5">
-                      {/* NOME + STATUS */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className="
-                          text-[14px]
-                          font-semibold
-                          tracking-tight
-
-                          text-[color:var(--foreground)]
-
-                          truncate
-                        "
-                        >
-                          {cliente.nome}
-                        </span>
-
-                        {/* STATUS FINANCEIRO */}
-                        <span
-                          className={`
-                          px-2 py-[3px]
-
-                          rounded-full
-
-                          text-[10.5px]
-                          font-semibold
-
-                          uppercase
-                          tracking-[0.12em]
-
-                          ${
-                            cliente.totalPendente > 0 || cliente.saldo < 0
-                              ? `
-                                bg-amber-100
-                                text-amber-700
-                              `
-                              : `
-                                bg-emerald-100
-                                text-emerald-700
-                              `
-                          }
-                        `}
-                        >
-                          {cliente.totalPendente > 0 || cliente.saldo < 0
-                            ? "Pendências"
-                            : "Adimplente"}
-                        </span>
-                      </div>
-
-                      {/* TELEFONE */}
-                      <span className="text-[11px] text-[color:var(--muted)]">
-                        {cliente.telefone || "Sem telefone"}
-                      </span>
-
-                      {/* BADGES ERP */}
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {/* KG */}
-                        <span
-                          className="
-                          px-2 py-1
-
-                          rounded-lg
-
-                          border border-[color:var(--border-soft)]
-
-                          bg-[color:var(--surface-200)]
-
-                          text-[11px]
-                          font-medium
-
-                          text-[color:var(--muted)]
-                        "
-                        >
-                          {(
-                            cliente.totalKgComprado + cliente.totalKgVendido
-                          ).toLocaleString("pt-BR")}{" "}
-                          kg
-                        </span>
-
-                        {/* PAGO */}
-                        <span
-                          className="
-                          px-2 py-1
-
-                          rounded-lg
-
-                          border border-emerald-200
-
-                          bg-emerald-50
-
-                          text-[11px]
-                          font-medium
-
-                          text-emerald-700
-                        "
-                        >
-                          Recebido {formatCurrency(cliente.totalRecebido)}
-                        </span>
-
-                        {/* PENDENTE */}
-                        {(cliente.totalPendente > 0 || cliente.saldo < 0) && (
-                          <span
-                            className="
-                            px-2 py-1
-
-                            rounded-lg
-
-                            border border-amber-200
-
-                            bg-amber-50
-
-                            text-[11px]
-                            font-medium
-
-                            text-amber-700
-                          "
-                          >
-                            Pendente {formatCurrency(cliente.totalPendente)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* COMPRAS */}
-                  <div
-                    className="
-    flex
-    justify-between
-
-    xl:block
-
-    text-[13px]
-  "
-                  >
-                    <span
-                      className="
-      xl:hidden
-
-      text-[11px]
-
-      text-[color:var(--muted)]
-    "
-                    >
-                      Compras
+                      {cliente.nome}
+                    </button>
+                    {cliente.ativo === false && (
+                      <span className={ui.inactive}>Inativo</span>
+                    )}
+                    <span className="block text-xs text-[color:var(--muted)]">
+                      {cliente.telefone || "Sem telefone"}
                     </span>
-
+                    <span className="block text-xs text-[color:var(--muted)]">
+                      {cliente.totalPendente > 0 || cliente.saldo < 0
+                        ? "Pendências"
+                        : "Adimplente"}
+                    </span>
+                  </div>
+                  <div className={ui.clientNumber}>
+                    <small>Compras</small>
                     <span>{formatCurrency(cliente.totalCompras)}</span>
                   </div>
-
-                  {/* VENDAS */}
-                  <div
-                    className="
-    flex
-    justify-between
-
-    xl:block
-
-    text-[13px]
-  "
-                  >
-                    <span
-                      className="
-      xl:hidden
-
-      text-[11px]
-
-      text-[color:var(--muted)]
-    "
-                    >
-                      Vendas
-                    </span>
-
+                  <div className={ui.clientNumber}>
+                    <small>Vendas</small>
                     <span>{formatCurrency(cliente.totalVendas)}</span>
                   </div>
-
-                  {/* SALDO */}
-                  <div
-                    className={`
-    flex
-    justify-between
-
-    xl:block
-
-    text-[13px]
-    font-semibold
-
-    ${isPositivo ? "text-green-600" : "text-red-500"}
-  `}
-                  >
-                    <span
-                      className="
-      xl:hidden
-
-      text-[11px]
-
-      text-[color:var(--muted)]
-      font-normal
-    "
+                  <div className={ui.clientNumber}>
+                    <small>A receber</small>
+                    <strong
+                      className={
+                        isPositivo ? "text-emerald-700" : "text-red-700"
+                      }
                     >
-                      A receber
-                    </span>
-
-                    <span>{formatCurrency(cliente.totalAReceber)}</span>
+                      {formatCurrency(cliente.totalAReceber)}
+                    </strong>
+                    <small>
+                      {cliente.totalVencido > 0
+                        ? "Vencido"
+                        : cliente.totalAReceber > 0
+                          ? "A receber"
+                          : "Sem pendência"}
+                    </small>
                   </div>
-
-                  {/* STATUS + AÇÕES */}
-                  <div
-                    className="
-                    flex
-                    flex-col
-
-                    sm:flex-row
-
-                    items-start
-                    sm:items-center
-
-                    justify-end
-
-                    gap-3
-
-                    w-full
-
-                    xl:min-w-[210px]
-                  "
-                  >
-                    {/* STATUS */}
-                    <div className="flex justify-start xl:justify-end w-full xl:w-auto">
-                      <span
-                        className={`
-                        inline-flex items-center justify-center
-
-                        h-8
-
-                        px-3
-
-                        rounded-full
-
-                        text-[11px]
-                        font-semibold
-
-                        tracking-[0.08em]
-                        uppercase
-
-                        whitespace-nowrap
-
-                        transition-all duration-300
-
-                        ${
-                          isPositivo
-                            ? `
-                              bg-emerald-50
-                              text-emerald-600
-                              border border-emerald-200/80
-                            `
-                            : `
-                              bg-red-50
-                              text-red-500
-                              border border-red-200/80
-                            `
-                        }
-                      `}
-                      >
-                        <span
-                          className={`
-                          w-1.5 h-1.5 rounded-full mr-2
-
-                          ${isPositivo ? "bg-emerald-500" : "bg-red-500"}
-                        `}
-                        />
-
-                        {cliente.totalVencido > 0 ? "Vencido" : cliente.totalAReceber > 0 ? "A receber" : "Sem pendência"}
+                  <div className={ui.clientActions}>
+                    <WhatsappButton telefone={cliente.telefone} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCliente(cliente);
+                        setCreateMode(false);
+                      }}
+                      className="min-h-11 px-3 text-xs font-semibold text-[color:var(--brand)]"
+                    >
+                      Detalhes / Financeiro
+                    </button>
+                  </div>
+                  <details className={ui.clientSecondary}>
+                    <summary>Recebimentos e peso</summary>
+                    <div>
+                      <span>
+                        {(
+                          cliente.totalKgComprado + cliente.totalKgVendido
+                        ).toLocaleString("pt-BR")}{" "}
+                        kg movimentados
                       </span>
+                      <span>
+                        Recebido {formatCurrency(cliente.totalRecebido)}
+                      </span>
+                      {(cliente.totalPendente > 0 || cliente.saldo < 0) && (
+                        <span>
+                          Pendente {formatCurrency(cliente.totalPendente)}
+                        </span>
+                      )}
                     </div>
-
-                    {/* AÇÕES */}
-                    <div className="flex items-center gap-2 w-full xl:w-auto">
-                      {/* WHATSAPP */}
-                      <WhatsappButton telefone={cliente.telefone} />
-
-                      {/* VISUALIZAR */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-
-                          setSelectedCliente(cliente);
-
-                          setCreateMode(false);
-                        }}
-                        className="
-                        group
-
-                        relative
-
-                        h-11
-                        xl:h-9
-
-                        flex-1
-                        xl:flex-none
-
-                        px-4
-
-                        rounded-xl
-
-                        border border-[color:var(--border-soft)]
-
-                        bg-white
-
-                        text-[11px]
-                        font-semibold
-
-                        tracking-[0.04em]
-
-                        text-[color:var(--foreground)]
-
-                        hover:border-[color:var(--border-strong)]
-
-                        hover:bg-[color:var(--surface-200)]
-
-                        hover:shadow-[0_10px_25px_rgba(0,0,0,0.06)]
-
-                        transition-all duration-300
-
-                        overflow-hidden
-                      "
-                      >
-                        {/* LIGHT */}
-                        <div
-                          className="
-                          absolute inset-x-0 top-0 h-[1px]
-
-                          bg-gradient-to-r
-                          from-transparent
-                          via-white/70
-                          to-transparent
-
-                          opacity-70
-                        "
-                        />
-
-                        <span className="relative z-10">Ver</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* LINHA DE HOVER (FEEDBACK VISUAL) */}
-                  <div className="absolute bottom-0 left-0 w-full h-[2px] bg-black/0 group-hover:bg-black/30 transition" />
+                  </details>
                 </motion.div>
               );
             })}

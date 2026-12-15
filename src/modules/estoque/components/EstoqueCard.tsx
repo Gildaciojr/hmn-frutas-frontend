@@ -1,4 +1,7 @@
 "use client";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import ui from "@/ui/operational/operational.module.css";
+
 import { enumLabel } from "@/shared/utils/enum-label";
 import { formatWeightBR } from "@/shared/utils/decimal-input";
 import { formatOperationalDate } from "@/shared/utils/report-period";
@@ -170,10 +173,11 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
     }
   }
 
+  const dialogRef = useModalFocus(open, handleCloseEstoque);
   return (
     <>
       {/* ================= TRIGGER COMPACTO ================= */}
-      {compact ? (<button type="button" onClick={() => error ? void refetch() : setOpen(true)} className="flex min-h-20 w-full items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white p-3 text-left shadow-[var(--shadow-soft)] sm:p-4"><div className="min-w-0"><p className="text-xs font-medium text-[color:var(--muted)]">Estoque global disponível</p><p className="mt-1 break-words text-xl font-semibold tabular-nums text-emerald-900">{loading ? "Consultando…" : error ? "Consulta indisponível" : formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}</p><p className="mt-1 text-xs text-[color:var(--muted)]">{error ? "Toque para tentar novamente" : "Movimentos vinculados e avulsos · sem reserva"}</p></div><span className="shrink-0 text-xs font-semibold text-emerald-800">Ver movimentos →</span></button>) : (<motion.div
+      {compact ? (<button type="button" onClick={() => error ? void refetch() : setOpen(true)} className={`flex min-h-20 w-full items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-white p-3 text-left shadow-[var(--shadow-soft)] sm:p-4`}><div className="min-w-0"><p className="text-xs font-medium text-[color:var(--muted)]">Estoque global disponível</p><p className="mt-1 break-words text-xl font-semibold tabular-nums text-emerald-900">{loading ? "Consultando…" : error ? "Consulta indisponível" : formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}</p><p className="mt-1 text-xs text-[color:var(--muted)]">{error ? "Toque para tentar novamente" : "Movimentos vinculados e avulsos · sem reserva"}</p></div><span className="shrink-0 text-xs font-semibold text-emerald-800">Ver movimentos →</span></button>) : (<motion.div
         onClick={() => setOpen(true)}
         className="
   cursor-pointer
@@ -376,7 +380,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
             <AnimatePresence>
               {open && (
           <motion.div
-            className="
+            className={`${ui.legacyStock}
         fixed inset-0 z-[100]
 
         bg-black/45
@@ -387,7 +391,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
         flex items-center justify-center
 
         p-2 sm:p-4
-      "
+      `}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -396,7 +400,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
             }}
             onClick={handleCloseEstoque}
           >
-            <motion.div
+            <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Movimentações de estoque" tabIndex={-1}
               onClick={(e) => e.stopPropagation()}
               className="
           group
@@ -457,299 +461,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
                 <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-black/10 to-transparent" />
               </div>
 
-              {/* ================= HEADER ================= */}
-              <div
-                className="
-                  relative z-10
-
-                  shrink-0
-
-                  px-4
-                  sm:px-6
-
-                  py-4
-                  sm:py-5
-
-                  border-b
-                  border-[color:var(--border-soft)]
-
-                  flex
-                  flex-col
-                  sm:flex-row
-                  sm:items-start
-
-                  justify-between
-
-                  gap-3
-                "
-              >
-                {/* ================= LEFT ================= */}
-                <div className="space-y-3">
-                  {/* LABEL PREMIUM */}
-                  <div className="flex items-center gap-3">
-                    {/* INDICADOR */}
-                    <div className="relative">
-                      {/* CORE */}
-                      <div
-                        className="
-                          w-[4px] h-6
-
-                          rounded-full
-
-                          bg-emerald-500
-
-                          shadow-[0_0_22px_rgba(16,185,129,0.65)]
-                        "
-                      />
-
-                      {/* GLOW */}
-                      <div
-                        className="
-                          absolute inset-0
-
-                          rounded-full
-
-                          bg-emerald-500/60
-
-                          hidden
-                          sm:block
-
-                          blur-[8px]
-
-                          opacity-70
-                        "
-                      />
-                    </div>
-
-                    {/* LABEL */}
-                    <div
-                      className="
-                        flex items-center gap-2
-
-                        px-3 py-1.5
-
-                        rounded-full
-
-                        border border-emerald-200/70
-
-                        bg-emerald-50/80
-
-                        backdrop-blur-none
-                        sm:backdrop-blur-md
-                      "
-                    >
-                      {/* DOT */}
-                      <span
-                        className="
-                          w-2 h-2
-
-                          rounded-full
-
-                          bg-emerald-500
-
-                          sm:animate-pulse
-                        "
-                      />
-
-                      <span
-                        className="
-                          text-[10.5px]
-
-                          uppercase
-
-                          tracking-[0.12em]
-
-                          font-semibold
-
-                          text-emerald-700
-                        "
-                      >
-                        Controle operacional
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* TITLE */}
-                  <div className="space-y-2">
-                    <h2
-                      className="
-                        text-[22px]
-
-                        sm:text-[28px]
-
-                        font-semibold
-
-                        tracking-[-0.045em]
-
-                        leading-none
-
-                        text-[color:var(--foreground)]
-                      "
-                    >
-                      Controle de estoque
-                    </h2>
-
-                    <p className="text-[11px] sm:text-[12px] text-[color:var(--muted)]">
-                      Visão consolidada das entradas, saídas e movimentações recentes.
-                    </p>
-                  </div>
-                </div>
-
-                {/* ================= RIGHT ================= */}
-                <div
-                  className="
-                    flex w-full sm:w-auto items-center justify-between gap-3
-                  "
-                >
-                  {/* STATUS */}
-                  <div
-                    className={`
-                      relative
-
-                      overflow-hidden
-
-                      flex items-center gap-2.5
-
-                      h-12
-
-                      px-2
-
-                      rounded-xl
-
-                      border
-
-                      backdrop-blur-none
-                      sm:backdrop-blur-xl
-
-                      shadow-[0_12px_30px_rgba(0,0,0,0.05)]
-
-                      transition-colors duration-100
-
-                      ${
-                        totalKg > 0
-                          ? `
-                            bg-[linear-gradient(135deg,rgba(16,185,129,0.12),rgba(255,255,255,0.75))]
-                            border-emerald-200/80
-                            text-emerald-700
-                          `
-                          : `
-                            bg-[linear-gradient(135deg,rgba(0,0,0,0.04),rgba(255,255,255,0.75))]
-                            border-[color:var(--border-soft)]
-                            text-[color:var(--muted)]
-                          `
-                      }
-                    `}
-                  >
-                    {/* GLOW */}
-                    {totalKg > 0 && (
-                      <div
-                        className="
-                          absolute inset-0
-
-                          hidden
-                          sm:block
-
-                          bg-[radial-gradient(circle_at_50%_0%,rgba(16,185,129,0.16),transparent_70%)]
-
-                          pointer-events-none
-                        "
-                      />
-                    )}
-
-                    {/* DOT */}
-                    <span
-                      className={`
-                        relative z-10
-
-                        w-[10px] h-[10px]
-
-                        rounded-full
-
-                        ${
-                          totalKg > 0
-                            ? "bg-emerald-500 sm:animate-pulse"
-                            : "bg-gray-400"
-                        }
-                      `}
-                    />
-
-                    {/* TEXT */}
-                    <span
-                      className="
-                        relative z-10
-
-                        text-[11px]
-
-                        font-semibold
-
-                        tracking-[0.08em]
-                      "
-                    >
-                      {totalKg > 0 ? "Estoque disponível" : "Sem estoque"}
-                    </span>
-                  </div>
-
-                  {/* CLOSE */}
-                  <button
-                    onClick={handleCloseEstoque}
-                    className="
-    group
-
-    relative
-
-    w-11 h-11
-    sm:w-9 sm:h-9
-
-    rounded-2xl
-
-    flex items-center justify-center
-
-    border border-white/70
-
-    bg-white/80
-
-    backdrop-blur-none
-    sm:backdrop-blur-sm
-
-    shadow-[0_12px_30px_rgba(0,0,0,0.05)]
-
-    text-[color:var(--muted)]
-
-    sm:hover:text-[color:var(--foreground)]
-
-    sm:hover:border-[color:var(--border-strong)]
-
-    sm:hover:shadow-[0_18px_40px_rgba(0,0,0,0.08)]
-
-    sm:hover:scale-[1.02]
-
-    active:scale-[0.98]
-
-    transition-all
-    duration-300
-
-    sm:will-change-transform
-
-    overflow-hidden
-  "
-                  >
-                    {/* LIGHT */}
-                    <div
-                      className="
-                        absolute inset-x-0 top-0 h-[1px]
-
-                        bg-gradient-to-r
-                        from-transparent
-                        via-white/90
-                        to-transparent
-                      "
-                    />
-
-                    <X size={18} className="relative z-10" />
-                  </button>
-                </div>
-              </div>
-
+              <header className={ui.stockHeader}><div><h2>Estoque</h2><p>Movimentos vinculados e avulsos · sem rateio</p></div><button type="button" aria-label="Fechar estoque" onClick={handleCloseEstoque}><X size={20} aria-hidden="true"/></button></header>
               <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-4 sm:px-6 py-4 sm:py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
                 <div className="space-y-5">
               {/* ================= HERO ================= */}
@@ -766,7 +478,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
               </div>
 
               {/* ================= KPIs ================= */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div data-stock-stats className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <Stat
                   label="Disponível"
                   value={formatWeightBR(resumo.estoqueDisponivelExatoKg ?? String(totalKg)) + " kg"}
@@ -833,7 +545,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
                     const isLoadingVenda = loadingVendaId === item.id;
 
                     return (
-                      <motion.button
+                      <motion.button data-stock-movement
                         key={item.id}
                         type="button"
                         onClick={() => handleOpenMovimentacao(item)}

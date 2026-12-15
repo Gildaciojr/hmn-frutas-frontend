@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardDestination } from "@/ui/operational/DashboardDestination";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 
@@ -86,6 +87,7 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
+      <DashboardDestination />
       <div
         className="
     space-y-4
@@ -261,152 +263,9 @@ export default function Dashboard() {
 
             {/* ================= FORNECEDORES ================= */}
 
-            <div
-              className="
-    relative
-    overflow-visible
-
-    rounded-none
-    sm:rounded-[24px]
-
-    border-0
-    sm:border
-    sm:border-[rgba(0,0,0,0.06)]
-
-    bg-transparent
-    sm:bg-[linear-gradient(180deg,#ffffff,#fafafa)]
-
-    shadow-none
-    sm:shadow-[0_18px_50px_rgba(0,0,0,0.05)]
-
-    p-0
-
-    sm:p-5
-
-    space-y-5
-  "
-            >
-              {/* FX */}
-              <div className="absolute inset-0 pointer-events-none">
-                <div
-                  className="
-        hidden
-        sm:block
-
-        absolute
-        top-0
-        right-0
-
-        w-[220px]
-        h-[220px]
-
-        rounded-full
-
-        bg-emerald-400/10
-
-        blur-[40px]
-      "
-                />
-
-                <div
-                  className="
-        hidden
-        sm:block
-
-        absolute
-        inset-x-0
-        top-0
-        h-[1px]
-
-        bg-gradient-to-r
-        from-transparent
-        via-black/10
-        to-transparent
-      "
-                />
-              </div>
-
-              {/* HEADER */}
-              <div
-                className="
-    relative z-10
-
-    flex
-
-    flex-col
-    sm:flex-row
-
-    leading-relaxed
-
-    items-start
-    sm:items-center
-
-    gap-2
-    sm:gap-3
-
-    justify-between
-  "
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className="w-[4px] h-4 rounded-full bg-emerald-500" />
-
-                    <span
-                      className="
-            text-[11px]
-            uppercase
-            tracking-[0.12em]
-
-            text-[color:var(--muted-soft)]
-          "
-                    >
-                      fornecedores
-                    </span>
-                  </div>
-
-                  <h2
-                    className="
-          text-[20px]
-          sm:text-[20px]
-          font-semibold
-
-          tracking-[-0.03em]
-
-          text-[color:var(--foreground)]
-        "
-                  >
-                    Gestão de fornecedores
-                  </h2>
-                </div>
-
-                <div
-                  className="
-        hidden
-        sm:block
-
-        px-3
-        py-1.5
-
-        rounded-full
-
-        border
-        border-emerald-200
-
-        bg-emerald-50
-
-        text-[12px]
-        sm:text-[11px]
-        font-medium
-
-        text-emerald-600
-      "
-                >
-                  Fornecedores
-                </div>
-              </div>
-
+            <div className="min-w-0">
               {/* TABELA */}
-              <div className="relative z-10">
+              <div id="fornecedores" tabIndex={-1} className="relative z-10 scroll-mt-24">
                 <FornecedoresList />
               </div>
             </div>

@@ -1,4 +1,6 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+
 import { OperacaoGestao } from "@/modules/gestao/GestaoRegistro";
 
 import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
@@ -119,7 +121,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
   ////////////////////////////////////////////////////////////
 
   return (
-    <div className="space-y-5">
+    <div className={`${ui.history} space-y-5`}>
       {/* RESUMO */}
 
       <div
@@ -357,6 +359,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                 key={item.compraId}
                 className="rounded-[18px] border border-[color:var(--border-soft)] bg-white p-3 space-y-4"
               >
+                <details className={ui.transactionDetails}><summary><span><strong>Folha {item.numeroFolha ?? "—"}</strong><small>{formatOperationalDate(item.dataCompra)} · {item.kgLiquido.toLocaleString("pt-BR")} kg líquidos</small></span><span><strong>{formatCurrency(item.valorTotal)}</strong><small>Restante {formatCurrency(item.valorRestante)}</small></span></summary>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[color:var(--border-soft)] pb-3">
                   <div>
                     <div className="text-sm font-semibold">
@@ -474,6 +477,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                     ))}
                   </div>
                 )}
+                </details>
               </article>
             ))}
           </div>
@@ -947,7 +951,7 @@ function ResumoCard({
 function EmptyState({ text }: { text: string }) {
   return (
     <div
-      className="
+      className={`
   rounded-[20px]
 
   border
@@ -964,7 +968,7 @@ function EmptyState({ text }: { text: string }) {
   text-[13px]
 
   text-[color:var(--muted-soft)]
-"
+`}
     >
       {text}
     </div>

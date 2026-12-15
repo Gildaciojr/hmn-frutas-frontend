@@ -1,4 +1,6 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { OperacaoBotoes, type AcaoOperacao } from "../../documentos/OperacaoBotoes";
 import type {
@@ -69,7 +71,7 @@ export function VendasRelatorioTable({
 }: Props) {
   return (
     <section
-      className="soft-card rounded-[20px] overflow-hidden min-w-0"
+      className={`${ui.reportResults} soft-card rounded-[20px] overflow-hidden min-w-0`}
       aria-label="Resultado do relatório de vendas"
     >
       <div className="p-3 sm:p-5 border-b">

@@ -38,6 +38,13 @@ function load(relative) {
   mod.paths = Module._nodeModulePaths(path.dirname(filename));
   const originalRequire = mod.require.bind(mod);
   mod.require = (id) => {
+    if (id.endsWith(".module.css"))
+      return {
+        __esModule: true,
+        default: new Proxy({}, { get: (_, key) => String(key) }),
+      };
+    if (id.endsWith("/ReportPeriod"))
+      return load("src/ui/operational/ReportPeriod.tsx");
     if (id === "./reports.css") return {};
     if (id === "react")
       return {
@@ -56,7 +63,11 @@ function load(relative) {
     if (id === "@/shared/hooks/useDocumentActions")
       return { useDocumentActions: () => ({ download }) };
     if (/ClienteRelatorioCard|FornecedorHistorico/.test(id)) return components;
-    if (/AppLayout|AnalyticalReports|PartyReports|RelatorioProducao|OnlineIndicators|NegociarSaldoDialog|SmartSelect/.test(id))
+    if (
+      /AppLayout|AnalyticalReports|PartyReports|RelatorioProducao|OnlineIndicators|NegociarSaldoDialog|SmartSelect/.test(
+        id,
+      )
+    )
       return components;
     if (id === "@/core/http/api")
       return {
@@ -75,7 +86,10 @@ function load(relative) {
         },
       };
     if (id.startsWith("@/")) return load("src/" + id.slice(2) + ".ts");
-    if (id.startsWith(".")) return load(path.relative(root, path.resolve(path.dirname(filename), id + ".ts")));
+    if (id.startsWith("."))
+      return load(
+        path.relative(root, path.resolve(path.dirname(filename), id + ".ts")),
+      );
     return originalRequire(id);
   };
   mod._compile(
@@ -129,7 +143,7 @@ function text(value) {
 }
 function button(tree, label) {
   const found = nodes(tree).find(
-    (node) => node.type === "button" && text(node) === label,
+    (node) => node.type === "button" && text(node).trim() === label,
   );
   assert.ok(found, label);
   return found;
@@ -411,27 +425,33 @@ test("central switches to the existing report areas and has bounded mobile struc
     ["Fornecedores", components.PartyReports],
   ]) {
     const choice = nodes(instance.render()).find(
-      (node) => node.type === "button" && text(node).trim().startsWith(label),
+      (node) =>
+        node.type === "select" &&
+        node.props["aria-label"] === "Tipo de relatório",
     );
-    choice.props.onClick();
+    choice.props.onChange({
+      target: {
+        value:
+          label.toLowerCase() === "relatórios"
+            ? "compras"
+            : label.toLowerCase(),
+      },
+    });
     assert.equal(
-      nodes(instance.render()).find(
-          (node) => node.type === "button" && text(node).trim().startsWith(label),
-      ).props["aria-pressed"],
-      true,
+      nodes(instance.render()).find((node) => node.type === "select").props
+        .value,
+      label.toLowerCase(),
     );
     assert.ok(nodes(instance.render()).some((node) => node.type === expected));
   }
-  for (const viewport of [360, 375, 390, 393, 412, 430]) {
-    const nav = nodes(instance.render()).find((node) => node.type === "nav");
-    assert.match(
-      nav.props.className,
-      /overflow-x-auto.*lg:grid-cols-6/,
-    );
-    assert.equal(viewport < 640, true);
-    for (const node of nodes(nav).filter((node) => node.type === "button"))
-      assert.match(node.props.className, /min-h-\[44px\]/);
-  }
+  const selector = nodes(instance.render()).find(
+    (node) => node.type === "select",
+  );
+  assert.match(selector.props.className, /min-h-11/);
+  assert.equal(
+    nodes(selector).filter((node) => node.type === "option").length,
+    6,
+  );
   for (const file of [
     "app/relatorios/page.tsx",
     "src/modules/relatorios/AnalyticalReports.tsx",

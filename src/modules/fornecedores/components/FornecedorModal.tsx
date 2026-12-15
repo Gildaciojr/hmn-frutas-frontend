@@ -1,4 +1,7 @@
 "use client";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import ui from "@/ui/operational/operational.module.css";
+
 import { CadastroAcoes, FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
 import { useEffect, useRef, useState } from "react";
@@ -55,6 +58,7 @@ export function FornecedorModal({ open, fornecedor: fornecedorOriginal, onClose 
   // STATE
   ////////////////////////////////////////////////////////////
 
+  const dialogRef = useModalFocus(open, onClose);
   const [tab, setTab] = useState<Tab>("dados");
 
   const [editingFornecedor, setEditingFornecedor] = useState(false);
@@ -209,7 +213,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
 
   return createPortal(
     <div
-      className="
+      className={`${ui.supplierDialog}
         fixed
         inset-0
 
@@ -231,9 +235,9 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
 
         p-2
         sm:p-4
-      "
+      `}
     >
-      <div
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Fornecedor" tabIndex={-1}
         className="
           w-full
 
@@ -318,6 +322,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
           </div>
 
           <button
+            aria-label="Fechar fornecedor"
             onClick={handleClose}
             className="
   group
@@ -370,7 +375,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
         >
           {/* SIDEBAR */}
 
-          <div
+          <div role="tablist" aria-label="Áreas do fornecedor" onKeyDown={event=>{if(!["ArrowRight","ArrowLeft","Home","End"].includes(event.key))return; const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));const index=tabs.indexOf(event.target as HTMLButtonElement); const next=event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : (index+(event.key === "ArrowRight" ? 1 : -1)+tabs.length)%tabs.length;event.preventDefault();tabs[next]?.focus();tabs[next]?.click();}}
             className="
               border-b
               lg:border-b-0
@@ -497,7 +502,7 @@ duration-300
             )}
 
             {tab === "fazendas" && (
-              <div className="space-y-5">
+              <div data-farms className="space-y-5">
                 <div
                   className="
                     flex
@@ -591,10 +596,10 @@ duration-300
             )}
 
             {tab === "resumo" && resumoQuery.data && (
-              <div className="space-y-6">
+              <div data-supplier-summary className="space-y-6">
                 {/* KPI GRID */}
 
-                <div
+                <div data-summary-grid
                   className="
         grid
 
@@ -608,22 +613,22 @@ duration-300
                 >
                   <ResumoCard
                     title="Compras"
-                    value={String(resumoQuery.data.resumo.totalCompras)}
+                    value={resumoQuery.data.resumo.totalCompras.toLocaleString("pt-BR")}
                   />
 
                   <ResumoCard
                     title="Fazendas"
-                    value={String(resumoQuery.data.resumo.quantidadeFazendas)}
+                    value={resumoQuery.data.resumo.quantidadeFazendas.toLocaleString("pt-BR")}
                   />
 
                   <ResumoCard
                     title="KG Total"
-                    value={`${resumoQuery.data.resumo.totalKg.toLocaleString()} kg`}
+                    value={`${resumoQuery.data.resumo.totalKg.toLocaleString("pt-BR", { maximumFractionDigits: 20 })} kg`}
                   />
 
                   <ResumoCard
                     title="Frutas"
-                    value={String(resumoQuery.data.resumo.totalFrutas)}
+                    value={resumoQuery.data.resumo.totalFrutas.toLocaleString("pt-BR")}
                   />
                 </div>
 
@@ -659,7 +664,7 @@ duration-300
               text-[color:var(--muted-soft)]
             "
                       >
-                        Financeiro
+                        Total comprado
                       </p>
 
                       <h3
@@ -675,7 +680,7 @@ duration-300
                       >
                         R${" "}
                         {resumoQuery.data.resumo.totalComprado.toLocaleString(
-                          "pt-BR",
+                          "pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 },
                         )}
                       </h3>
                     </div>
@@ -697,7 +702,7 @@ duration-300
                     >
                       Limite: R${" "}
                       {resumoQuery.data.resumo.limiteFinanceiroValor.toLocaleString(
-                        "pt-BR",
+                        "pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 },
                       )}
                     </div>
                   </div>
@@ -789,6 +794,7 @@ function TabButton({
 }) {
   return (
     <button
+      type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1}
       onClick={onClick}
       className={`
   group

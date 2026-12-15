@@ -1,4 +1,6 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+
 
 import { enumLabel } from "@/shared/utils/enum-label";
 import type { Compra } from "@/modules/compras/hooks/useCompras";
@@ -30,13 +32,13 @@ function formatKg(value: number) {
 export function ComprasRelatorioTable({ compras, loading, error, onRetry, pagination, onPageChange, onAcao }: Props) {
   return (
     <section
-      className="
+      className={`${ui.reportResults}
         soft-card
 
         overflow-hidden
 
         rounded-[var(--radius-lg)]
-      "
+      `}
     >
       {/* HEADER */}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Boxes, ChevronRight, Ellipsis, LayoutGrid, LogOut, X } from "lucide-react";
+import { Users, Handshake, Package, Wallet, Boxes, ChevronRight, Ellipsis, LayoutGrid, LogOut, X } from "lucide-react";
 
 import { MODULE_ITEMS, moduleTone, useModuleNavigation } from "./AppNavigation";
 
@@ -76,7 +76,7 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
   const itemClass = "relative flex h-full w-full touch-manipulation select-none flex-col items-center justify-center gap-1 transition-colors active:bg-[color:var(--surface-200)]";
   // O CSS global aplica "font: inherit" aos botões: o tamanho do texto vai no <span>.
   const labelClass = "max-w-full truncate text-[11px] min-[380px]:text-[12px]";
-  const rowClass = "flex min-h-[60px] w-full touch-manipulation items-center gap-3 rounded-[var(--radius-md)] px-3 text-left transition-colors active:bg-[color:var(--surface-200)] hover:bg-[color:var(--surface-200)]";
+  const rowClass = "flex min-h-[48px] w-full touch-manipulation items-center gap-3 rounded-[var(--radius-md)] px-3 text-left transition-colors active:bg-[color:var(--surface-200)] hover:bg-[color:var(--surface-200)]";
 
   return (
     <>
@@ -159,7 +159,9 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
 
-            <ul className="space-y-1">
+            <div className="grid grid-cols-2 gap-1 border-b border-[color:var(--border-soft)] pb-2 mb-2">
+              {([{key:"FORNECEDORES",label:"Fornecedores",icon:Handshake},{key:"CLIENTES",label:"Clientes",icon:Users},{key:"ESTOQUE",label:"Estoque",icon:Package},{key:"FINANCEIRO",label:"Financeiro",icon:Wallet}] as const).map(({key,label,icon:Icon}) => <button key={key} type="button" className={rowClass} onClick={() => {setMoreOpen(false);navigate(key);}}><Icon size={20} aria-hidden="true" className="text-[color:var(--brand)] shrink-0"/><span className="text-sm font-semibold">{label}</span></button>)}
+            </div><ul className="space-y-1">
               <li>
                 <button type="button" aria-current={moreActive ? "page" : undefined} onClick={() => { setMoreOpen(false); navigate("CARGAS"); }} className={`${rowClass} ${moreActive ? "bg-[color:var(--brand-soft)]" : ""}`}>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--brand-soft)] text-[color:var(--brand)]">

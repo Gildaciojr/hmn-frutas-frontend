@@ -1,7 +1,8 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+import { ReportPeriod } from "@/ui/operational/ReportPeriod";
 import { useState } from "react";
 import {
-  PERIOD_PRESETS,
   getPeriodPreset,
   type PeriodPreset,
 } from "@/shared/utils/report-period";
@@ -32,6 +33,7 @@ export function VendasFiltersCard({
   const [preset, setPreset] = useState<PeriodPreset>("custom");
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customVisible, setCustomVisible] = useState(false);
   function dateChange(field: "dataInicio" | "dataFim", value: string) {
     setFilters((current) => ({ ...current, [field]: value || undefined }));
     setPreset("custom");
@@ -52,94 +54,123 @@ export function VendasFiltersCard({
   return (
     <section
       data-draft-ignore
-      className={`hmn-report-filters soft-card relative rounded-[20px] sm:rounded-[24px] p-3 sm:p-5 space-y-3 min-w-0`}
+      className={ui.filters}
       aria-label="Relatório analítico de vendas"
     >
-      <div className="flex flex-wrap justify-between gap-2">
-        <div>
-          <h2 className="text-[16px] font-bold tracking-tight">
-            {central ? "Relatório de vendas" : "Relatório analítico de vendas"}
-          </h2>
-          <p className="text-xs text-[color:var(--muted)]">
-            {central
-              ? "Filtre por cliente, operação ou período."
-              : "Filtre operações por cliente, identificação e período."}
-          </p>
-        </div>
-
-      </div>
-      <div className="flex flex-wrap gap-2" aria-label="Períodos rápidos">
-        {PERIOD_PRESETS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={preset === item.id}
-            onClick={() => {
-              setPreset(item.id);
-              setError(null);
-              const range = getPeriodPreset(item.id);
+      {!central && (
+        <h2 className="mb-2 text-sm font-semibold">Relatório de vendas</h2>
+      )}
+      <div className={ui.filterGrid}>
+        <ReportPeriod
+          value={preset === "custom" && !customVisible ? "all" : preset}
+          onChange={(next) => {
+            setError(null);
+            setCustomVisible(next === "custom");
+            setPreset(next === "all" ? "custom" : next);
+            if (next === "all")
+              setFilters((current) => ({
+                ...current,
+                dataInicio: undefined,
+                dataFim: undefined,
+              }));
+            else {
+              const range = getPeriodPreset(next);
               if (range)
                 setFilters((current) => ({
                   ...current,
                   dataInicio: range.inicio,
                   dataFim: range.fim,
                 }));
-            }}
-            className={`min-h-[44px] max-w-full rounded-xl border px-3 text-xs ${preset === item.id ? "border-red-400 bg-red-50 text-red-700" : "border-[color:var(--border-soft)] text-[color:var(--muted)]"}`}
-          >
-            {item.label}
-          </button>
-        ))}
+            }
+          }}
+        />
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
         </p>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
+      <div className={`${ui.filterGrid} mt-2`}>
         <div className="min-w-0">
           <span className="label-base">Cliente</span>
           <SmartSelect
             label="Cliente"
             placeholder="Todos os clientes"
-            options={clientes.map((cliente) => ({ id: cliente.id, title: cliente.nome, badge: cliente.ativo === false ? "Inativo" : undefined }))}
+            options={clientes.map((cliente) => ({
+              id: cliente.id,
+              title: cliente.nome,
+              badge: cliente.ativo === false ? "Inativo" : undefined,
+            }))}
             selectedId={filters.clienteId}
             emptyText="Cliente não encontrado"
-            onSelect={(clienteId) => setFilters((current) => ({ ...current, clienteId }))}
-            onClear={() => setFilters((current) => ({ ...current, clienteId: undefined }))}
+            onSelect={(clienteId) =>
+              setFilters((current) => ({ ...current, clienteId }))
+            }
+            onClear={() =>
+              setFilters((current) => ({ ...current, clienteId: undefined }))
+            }
           />
         </div>
-        <div className="min-w-0">
-          <label htmlFor="vendas-report-inicio" className="label-base">
-            Data inicial
-          </label>
-          <input
-            id="vendas-report-inicio"
-            type="date"
-            className={inputClass}
-            value={filters.dataInicio ?? ""}
-            onChange={(e) => dateChange("dataInicio", e.target.value)}
-          />
-        </div>
-        <div className="min-w-0">
-          <label htmlFor="vendas-report-fim" className="label-base">
-            Data final
-          </label>
-          <input
-            id="vendas-report-fim"
-            type="date"
-            className={inputClass}
-            value={filters.dataFim ?? ""}
-            onChange={(e) => dateChange("dataFim", e.target.value)}
-          />
-        </div>
+        {customVisible && (
+          <>
+            <div className="min-w-0">
+              <label htmlFor="vendas-report-inicio" className="label-base">
+                Data inicial
+              </label>
+              <input
+                id="vendas-report-inicio"
+                type="date"
+                className={inputClass}
+                value={filters.dataInicio ?? ""}
+                onChange={(e) => dateChange("dataInicio", e.target.value)}
+              />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="vendas-report-fim" className="label-base">
+                Data final
+              </label>
+              <input
+                id="vendas-report-fim"
+                type="date"
+                className={inputClass}
+                value={filters.dataFim ?? ""}
+                onChange={(e) => dateChange("dataFim", e.target.value)}
+              />
+            </div>
+          </>
+        )}
       </div>
-      <div className="flex flex-col md:flex-row md:justify-between gap-3">
+      {Object.entries(filters).some(
+        ([, value]) => value !== undefined && value !== "",
+      ) && (
+        <p className={ui.filterSummary} aria-live="polite">
+          Filtros ativos:{" "}
+          {[
+            filters.clienteId &&
+              "Cliente: " +
+                (clientes.find((c) => c.id === filters.clienteId)?.nome ??
+                  filters.clienteId),
+            filters.cliente && "Nome: " + filters.cliente,
+            filters.placa && "Placa: " + filters.placa,
+            filters.numeroPedido && "Pedido: " + filters.numeroPedido,
+            filters.numeroRomaneio && "Romaneio: " + filters.numeroRomaneio,
+            filters.status && "Status: " + filters.status,
+            filters.statusPagamento && "Pagamento: " + filters.statusPagamento,
+            filters.dataInicio &&
+              "De: " + filters.dataInicio.split("-").reverse().join("/"),
+            filters.dataFim &&
+              "Até: " + filters.dataFim.split("-").reverse().join("/"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      <div className={ui.filterActions}>
         <button
           type="button"
           aria-expanded={advanced}
           onClick={() => setAdvanced(!advanced)}
-          className="min-h-[44px] rounded-xl border px-4 text-xs"
+          className="text-[color:var(--muted)]"
         >
           {advanced ? "Ocultar filtros avançados" : "Filtros avançados"}
         </button>
@@ -147,6 +178,7 @@ export function VendasFiltersCard({
           <button
             type="button"
             onClick={() => {
+              setCustomVisible(false);
               setFilters({});
               setPreset("custom");
               setError(null);

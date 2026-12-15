@@ -1,9 +1,10 @@
 "use client";
 
+import ui from "@/ui/operational/operational.module.css";
+import { ReportPeriod } from "@/ui/operational/ReportPeriod";
 import { useState } from "react";
 import {
   getPeriodPreset,
-  PERIOD_PRESETS,
   type PeriodPreset,
 } from "@/shared/utils/report-period";
 
@@ -50,6 +51,8 @@ export function ComprasFiltersCard({
   const [preset, setPreset] = useState<PeriodPreset>("custom");
   const [periodError, setPeriodError] = useState<string | null>(null);
 
+  const [customVisible, setCustomVisible] = useState(false);
+
   function handleSearch() {
     if (dataInicio && dataFim && dataInicio > dataFim) {
       setPeriodError("A data inicial deve ser anterior à data final.");
@@ -76,6 +79,7 @@ export function ComprasFiltersCard({
   }
 
   function handleClear() {
+    setCustomVisible(false);
     setPreset("custom");
     setPeriodError(null);
     setFornecedor(null);
@@ -97,317 +101,126 @@ export function ComprasFiltersCard({
     onClear();
   }
 
+  const activeFilters = [
+    fornecedor && "Fornecedor: " + fornecedor.nome,
+    fazenda && "Fazenda: " + fazenda.nome,
+    placa && "Placa: " + placa,
+    numeroFolha && "Folha: " + numeroFolha,
+    status && "Status: " + status,
+    dataInicio && "De: " + dataInicio.split("-").reverse().join("/"),
+    dataFim && "Até: " + dataFim.split("-").reverse().join("/"),
+  ].filter(Boolean);
   return (
     <section
       data-draft-ignore
-      className={` hmn-report-filters
-        soft-card
-        relative
-        overflow-visible
-
-        max-w-[1400px]
-        mx-auto
-
-        rounded-[20px]
-
-        sm:rounded-[24px]
-
-        px-3
-        sm:px-5
-
-        py-3
-        sm:py-4
-
-        space-y-2
-        sm:space-y-3
-      `}
+      className={ui.filters}
+      aria-label="Filtros do relatório de compras"
     >
-      <div
-        className="
-          flex
-          flex-col
-          md:flex-row
-
-          md:items-center
-          justify-between
-
-          gap-2
-        "
-      >
-        <div className="space-y-0">
-          <h2 className="text-[15px] sm:text-[16px] font-bold tracking-tight text-[color:var(--foreground)]">
-            {central ? "Relatório de compras" : "Central de relatórios"}
-          </h2>
-
-          <p className="hidden text-[11px] text-[color:var(--muted)] sm:block sm:text-[12px]">
-            {central
-              ? "Filtre por fornecedor, fazenda ou período."
-              : "Gere relatórios gerenciais por fornecedor, fazenda e período."}
-          </p>
-        </div>
-
-
-      </div>
-
-      <div className="flex flex-wrap gap-2" aria-label="Períodos rápidos">
-        {PERIOD_PRESETS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={preset === item.id}
-            onClick={() => {
-              setPreset(item.id);
+      {!central && (
+        <h2 className="mb-2 text-sm font-semibold">Relatório de compras</h2>
+      )}
+      <div className={ui.filterGrid}>
+        <div>
+          <ReportPeriod
+            value={preset === "custom" && !customVisible ? "all" : preset}
+            onChange={(next) => {
               setPeriodError(null);
-              const range = getPeriodPreset(item.id);
-              if (range) {
-                setDataInicio(range.inicio);
-                setDataFim(range.fim);
+              setCustomVisible(next === "custom");
+              setPreset(next === "all" ? "custom" : next);
+              if (next === "all") {
+                setDataInicio("");
+                setDataFim("");
+              } else {
+                const range = getPeriodPreset(next);
+                if (range) {
+                  setDataInicio(range.inicio);
+                  setDataFim(range.fim);
+                }
               }
             }}
-            className={`min-h-[44px] max-w-full rounded-xl border px-3 text-[12px] ${preset === item.id ? "border-red-400 bg-red-50 text-red-700" : "border-[color:var(--border-soft)] text-[color:var(--muted)]"}`}
-          >
-            {item.label}
-          </button>
-        ))}
+          />
+        </div>
+        <div>
+          <span className="label-base">Fornecedor</span>
+          <FornecedorSelect
+            contexto="historico"
+            fornecedorSelecionadoId={fornecedor?.id}
+            onSelectFornecedor={(novo) => {
+              setFornecedor(novo);
+              setFazenda(null);
+            }}
+          />
+        </div>
+        {customVisible && (
+          <>
+            <div>
+              <label htmlFor="compras-report-inicio">Data inicial</label>
+              <input
+                id="compras-report-inicio"
+                aria-label="Data inicial"
+                type="date"
+                className="input-base w-full min-w-0"
+                value={dataInicio}
+                onChange={(e) => {
+                  setDataInicio(e.target.value);
+                  setPreset("custom");
+                  setPeriodError(null);
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="compras-report-fim">Data final</label>
+              <input
+                id="compras-report-fim"
+                aria-label="Data final"
+                type="date"
+                className="input-base w-full min-w-0"
+                value={dataFim}
+                onChange={(e) => {
+                  setDataFim(e.target.value);
+                  setPreset("custom");
+                  setPeriodError(null);
+                }}
+              />
+            </div>
+          </>
+        )}
       </div>
       {periodError && (
         <p role="alert" className="text-sm text-red-700">
           {periodError}
         </p>
       )}
-
-      <div
-        className="
-    grid
-
-    grid-cols-1
-
-    md:grid-cols-2
-
-    xl:grid-cols-[280px_280px_180px_180px]
-
-    gap-3
-
-    items-end
-
-    w-full
-  "
-      >
-        <div
-          className="
-  space-y-1
-
-  w-full
-
-  min-w-0
-"
-        >
-          <label className="label-base">Fornecedor</label>
-
-          <FornecedorSelect
-            contexto="historico"
-            fornecedorSelecionadoId={fornecedor?.id}
-            onSelectFornecedor={(novoFornecedor) => {
-              setFornecedor(novoFornecedor);
-
-              setFazenda(null);
-            }}
-          />
-        </div>
-
-        <div
-          className="
-  space-y-1
-
-  w-full
-
-  min-w-0
-"
-        >
-          <label className="label-base">Fazenda</label>
-
-          <FazendaSelect
-            contexto="historico"
-            fornecedorInativo={fornecedor?.ativo === false}
-            fornecedorId={fornecedor?.id}
-            fazendaSelecionadaId={fazenda?.id}
-            onSelectFazenda={setFazenda}
-          />
-        </div>
-
-        <div
-          className="
-  space-y-1
-
-  w-full
-
-  min-w-0
-"
-        >
-          <label className="label-base">Data inicial</label>
-
-          <input
-            className="input-base w-full min-w-0 block overflow-hidden appearance-none [-webkit-appearance:none] text-[16px] md:text-[13px]"
-            style={{
-              width: "100%",
-              minWidth: 0,
-              maxWidth: "100%",
-            }}
-            type="date"
-            aria-label="Data inicial"
-            value={dataInicio}
-            onChange={(event) => {
-              setDataInicio(event.target.value);
-              setPreset("custom");
-              setPeriodError(null);
-            }}
-          />
-        </div>
-
-        <div className="space-y-1 w-full min-w-0">
-          <label className="label-base">Data final</label>
-
-          <input
-            className="input-base w-full min-w-0 block overflow-hidden appearance-none [-webkit-appearance:none] text-[16px] md:text-[13px]"
-            style={{
-              width: "100%",
-              minWidth: 0,
-              maxWidth: "100%",
-            }}
-            type="date"
-            aria-label="Data final"
-            value={dataFim}
-            onChange={(event) => {
-              setDataFim(event.target.value);
-              setPreset("custom");
-              setPeriodError(null);
-            }}
-          />
-        </div>
-      </div>
-
-      <div
-        className="
-    flex
-
-    flex-col
-
-    md:flex-row
-
-    md:items-center
-
-    md:justify-between
-
-    gap-3
-
-    pt-1
-  "
-      >
+      {activeFilters.length > 0 && (
+        <p className={ui.filterSummary} aria-live="polite">
+          Filtros ativos: {activeFilters.join(" · ")}
+        </p>
+      )}
+      <div className={ui.filterActions}>
         <button
           type="button"
+          aria-expanded={showAdvancedFilters}
           onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-          className="
-            h-[46px]
-            sm:h-[42px]
-            w-full
-            md:w-auto
-            px-4
-
-            rounded-[var(--radius-md)]
-
-            border border-[color:var(--border-soft)]
-
-            bg-[color:var(--surface-200)]
-
-            text-[12px]
-            sm:text-[11px]
-
-            font-semibold
-
-            text-[color:var(--muted)]
-
-            transition-all
-
-            sm:hover:border-[color:var(--brand)]
-            sm:hover:text-[color:var(--foreground)]
-          "
         >
-          {showAdvancedFilters
-            ? "Ocultar filtros avançados"
-            : "Filtros avançados"}
+          {showAdvancedFilters ? "Ocultar filtros" : "Mais filtros"}
+          {fazenda || placa || numeroFolha || status ? " · ativos" : ""}
         </button>
-
-        <div
-          className="
-    flex
-
-    flex-row
-
-    w-full
-
-    md:w-auto
-
-    gap-2
-  "
+        <button
+          type="button"
+          onClick={handleClear}
+          className="text-[color:var(--muted)]"
         >
-          <button
-            type="button"
-            onClick={handleClear}
-            className="
-              h-[46px]
-              sm:h-[42px]
-              shrink-0
-              px-4
-
-              rounded-[var(--radius-md)]
-
-              border border-[color:var(--border-soft)]
-
-              bg-[color:var(--surface-200)]
-
-              text-[12px]
-              sm:text-[11px]
-
-              font-semibold
-
-              text-[color:var(--muted)]
-
-              transition-all
-
-              sm:hover:border-[color:var(--border-strong)]
-              sm:hover:text-[color:var(--foreground)]
-            "
-          >
-            Limpar
-          </button>
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleSearch}
-            className="
-              btn-primary
-
-              h-[46px]
-              sm:h-[42px]
-
-              flex-1
-
-              md:flex-none md:w-auto
-
-              px-5
-
-              text-[13px]
-              sm:text-[12px]
-
-              font-semibold
-            "
-          >
-            {loading ? "Gerando..." : "Gerar relatório"}
-          </button>
-        </div>
+          Limpar
+        </button>
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={loading}
+          onClick={handleSearch}
+        >
+          {loading ? "Gerando..." : "Gerar relatório"}
+        </button>
       </div>
-
       {showAdvancedFilters && (
         <div
           className="
@@ -426,6 +239,16 @@ export function ComprasFiltersCard({
             border-[color:var(--border-soft)]
           "
         >
+          <div className="space-y-1">
+            <span className="label-base">Fazenda</span>
+            <FazendaSelect
+              contexto="historico"
+              fornecedorInativo={fornecedor?.ativo === false}
+              fornecedorId={fornecedor?.id}
+              fazendaSelecionadaId={fazenda?.id}
+              onSelectFazenda={setFazenda}
+            />
+          </div>
           <div className="space-y-1">
             <label className="label-base">Placa</label>
 

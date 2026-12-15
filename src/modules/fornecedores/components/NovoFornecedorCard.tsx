@@ -1,5 +1,6 @@
 "use client";
 
+import ui from "@/ui/operational/operational.module.css";
 import { useState } from "react";
 
 import { QuickActionTile } from "@/ui/dashboard/QuickActionTile";
@@ -10,7 +11,7 @@ import { FornecedorForm } from "./FornecedorForm";
 
 import { useCreateFazenda, useFornecedores } from "../hooks/useFornecedores";
 
-export function NovoFornecedorCard() {
+export function NovoFornecedorCard({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
 
   const { createFornecedor, creating } = useFornecedores();
@@ -55,13 +56,13 @@ export function NovoFornecedorCard() {
   return (
     <>
       {/* CARD (ação rápida; abre o modal existente) */}
-      <QuickActionTile
+      {compact ? <button type="button" className={ui.newButton} onClick={() => setOpen(true)}><UserPlus size={16} aria-hidden="true"/>Novo fornecedor</button> : <QuickActionTile
         icon={UserPlus}
         title="Cadastro de fornecedor"
         description="Produtor e fazendas de origem das compras."
         actionLabel="Novo Fornecedor"
         onAction={() => setOpen(true)}
-      />
+      />}
 
       {/* ====================================================== */}
       {/* MODAL */}

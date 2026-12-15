@@ -1,5 +1,6 @@
 "use client";
 
+import ui from "@/ui/operational/operational.module.css";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -8,7 +9,7 @@ import { X } from "lucide-react";
 import { getCargas } from "@/modules/cargas/cargas.service";
 import { PeriodPicker, TrendChart } from "@/shared/charts/TrendChart";
 import { formatWeightBR } from "@/shared/utils/decimal-input";
-import { evolucaoEstoque, fromMg, movimentos, PERIODOS, totaisEstoqueExatos, type Periodo, type TipoMovimento } from "./painel-data";
+import { evolucaoEstoque, movimentos, PERIODOS, totaisEstoqueExatos, type Periodo, type TipoMovimento } from "./painel-data";
 import { useHistoricoEstoque } from "./useHistoricoEstoque";
 
 const kg = (value: number | string) => `${formatWeightBR(value)} kg`;
@@ -48,16 +49,16 @@ export function EstoqueDetalhe({ onClose, initialType = "" }: { onClose: () => v
   const totalCargas = cargas.data?.pagination.total ?? 0;
 
   return createPortal(
-    <div className="fixed inset-0 z-[300] flex items-end justify-end bg-black/45 md:items-stretch" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
+    <div className={`${ui.stockDialog} fixed inset-0 z-[300] flex items-end justify-end bg-black/45 md:items-stretch`} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={(event) => { if (event.key === "Escape") onClose(); if (event.key === "Tab") { const items=dialog.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex="0"]'); if (!items?.length) return; const first=items[0], last=items[items.length-1]; if(event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)){event.preventDefault();last.focus();}else if(!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)){event.preventDefault();first.focus();} } }}>
       <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Estoque detalhado" className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white outline-none md:max-h-none md:max-w-[560px] md:rounded-none">
         <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
           <div>
             <p className="text-[12px] text-[color:var(--muted)]">Estoque físico disponível</p>
-            <p className="text-2xl font-semibold tabular text-[color:var(--brand)]" data-estoque-global>{resumo.data ? kg(resumo.data.estoqueDisponivelExatoKg) : "Consultando…"}</p>
+            <p className="text-xl font-semibold tabular text-[color:var(--brand)]" data-estoque-global>{resumo.data ? kg(resumo.data.estoqueDisponivelExatoKg) : "Consultando…"}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-black/5"><X size={18} aria-hidden="true" /></button>
         </header>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
           {historico.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Não foi possível consultar o histórico. <button type="button" className="font-semibold underline" onClick={() => void historico.refetch()}>Tentar novamente</button></p>}
           {historico.isPending && <p className="text-sm text-[color:var(--muted)]">Consultando movimentações…</p>}
           {historico.data && totais && (
@@ -93,7 +94,7 @@ export function EstoqueDetalhe({ onClose, initialType = "" }: { onClose: () => v
                     {filtrados.slice(0, limite).map((item) => {
                       const corpo = (
                         <>
-                          <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{item.descricao}</span><span className="block text-[11px] text-[color:var(--muted)]">{item.data.split("-").reverse().join("/")}</span></span>
+                          <span className="min-w-0"><span className="block break-words text-[13px] font-medium">{item.descricao}</span><span className="block text-[11px] text-[color:var(--muted)]">{item.data.split("-").reverse().join("/")}</span></span>
                           <span className={`shrink-0 text-[13px] font-semibold tabular ${item.efeitoMg > 0 ? "text-emerald-700" : item.efeitoMg < 0 ? "text-red-700" : "text-[color:var(--muted)]"}`}>{item.efeitoMg > 0 ? "+" : item.efeitoMg < 0 ? "−" : ""}{kg(item.pesoExatoKg)}</span>
                         </>
                       );

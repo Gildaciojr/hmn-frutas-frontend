@@ -1,4 +1,6 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   saveReport,
@@ -37,7 +39,7 @@ export function ReportExportActions({
   return (
     <div className="space-y-2 min-w-0">
       <div
-        className="flex flex-wrap gap-2"
+        className={ui.export}
         aria-label="Exportar relatório completo"
       >
         {(
@@ -54,7 +56,7 @@ export function ReportExportActions({
             onClick={() => void exportReport(value)}
             className="min-h-[44px] rounded-xl border px-4 text-sm disabled:opacity-50"
           >
-            {format === value ? "Exportando..." : label}
+            <span className="inline-flex items-center gap-1.5"><Download size={14} aria-hidden="true"/>{format === value ? "Exportando..." : label}</span>
           </button>
         ))}
       </div>

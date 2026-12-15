@@ -25,6 +25,8 @@ function load(relative) {
   mod.paths = Module._nodeModulePaths(path.dirname(filename));
   const originalRequire = mod.require.bind(mod);
   mod.require = (id) => {
+    if (id.endsWith(".module.css")) return { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
+    if (id.endsWith("useModalFocus")) return { useModalFocus: () => () => {} };
     if (id === "react") return { ...React, useState: initial => harness.state(initial), useMemo: fn => fn(), useEffect: () => {} };
     if (id === "react-dom") return { createPortal: tree => tree };
     if (id === "framer-motion") return { motion: { div: "div", button: "button" }, AnimatePresence: "section" };

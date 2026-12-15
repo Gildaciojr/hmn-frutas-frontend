@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BarChart3, Users } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { UltimasComprasCard } from "./UltimasComprasCard";
 import { VendasFiltersCard } from "@/modules/vendas-relatorios/components/VendasFiltersCard";
 import { VendasResumoCard } from "@/modules/vendas-relatorios/components/VendasResumoCard";
@@ -114,29 +114,9 @@ export function VendasAdminDashboard() {
 
         {/* ================= CLIENTES ================= */}
         <section
-          aria-labelledby="vendas-clientes-title"
-          className="rounded-[var(--radius-lg)] border border-[color:var(--border-soft)] bg-white shadow-[var(--shadow-soft)] p-3 sm:p-5 space-y-4"
+          id="clientes" tabIndex={-1} aria-label="Clientes"
+          className="min-w-0 scroll-mt-24"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[color:var(--brand-soft)] text-[color:var(--brand)]">
-                <Users size={20} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[color:var(--brand)]">
-                  Gestão de relacionamento
-                </p>
-                <h2 id="vendas-clientes-title" className="text-[20px] sm:text-[22px] font-semibold leading-tight text-[color:var(--foreground)]">
-                  Clientes
-                </h2>
-              </div>
-            </div>
-
-            <p className="rounded-full bg-[color:var(--surface-200)] px-3 py-1 text-[13px] font-semibold tabular text-[color:var(--foreground)]">
-              {clientes?.length ?? 0} <span className="font-medium text-[color:var(--muted)]">registros</span>
-            </p>
-          </div>
-
           <ClientesTable />
         </section>
       </div>

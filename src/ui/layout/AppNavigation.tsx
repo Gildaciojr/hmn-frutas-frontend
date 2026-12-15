@@ -35,7 +35,7 @@ export function moduleTone(key: ModuleKey): { text: string; soft: string; bar: s
     : { text: "text-[color:var(--brand)]", soft: "bg-[color:var(--brand-soft)]", bar: "bg-[color:var(--brand)]" };
 }
 
-type NavigationTarget = ModuleKey | "SELECT_MODE";
+type NavigationTarget = ModuleKey | "SELECT_MODE" | "FORNECEDORES" | "CLIENTES" | "ESTOQUE";
 
 ////////////////////////////////////////////////////////////
 // PROTEÇÃO DE RASCUNHO
@@ -160,6 +160,13 @@ export function useModuleNavigation(): {
     (target: NavigationTarget) => {
       resetDraftTracking();
 
+      if (target === "FORNECEDORES" || target === "CLIENTES" || target === "ESTOQUE") {
+        if (target !== "ESTOQUE") setMode(target === "CLIENTES" ? "VENDAS" : "COMPRAS");
+        const href = "/dashboard#" + target.toLowerCase();
+        if (window.location.pathname === "/dashboard") { history.pushState(null, "", href); window.dispatchEvent(new Event("hmn:dashboard-destination")); }
+        else router.push(href);
+        return;
+      }
       if (target === "SELECT_MODE") {
         router.push("/select-mode");
         return;

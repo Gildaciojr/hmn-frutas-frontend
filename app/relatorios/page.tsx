@@ -92,41 +92,7 @@ export default function RelatoriosPage() {
             <span className="sr-only sm:not-sr-only">Voltar ao painel</span>
           </Link>
         </header>
-        <div className="min-w-0">
-        <nav
-          aria-label="Áreas de relatórios"
-          onClickCapture={(event) => {
-            if (event.target instanceof Element) event.target.closest("button")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-          }}
-          onFocusCapture={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" })}
-          className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1 lg:grid lg:grid-cols-6"
-        >
-          {areas.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={area === item.id}
-              onClick={() => setArea(item.id)}
-              className={`min-w-36 shrink-0 lg:min-w-0 min-h-[44px] flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left break-words transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600  ${area === item.id ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}
-            >
-              <item.icon size={17} className="shrink-0" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold">
-                  {item.label}
-                </span>
-                <span className="hidden text-[11px] mt-0.5 text-slate-500 xl:block">
-                  {item.description}
-                </span>
-              </span>
-            </button>
-          ))}
-        </nav>
-        <p className="mt-0.5 flex items-center justify-between text-[11px] text-slate-600 lg:hidden">
-          <button type="button" aria-label="Áreas anteriores" onClick={() => document.querySelector('[aria-label="Áreas de relatórios"]')?.scrollBy({ left: -240, behavior: "smooth" })} className="min-h-11 min-w-11 px-2">←</button>
-          <span>Deslize ou use as setas para ver todas as áreas</span>
-          <button type="button" aria-label="Mais áreas" onClick={() => document.querySelector('[aria-label="Áreas de relatórios"]')?.scrollBy({ left: 240, behavior: "smooth" })} className="min-h-11 min-w-11 px-2">→</button>
-        </p>
-        </div>
+        <label className="block text-xs text-slate-600">Tipo de relatório<select aria-label="Tipo de relatório" value={area} onChange={e=>{const chosen=areas.find(item=>item.id===e.target.value);if(chosen)setArea(chosen.id);}} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm sm:max-w-sm">{areas.map(item=><option key={item.id} value={item.id}>{item.label} · {item.description}</option>)}</select></label>
         <div
           className="min-w-0 space-y-4"
           aria-label={`Relatórios de ${areas.find((item) => item.id === area)?.label}`}

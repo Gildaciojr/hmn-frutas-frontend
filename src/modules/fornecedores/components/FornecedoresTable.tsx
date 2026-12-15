@@ -1,4 +1,6 @@
 "use client";
+import ui from "@/ui/operational/operational.module.css";
+import { NovoFornecedorCard } from "./NovoFornecedorCard";
 import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
 import { useMemo, useState } from "react";
@@ -257,234 +259,13 @@ export function FornecedoresTable() {
   ////////////////////////////////////////////////////////////
 
   return (
-    <div
-      className="
-    group
-    relative
-    overflow-visible
-
-    rounded-none
-    sm:rounded-[22px]
-
-    border-0
-    sm:border
-    sm:border-[color:var(--border-soft)]
-
-    bg-transparent
-    sm:bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(248,250,252,0.92))]
-
-    shadow-none
-    sm:shadow-[0_12px_40px_rgba(15,23,42,0.05)]
-
-    backdrop-blur-none
-    sm:backdrop-blur-xl
-  "
-    >
-      {/* HEADER */}
-
-      <div
-        className="
-          px-0
-
-          sm:px-5
-          py-2
-          sm:py-4
-
-          border-b-0
-          sm:border-b
-          sm:border-[color:var(--border-soft)]
-
-          flex
-          flex-col
-          lg:flex-row
-
-          lg:items-center
-          justify-between
-
-          gap-2.5
-          sm:gap-3
-        "
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            aria-hidden="true"
-            className="
-              w-[4px]
-              h-7
-
-              rounded-full
-
-              bg-emerald-500
-
-              shrink-0
-            "
-          />
-
-          <h2
-            className="
-      text-[18px]
-      sm:text-[20px]
-
-      font-semibold
-
-      tracking-[-0.03em]
-
-      text-[color:var(--foreground)]
-    "
-          >
-            Fornecedores cadastrados
-          </h2>
-        </div>
-
-        <div
-          className="
-    flex
-    items-center
-
-    gap-3
-  "
-        >
-          <div
-            className="
-      relative
-
-      w-full
-      sm:w-[300px]
-      lg:w-[320px]
-    "
-          >
-            <Search
-              size={16}
-              className="
-        absolute
-
-        left-3
-        top-1/2
-
-        -translate-y-1/2
-
-        text-[color:var(--muted-soft)]
-      "
-            />
-
-            <FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos fornecedores" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar fornecedor..."
-              aria-label="Buscar fornecedor"
-              className="
-        w-full
-
-        h-[46px]
-        sm:h-[42px]
-
-        pl-10
-        pr-4
-
-        rounded-[14px]
-
-        border
-        border-[color:var(--border-soft)]
-
-        bg-white
-        sm:bg-white/80
-
-        text-[16px]
-        md:text-[14px]
-
-        outline-none
-
-        transition-all
-        duration-300
-
-        focus:border-emerald-300
-
-        focus:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
-
-        shadow-[0_4px_14px_rgba(15,23,42,0.04)]
-        sm:shadow-none
-      "
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* MOBILE CARDS */}
-      <div className="lg:hidden px-0 py-3 sm:px-3 sm:py-3 space-y-3">
-        {filtered.map((fornecedor) => (
-          <div
-            key={fornecedor.id}
-            className="
-        rounded-[18px]
-        sm:rounded-2xl
-        border border-[color:var(--border-soft)]
-        bg-white
-        p-3
-        sm:p-4
-        space-y-3
-        shadow-[0_4px_14px_rgba(15,23,42,0.04)]
-        sm:shadow-[0_8px_24px_rgba(15,23,42,0.05)]
-      "
-          >
-            <div>
-              <p className="text-[15px] font-semibold text-[color:var(--foreground)] break-words">
-                {fornecedor.nome} {fornecedor.sobrenome}
-              </p>
-
-              <p className="text-[13px] text-[color:var(--muted-soft)]">
-                {fornecedor.telefone || "Sem telefone"}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3">
-              <MobileInfo label="UF" value={fornecedor.estado || "-"} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <button
-                onClick={() => {
-                  setFornecedorSelecionado(fornecedor);
-                  setFornecedorModalOpen(true);
-                }}
-                className="
-            h-[44px]
-            rounded-xl
-            border border-[color:var(--border-soft)]
-            bg-white
-            flex items-center justify-center gap-2
-            text-[13px] font-medium
-          "
-              >
-                <Building2 size={14} />
-                Detalhes
-              </button>
-
-              <button
-                onClick={() => setFinanceiroFornecedor(fornecedor)}
-                className="
-            h-[44px]
-            rounded-xl
-            border border-emerald-200
-            bg-emerald-50/50
-            flex items-center justify-center gap-2
-            text-[13px] font-medium text-emerald-700
-          "
-              >
-                <Landmark size={14} />
-                Financeiro
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {filtered.length === 0 && (
-          <div className="py-10 text-center text-[color:var(--muted)]">
-            Nenhum fornecedor encontrado
-          </div>
-        )}
-      </div>
-
+    <div className={ui.registry}>
+      <div><div className={ui.registryHeader}><h2>Fornecedores <small>{filtered.length.toLocaleString("pt-BR")} registros</small></h2><NovoFornecedorCard compact/></div>
+      <div className={ui.searchRow}><div className={ui.searchBox}><Search size={16} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar fornecedor..." aria-label="Buscar fornecedor"/></div><FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos fornecedores"/></div></div>
+      <ul className={`${ui.supplierMobileList} lg:hidden`}>
+        {filtered.map(fornecedor=><li key={fornecedor.id} className={ui.supplierMobileRow}><div><strong>{fornecedor.nome} {fornecedor.sobrenome}</strong>{fornecedor.ativo === false && <span className={ui.inactive}> · Inativo</span>}<p>{fornecedor.telefone || "Sem telefone"} · {fornecedor.estado || "UF não informada"}</p></div><div className={ui.supplierActions}><button type="button" onClick={()=>{setFornecedorSelecionado(fornecedor);setFornecedorModalOpen(true);}}><Building2 size={15} aria-hidden="true"/>Detalhes</button><button type="button" onClick={()=>setFinanceiroFornecedor(fornecedor)}><Landmark size={15} aria-hidden="true"/>Financeiro</button></div></li>)}
+        {filtered.length === 0 && <li className="py-6 text-center text-sm text-[color:var(--muted)]">Nenhum fornecedor encontrado. Ajuste a busca ou a situação.</li>}
+      </ul>
       {/* TABLE */}
 
       <div className="hidden lg:block overflow-x-auto">
@@ -685,16 +466,6 @@ export function FornecedoresTable() {
           onClose={() => setFinanceiroFornecedor(null)}
         />
       )}
-    </div>
-  );
-}
-function MobileInfo({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[11px] text-[color:var(--muted)]">{label}</p>
-      <p className="text-sm font-medium text-[color:var(--foreground)]">
-        {value}
-      </p>
     </div>
   );
 }

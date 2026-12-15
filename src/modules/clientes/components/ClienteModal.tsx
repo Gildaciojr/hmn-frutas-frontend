@@ -1,4 +1,7 @@
 "use client";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import ui from "@/ui/operational/operational.module.css";
+
 import { OperacaoHistoricoAcoes } from "@/modules/gestao/OperacaoHistoricoAcoes";
 import { CadastroAcoes } from "@/modules/gestao/GestaoRegistro";
 import { AcordosDaPessoa } from "@/modules/acordos/AcordoIndicacao";
@@ -49,6 +52,7 @@ function formatCurrency(value: number | string | null | undefined): string {
 
 // ================= COMPONENT =================
 export function ClienteModal({ open, onClose, cliente }: Props) {
+  const dialogRef = useModalFocus(open, onClose);
   const isViewMode = !!cliente;
 
   const { view, download } = useDocumentActions();
@@ -175,7 +179,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
         {open && (
           <div
             key="cliente-modal-root"
-            className="
+            className={`${ui.clientDialog}
             fixed
             inset-0
             z-[9999]
@@ -190,7 +194,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
             py-6
 
             sm:px-6
-          "
+          `}
           >
             {/* ================================================= */}
             {/* OVERLAY */}
@@ -219,7 +223,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
             {/* ================================================= */}
             {/* MODAL */}
             {/* ================================================= */}
-            <motion.div
+            <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Cliente" tabIndex={-1}
               initial={{
                 opacity: 0,
                 y: 26,
@@ -265,7 +269,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
             "
             >
               {/* ================= HEADER ================= */}
-              <div
+              <div data-client-header
                 className="
     relative
     px-4 py-3
@@ -311,7 +315,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
               font-medium
             "
                         >
-                          Ativo
+                          {cliente?.ativo === false ? "Inativo" : "Ativo"}
                         </span>
                       )}
                     </div>
@@ -325,7 +329,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                 </div>
 
                 {/* DIREITA */}
-                <div className="flex items-center gap-2">
+                <div data-client-header-actions className="flex items-center gap-2">
                   {/* BOTÃO EDITAR */}
                   {isViewMode && (
                     <button
@@ -348,6 +352,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                   {/* FECHAR */}
                   <button
+                    aria-label="Fechar cliente"
                     onClick={() => {
                       setIsEditMode(false);
                       onClose();
@@ -451,7 +456,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                             {/* KPI SUPERIOR */}
                             {/* ================================================= */}
 
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div data-client-summary className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                               {/* COMPRAS */}
                               <div
                                 className="
@@ -565,7 +570,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                             {/* CONTA CORRENTE */}
                             {/* ================================================= */}
 
-                            <div
+                            <div data-client-account
                               className={`
                             relative overflow-hidden
 
@@ -657,7 +662,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                       })()}
                     {/* ================= HISTÓRICO ================= */}
                     {!isLoading && data && (
-                      <div className="space-y-3 pt-1 border-t border-[color:var(--border-soft)]">
+                      <div data-client-history className="space-y-3 pt-1 border-t border-[color:var(--border-soft)]">
                         <div className="flex items-center justify-between">
                           <div className="space-y-0.5">
                             <h3 className="text-[14px] font-semibold text-[color:var(--foreground)]">
@@ -747,7 +752,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                     };
 
                             return (
-                              <motion.div
+                              <motion.div data-client-transaction
                                 key={`${t.id || "transacao"}-${i}`}
                                 initial={{
                                   opacity: 0,
@@ -782,6 +787,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
     transition-all duration-200
   "
                               >
+                                <details className={ui.transactionDetails}><summary><span><strong>{isEntrada ? "Venda" : "Compra"} {t.venda?.numeroPedido ?? t.compra?.numeroFolha ?? t.referencia ?? ""}</strong><small>{new Date(t.createdAt).toLocaleDateString("pt-BR")} · {statusConfig.label}</small></span><span><strong>{formatCurrency(valor)}</strong><small>Restante {formatCurrency(valorRestante)}</small></span></summary>
                                 {/* FX */}
                                 <div className="absolute inset-0 pointer-events-none"></div>
 
@@ -1593,7 +1599,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                   {/* ====================================== */}
 
                                   {isEntrada && (status === "PENDENTE" || status === "PARCIAL") && valorRestante > 0 && (
-                                    <button
+                                    <button data-finance-action
                                       onClick={() => {
                                         setFinanceiroTransacao(t);
 
@@ -1642,7 +1648,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
     lg:text-right
 
     w-full
-    
+
     lg:w-auto
 
     shrink-0
@@ -1672,6 +1678,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                     </p>
                                   </div>
                                 </div>
+                                </details>
                               </motion.div>
                             );
                           })}
