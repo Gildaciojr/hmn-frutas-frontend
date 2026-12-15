@@ -10,6 +10,7 @@ import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, fo
 import { resetDraftTracking } from "@/ui/layout/AppNavigation";
 
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
+import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight } from "@/shared/utils/weight-input";
 import { apiDecimalToInput, parseDecimalInput, parseOptionalDecimalInput, formatWeightBR } from "@/shared/utils/decimal-input";
 import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
 import { CommercialConfirmation } from "@/shared/components/CommercialConfirmation";
@@ -198,6 +199,7 @@ export function NovaVendaCard({
   const [pesoDesconto, setPesoDesconto] = useState("");
 
   const [quantidadeFrutas, setQuantidadeFrutas] = useState("");
+  const [informacoesAdicionaisAbertas, setInformacoesAdicionaisAbertas] = useState<boolean | null>(null);
 
   ////////////////////////////////////////////////////////////
   // FINANCEIRO
@@ -218,6 +220,7 @@ export function NovaVendaCard({
   ////////////////////////////////////////////////////////////
 
   const [observacoes, setObservacoes] = useState("");
+  const informacoesAdicionaisPreenchidas = icmsInput !== "" || vencimento !== "" || observacoes.trim() !== "";
 
   ////////////////////////////////////////////////////////////
   // CONTROLE
@@ -1810,98 +1813,6 @@ export function NovaVendaCard({
               </h3>
             </div>
 
-            {/* ============================================= */}
-            {/* STATUS */}
-            {/* ============================================= */}
-
-            <div
-              className="
-                relative
-                overflow-hidden
-
-                flex
-                items-center
-                gap-2
-
-                h-[42px]
-                xl:h-[40px]
-
-                px-3
-
-                rounded-full
-
-                border
-                border-emerald-300/70
-
-                bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(16,185,129,0.06))]
-
-                backdrop-blur-none
-                sm:backdrop-blur-xl
-
-                shadow-[0_4px_12px_rgba(16,185,129,0.05)]
-                sm:shadow-[0_10px_30px_rgba(16,185,129,0.08)]
-              "
-            >
-              {/* FX */}
-              <div
-                className="
-                  absolute
-                  inset-0
-
-                  hidden
-                  sm:block
-
-                  bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.12),transparent_58%)]
-                "
-              />
-
-              {/* DOT */}
-              <div className="relative z-10">
-                <div
-                  className="
-                    w-[6px]
-                    h-[6px]
-
-                    rounded-full
-
-                    bg-emerald-500
-                  "
-                />
-
-                <div
-                  className="
-                    absolute
-                    inset-0
-
-                    rounded-full
-
-                    bg-emerald-500
-
-                    sm:animate-ping
-
-                    opacity-40
-                  "
-                />
-              </div>
-
-              {/* TEXT */}
-              <span
-                className="
-                  relative
-                  z-10
-
-                  text-[11px]
-                  font-medium
-
-                  tracking-[0.12em]
-
-                  uppercase
-
-                  text-emerald-600
-                "
-              >
-                Prévia</span>
-            </div>
           </div>
 
           <div
@@ -2036,250 +1947,23 @@ export function NovaVendaCard({
               </div>
             </div>
 
-            {/* NÚMEROS */}
-            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-3">
-              {/* LABEL */}
-              <div className="flex items-center justify-between">
-                <span
-                  className="
-                    text-[10px]
-
-                    uppercase
-
-                    tracking-[0.16em]
-
-                    text-[color:var(--muted-soft)]
-                  "
-                >
-                  Pedido / Romaneio
-                </span>
-              </div>
-
-              {(
-                <>
-                  <div
-                    className="
-                      flex
-                      items-center
-
-                      rounded-[14px]
-
-                      border
-                      border-[color:var(--border-strong)]
-
-                      bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
-
-                      px-4
-                    "
+            {/* MODELO CAMINHÃO */}
+            <div data-step="2" className="col-span-1 @5xl:col-span-12 space-y-1">
+              <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">Modelo do veículo</span>
+              <div role="radiogroup" aria-label="Modelo do caminhão" className="grid grid-cols-3 gap-1 rounded-xl bg-[color:var(--surface-200)] p-1">
+                {(["TRUCK", "BITRUCK", "CARRETA"] as const).map((modelo) => (
+                  <button
+                    key={modelo}
+                    type="button"
+                    role="radio"
+                    aria-checked={modeloCaminhao === modelo}
+                    onClick={() => setModeloCaminhao(modelo)}
+                    className={`min-h-11 min-w-0 rounded-lg px-1 text-[13px] font-semibold tracking-tight transition ${modeloCaminhao === modelo ? "bg-white text-[color:var(--foreground)] shadow-sm ring-1 ring-[color:var(--brand)]" : "text-[color:var(--muted)]"}`}
                   >
-                    <div className="flex flex-col gap-2 py-3">
-                      <label
-                        className="
-                          flex
-                          items-center
-                          gap-3
-
-                          text-[13px]
-                          md:text-[12px]
-                          font-medium
-
-                          text-[color:var(--foreground)]
-                        "
-                      >
-                        <input
-                          type="radio"
-                          checked={!numeroVendaManual}
-                          onChange={() => setNumeroVendaManual(false)}
-                          className="
-                            h-4
-                            w-4
-                          "
-                        />
-                        {isEditMode ? "Manter os identificadores atuais" : "Gerar automaticamente"}
-                      </label>
-
-                      <label
-                        className="
-                          flex
-                          items-center
-                          gap-3
-
-                          text-[13px]
-                          md:text-[12px]
-                          font-medium
-
-                          text-[color:var(--foreground)]
-                        "
-                      >
-                        <input
-                          type="radio"
-                          checked={numeroVendaManual}
-                          onChange={() => setNumeroVendaManual(true)}
-                          className="
-                            h-4
-                            w-4
-                          "
-                        />
-                        Informar manualmente
-                      </label>
-                    </div>
-                  </div>
-
-                  {numeroVendaManual && (
-                    <div className="grid grid-cols-1 @@4xl:grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <span
-                          className="
-                            text-[10px]
-
-                            uppercase
-
-                            tracking-[0.16em]
-
-                            text-[color:var(--muted-soft)]
-                          "
-                        >
-                          Número do Pedido
-                        </span>
-
-                        <div
-                          className="
-                            group
-                            relative
-                            overflow-hidden
-
-                            h-[42px]
-                            xl:h-[40px]
-
-                            rounded-[14px]
-
-                            border
-                            border-[color:var(--border-strong)]
-
-                            bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
-
-                            backdrop-blur-xl
-
-                            transition-all
-                            duration-300
-
-                            hover:border-black/25
-
-                            focus-within:border-[color:var(--brand)]/40
-
-                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
-                          "
-                        >
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={numeroPedido}
-                            onChange={(e) =>
-                              handleNumeroPedidoChange(e.target.value)
-                            }
-                            className="
-                              relative
-                              z-10
-
-                              w-full
-                              h-full
-
-                              bg-transparent
-
-                              px-4
-
-                              text-[14px]
-                              md:text-[12px]
-                              font-medium
-
-                              tracking-tight
-
-                              text-[color:var(--foreground)]
-
-                              outline-none
-                            "
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span
-                          className="
-                            text-[10px]
-
-                            uppercase
-
-                            tracking-[0.16em]
-
-                            text-[color:var(--muted-soft)]
-                          "
-                        >
-                          Número do Romaneio
-                        </span>
-
-                        <div
-                          className="
-                            group
-                            relative
-                            overflow-hidden
-
-                            h-[42px]
-                            xl:h-[40px]
-
-                            rounded-[14px]
-
-                            border
-                            border-[color:var(--border-strong)]
-
-                            bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
-
-                            backdrop-blur-xl
-
-                            transition-all
-                            duration-300
-
-                            hover:border-black/25
-
-                            focus-within:border-[color:var(--brand)]/40
-
-                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
-                          "
-                        >
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={numeroRomaneio}
-                            onChange={(e) =>
-                              handleNumeroRomaneioChange(e.target.value)
-                            }
-                            className="
-                              relative
-                              z-10
-
-                              w-full
-                              h-full
-
-                              bg-transparent
-
-                              px-4
-
-                              text-[14px]
-                              md:text-[12px]
-                              font-medium
-
-                              tracking-tight
-
-                              text-[color:var(--foreground)]
-
-                              outline-none
-                            "
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
+                    {modelo}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* MOTORISTA */}
@@ -2669,32 +2353,196 @@ export function NovaVendaCard({
               )}
             </div>
 
-            {/* MODELO CAMINHÃO */}
-            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-1">
+            {/* NÚMEROS */}
+            <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-3">
+              {/* LABEL */}
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--muted-soft)]">
-                  Modelo
+                <span
+                  className="
+                    text-[10px]
+
+                    uppercase
+
+                    tracking-[0.16em]
+
+                    text-[color:var(--muted-soft)]
+                  "
+                >
+                  Pedido / Romaneio
                 </span>
               </div>
 
-              <div className="group relative overflow-visible h-[44px] xl:h-[40px] rounded-[12px] border border-[color:var(--border-strong)] bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))] backdrop-blur-xl transition-all duration-300 hover:border-black/25 focus-within:border-[color:var(--brand)]/40 focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]">
-                <select
-                  aria-label="Modelo do caminhão"
-                  value={modeloCaminhao}
-                  onChange={(e) =>
-                    setModeloCaminhao(
-                      e.target.value as ModeloCaminhaoVenda | "",
-                    )
-                  }
-                  className="relative z-[1] w-full h-full bg-transparent px-4 text-[12px] font-semibold tracking-tight text-[color:var(--foreground)] outline-none"
-                >
-                  <option value="">Selecione</option>
-                  <option value="TRUCK">TRUCK</option>
-                  <option value="BITRUCK">BITRUCK</option>
-                  <option value="CARRETA">CARRETA</option>
-                </select>
-              </div>
+              {(
+                <>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[14px] border border-[color:var(--border-soft)] bg-white px-3 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={numeroVendaManual}
+                      onChange={(event) => setNumeroVendaManual(event.target.checked)}
+                      className="h-5 w-5 shrink-0 accent-[color:var(--brand)]"
+                    />
+                    <span className="min-w-0">
+                      Informar numeração manual
+                      <span className="block text-xs font-normal text-[color:var(--muted)]">{numeroVendaManual ? "Informe pedido e romaneio abaixo." : isEditMode ? "Mantém os identificadores atuais." : "Pedido e romaneio gerados automaticamente."}</span>
+                    </span>
+                  </label>
+                  {numeroVendaManual && (
+                    <div className="grid grid-cols-1 @@4xl:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <span
+                          className="
+                            text-[10px]
+
+                            uppercase
+
+                            tracking-[0.16em]
+
+                            text-[color:var(--muted-soft)]
+                          "
+                        >
+                          Número do Pedido
+                        </span>
+
+                        <div
+                          className="
+                            group
+                            relative
+                            overflow-hidden
+
+                            h-[42px]
+                            xl:h-[40px]
+
+                            rounded-[14px]
+
+                            border
+                            border-[color:var(--border-strong)]
+
+                            bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
+
+                            backdrop-blur-xl
+
+                            transition-all
+                            duration-300
+
+                            hover:border-black/25
+
+                            focus-within:border-[color:var(--brand)]/40
+
+                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
+                          "
+                        >
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={numeroPedido}
+                            onChange={(e) =>
+                              handleNumeroPedidoChange(e.target.value)
+                            }
+                            className="
+                              relative
+                              z-10
+
+                              w-full
+                              h-full
+
+                              bg-transparent
+
+                              px-4
+
+                              text-[14px]
+                              md:text-[12px]
+                              font-medium
+
+                              tracking-tight
+
+                              text-[color:var(--foreground)]
+
+                              outline-none
+                            "
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span
+                          className="
+                            text-[10px]
+
+                            uppercase
+
+                            tracking-[0.16em]
+
+                            text-[color:var(--muted-soft)]
+                          "
+                        >
+                          Número do Romaneio
+                        </span>
+
+                        <div
+                          className="
+                            group
+                            relative
+                            overflow-hidden
+
+                            h-[42px]
+                            xl:h-[40px]
+
+                            rounded-[14px]
+
+                            border
+                            border-[color:var(--border-strong)]
+
+                            bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,250,252,0.68))]
+
+                            backdrop-blur-xl
+
+                            transition-all
+                            duration-300
+
+                            hover:border-black/25
+
+                            focus-within:border-[color:var(--brand)]/40
+
+                            focus-within:shadow-[0_0_0_3px_rgba(4,120,87,0.10)]
+                          "
+                        >
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={numeroRomaneio}
+                            onChange={(e) =>
+                              handleNumeroRomaneioChange(e.target.value)
+                            }
+                            className="
+                              relative
+                              z-10
+
+                              w-full
+                              h-full
+
+                              bg-transparent
+
+                              px-4
+
+                              text-[14px]
+                              md:text-[12px]
+                              font-medium
+
+                              tracking-tight
+
+                              text-[color:var(--foreground)]
+
+                              outline-none
+                            "
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
+
 
             {/* PRODUTO */}
             <div data-step="3" className="col-span-1 @5xl:col-span-2 space-y-1">
@@ -3443,9 +3291,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Peso bruto" value={pesoBruto}
+                  aria-label="Peso bruto" value={displayWeight(pesoBruto)}
                   onChange={(e) =>
-                    updateCommercialText(setPesoBruto, pesoBruto, e.target.value)
+                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoBruto, pesoBruto, next))
                   }
                   placeholder="0"
                   className="
@@ -3499,7 +3347,7 @@ export function NovaVendaCard({
                   </div>
                 )}
               </div>
-            <p className="mt-1 text-xs text-[color:var(--muted)]">Pesos em pt-BR: use vírgula para frações. {selectedOrigin&&<>Disponível nesta carga: <strong>{formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg)} kg</strong>. Saldo consultado, sem reserva.</>}</p></div>
+            {selectedOrigin&&<p className="mt-1 text-xs text-[color:var(--muted)]"><>Disponível nesta carga: <strong>{formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg)} kg</strong>. Saldo consultado, sem reserva.</></p>}</div>
 
             {/* PESO DESCONTO */}
             <div data-step="3" className="col-span-1 @5xl:col-span-3 space-y-1">
@@ -3670,9 +3518,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Peso desconto" value={pesoDesconto}
+                  aria-label="Peso desconto" value={displayWeight(pesoDesconto)}
                   onChange={(e) =>
-                    updateCommercialText(setPesoDesconto, pesoDesconto, e.target.value)
+                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoDesconto, pesoDesconto, next))
                   }
                   placeholder="0"
                   className="
@@ -3894,9 +3742,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Quantidade de frutas" value={quantidadeFrutas}
+                  aria-label="Quantidade de frutas" value={displayInteger(quantidadeFrutas)}
                   onChange={(e) =>
-                    updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, e.target.value)
+                    handleMaskedChange(e, maskInteger, (next) => updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, next))
                   }
                   placeholder="0"
                   className="
@@ -4346,94 +4194,6 @@ export function NovaVendaCard({
               </h3>
             </div>
 
-            {/* ============================================= */}
-            {/* STATUS */}
-            {/* ============================================= */}
-
-            <div
-              className="
-                relative
-                overflow-hidden
-
-                flex
-                items-center
-                gap-2
-
-                h-[42px]
-                xl:h-[40px]
-
-                px-3
-
-                rounded-full
-
-                border
-                border-emerald-300/70
-
-                bg-[linear-gradient(180deg,rgba(16,185,129,0.12),rgba(16,185,129,0.06))]
-
-                backdrop-blur-md
-
-                shadow-[0_10px_30px_rgba(16,185,129,0.08)]
-              "
-            >
-              {/* FX */}
-              <div
-                className="
-                  absolute
-                  inset-0
-
-                  bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.12),transparent_58%)]
-                "
-              />
-
-              {/* DOT */}
-              <div className="relative z-10">
-                <div
-                  className="
-                    w-[6px]
-                    h-[6px]
-
-                    rounded-full
-
-                    bg-emerald-500
-                  "
-                />
-
-                <div
-                  className="
-                    absolute
-                    inset-0
-
-                    rounded-full
-
-                    bg-emerald-500
-
-                    animate-ping
-
-                    opacity-40
-                  "
-                />
-              </div>
-
-              {/* TEXT */}
-              <span
-                className="
-                  relative
-                  z-10
-
-                  text-[11px]
-                  font-medium
-
-                  tracking-[0.12em]
-
-                  uppercase
-
-                  text-emerald-600
-                "
-              >
-                financeiro
-              </span>
-            </div>
           </div>
 
           <div className="space-y-3">
@@ -4455,40 +4215,7 @@ export function NovaVendaCard({
                   Preço da melancia
                 </span>
 
-                {precoMelancia > 0 && (
-                  <div
-                    className="
-                      flex
-                      items-center
-                      gap-1.5
-                    "
-                  >
-                    <div
-                      className="
-                        w-[4px]
-                        h-[4px]
-
-                        rounded-full
-
-                        bg-emerald-500
-                      "
-                    />
-
-                    <span
-                      className="
-                        text-[10.5px]
-
-                        uppercase
-
-                        tracking-[0.12em]
-
-                        text-emerald-600
-                      "
-                    >
-                      financeiro
-                    </span>
-                  </div>
-                )}
+                
               </div>
 
               {/* INPUT */}
@@ -4672,214 +4399,6 @@ export function NovaVendaCard({
               </div>
             </div>
 
-            {/* MELANCIA */}
-            <div className="space-y-1">
-              {/* LABEL */}
-              <div className="flex items-center justify-between">
-                <span
-                  className="
-                    text-[10px]
-
-                    uppercase
-
-                    tracking-[0.16em]
-
-                    text-[color:var(--muted-soft)]
-                  "
-                >
-                  Melancia
-                </span>
-
-                {valorMelancia > 0 && (
-                  <div
-                    className="
-                      flex
-                      items-center
-                      gap-1.5
-                    "
-                  >
-                    <div
-                      className="
-                        w-[4px]
-                        h-[4px]
-
-                        rounded-full
-
-                        bg-emerald-500
-                      "
-                    />
-
-                    <span
-                      className="
-                        text-[10.5px]
-
-                        uppercase
-
-                        tracking-[0.12em]
-
-                        text-emerald-600
-                      "
-                    >
-                      parcial
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* DISPLAY */}
-              <div
-                className="
-                  group
-                  relative
-                  overflow-hidden
-
-                  h-[46px]
-
-                  rounded-[18px]
-
-                  border
-                  border-emerald-300/70
-
-                  bg-[linear-gradient(180deg,rgba(16,185,129,0.08),rgba(255,255,255,0.72))]
-
-                  backdrop-blur-md
-
-                  transition-all
-                  duration-300
-
-                  hover:border-emerald-300/24
-
-                  hover:shadow-[0_10px_30px_rgba(16,185,129,0.08)]
-                "
-              >
-                {/* FX */}
-                <div className="absolute inset-0 pointer-events-none">
-                  {/* GLOW */}
-                  <div
-                    className="
-                      absolute
-                      inset-0
-
-                      opacity-0
-                      group-hover:opacity-100
-
-                      transition-all
-                      duration-700
-
-                      bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.12),transparent_58%)]
-                    "
-                  />
-
-                  {/* LIGHT */}
-                  <div
-                    className="
-                      absolute
-                      inset-0
-
-                      bg-[linear-gradient(180deg,rgba(255,255,255,0.10),transparent_35%)]
-                    "
-                  />
-
-                  {/* TOP LINE */}
-                  <div
-                    className="
-                      absolute
-                      inset-x-0
-                      top-0
-                      h-[1px]
-
-                      bg-gradient-to-r
-                      from-transparent
-                      via-white/30
-                      to-transparent
-                    "
-                  />
-                </div>
-
-                {/* LEFT ICON */}
-                <div
-                  className="
-                    absolute
-                    left-3
-                    top-1/2
-                    -translate-y-1/2
-
-                    flex
-                    items-center
-                    justify-center
-
-                    w-7
-                    h-7
-
-                    rounded-full
-
-                    bg-emerald-500/12
-
-                    border
-                    border-emerald-300/70
-                  "
-                >
-                  <span
-                    className="
-                      text-[11px]
-                      font-semibold
-
-                      text-emerald-600
-                    "
-                  >
-                    R$
-                  </span>
-                </div>
-
-                {/* VALUE */}
-                <div
-                  className="
-                    relative
-                    z-10
-
-                    h-full
-
-                    flex
-                    items-center
-                    justify-between
-
-                    pl-14
-                    pr-4
-                  "
-                >
-                  <p
-                    className="
-                      text-[14px]
-                      md:text-[12px]
-                      font-semibold
-
-                      tracking-tight
-
-                      text-[color:var(--foreground)]
-                    "
-                  >
-                    {formatCurrency(valorMelancia)}
-                  </p>
-
-                  {valorMelancia > 0 && (
-                    <span
-                      className="
-                        text-[11px]
-                        font-medium
-
-                        tracking-[0.12em]
-
-                        uppercase
-
-                        text-emerald-600
-                      "
-                    >
-                      bruto
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
 
             {/* VALOR DO FRETE */}
             <div className="space-y-1">
@@ -5104,349 +4623,27 @@ export function NovaVendaCard({
                 )}
               </div>
             </div>
-            {/* TOTAL */}
-            <div className="space-y-1">
-              {/* LABEL */}
-              <div className="flex items-center justify-between">
-                <span
-                  className="
-                    text-[10px]
-
-                    uppercase
-
-                    tracking-[0.16em]
-
-                    text-[color:var(--muted-soft)]
-                  "
-                >
-                  Total
-                </span>
-
-                <div
-                  className="
-                    flex
-                    items-center
-                    gap-1.5
-                  "
-                >
-                  <div
-                    className={`
-                      w-[4px]
-                      h-[4px]
-
-                      rounded-full
-
-                      ${
-                        hasValue
-                          ? "bg-emerald-500"
-                          : "bg-[color:var(--muted-soft)]"
-                      }
-                    `}
-                  />
-
-                  <span
-                    className={`
-                      text-[10.5px]
-
-                      uppercase
-
-                      tracking-[0.12em]
-
-                      ${
-                        hasValue
-                          ? "text-emerald-600"
-                          : "text-[color:var(--muted-soft)]"
-                      }
-                    `}
-                  >
-                    {hasValue ? "live" : "standby"}
-                  </span>
-                </div>
+            {/* TOTAL: apresentacao, nao editavel (valor derivado das formulas existentes) */}
+            <dl className="min-w-0 space-y-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] px-3 py-2 text-sm">
+              <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <dt className="text-[color:var(--muted)]">{confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria"}</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(valorMelancia)}</dd>
               </div>
-
-              {/* TOTAL CARD */}
-              <div
-                className={`
-                  group
-                  relative
-                  overflow-hidden
-
-                  h-[72px]
-                  md:h-[62px]
-
-                  rounded-[22px]
-
-                  border
-
-                  backdrop-blur-md
-
-                  transition-all
-                  duration-300
-
-                  ${
-                    hasValue
-                      ? `
-                        border-emerald-300/70
-
-                        bg-[linear-gradient(180deg,rgba(16,185,129,0.14),rgba(255,255,255,0.78))]
-
-                        shadow-[0_18px_50px_rgba(16,185,129,0.14)]
-
-                        hover:border-emerald-300/30
-                      `
-                      : `
-                        border-[color:var(--border-strong)]
-
-                        bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(248,250,252,0.62))]
-
-                        shadow-[0_12px_34px_rgba(15,23,42,0.06)]
-
-                        hover:border-black/25
-                      `
-                  }
-                `}
-              >
-                {/* ================================================= */}
-                {/* FX */}
-                {/* ================================================= */}
-
-                <div className="absolute inset-0 pointer-events-none">
-                  {/* GLOW */}
-                  <div
-                    className={`
-                      absolute
-                      inset-0
-
-                      opacity-0
-                      group-hover:opacity-100
-
-                      transition-all
-                      duration-700
-
-                      ${
-                        hasValue
-                          ? `
-                            bg-[radial-gradient(circle_at_85%_12%,rgba(16,185,129,0.14),transparent_58%)]
-                          `
-                          : `
-                            bg-[radial-gradient(circle_at_85%_12%,rgba(255,255,255,0.10),transparent_58%)]
-                          `
-                      }
-                    `}
-                  />
-
-                  {/* LIGHT */}
-                  <div
-                    className="
-                      absolute
-                      inset-0
-
-                      bg-[linear-gradient(180deg,rgba(255,255,255,0.10),transparent_35%)]
-                    "
-                  />
-
-                  {/* TOP LINE */}
-                  <div
-                    className="
-                      absolute
-                      inset-x-0
-                      top-0
-                      h-[1px]
-
-                      bg-gradient-to-r
-                      from-transparent
-                      via-white/30
-                      to-transparent
-                    "
-                  />
-                </div>
-
-                {/* ================================================= */}
-                {/* CONTENT */}
-                {/* ================================================= */}
-
-                <div
-                  className="
-                    relative
-                    z-10
-
-                    h-full
-
-                    flex
-
-                    flex-col
-
-                    sm:flex-row
-
-                    sm:items-center
-
-                    justify-between
-
-                    gap-2
-
-                    px-4
-                  "
-                >
-                  {/* LEFT */}
-                  <div className="flex items-center gap-3">
-                    {/* ICON */}
-                    <div
-                      className={`
-                        flex
-                        items-center
-                        justify-center
-
-                        w-10
-                        h-10
-
-                        md:w-9
-                        md:h-9
-
-                        rounded-full
-
-                        border
-
-                        ${
-                          hasValue
-                            ? `
-                              border-emerald-300/70
-                              bg-emerald-500/12
-                            `
-                            : `
-                              border-[color:var(--border-strong)]
-                              bg-white/10
-                            `
-                        }
-                      `}
-                    >
-                      <span
-                        className={`
-                          text-[14px]
-                          md:text-[12px]
-                          font-semibold
-
-                          ${
-                            hasValue
-                              ? "text-emerald-600"
-                              : "text-[color:var(--muted-soft)]"
-                          }
-                        `}
-                      >
-                        R$
-                      </span>
-                    </div>
-
-                    {/* VALUE */}
-                    <div>
-                      <p
-                        className={`
-                          text-[24px]
-
-                          sm:text-[22px]
-                          md:text-[20px]
-                          font-semibold
-
-                          tracking-[-0.05em]
-
-                          ${
-                            hasValue
-                              ? "text-emerald-700"
-                              : "text-[color:var(--foreground)]"
-                          }
-                        `}
-                      >
-                        {formatCurrency(valorTotal)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* RIGHT */}
-                  <div
-                    className={`
-                      flex
-                      items-center
-                      gap-2
-
-                      px-3
-                      py-2
-
-                      rounded-full
-
-                      border
-
-                      ${
-                        hasValue
-                          ? `
-                            border-emerald-300/70
-                            bg-emerald-500/10
-                          `
-                          : `
-                            border-[color:var(--border-strong)]
-                            bg-white/10
-                          `
-                      }
-                    `}
-                  >
-                    {/* DOT */}
-                    <div className="relative">
-                      <div
-                        className={`
-                          w-[6px]
-                          h-[6px]
-
-                          rounded-full
-
-                          ${
-                            hasValue
-                              ? "bg-emerald-500"
-                              : "bg-[color:var(--muted-soft)]"
-                          }
-                        `}
-                      />
-
-                      {hasValue && (
-                        <div
-                          className="
-                            absolute
-                            inset-0
-
-                            rounded-full
-
-                            bg-emerald-500
-
-                            animate-ping
-
-                            opacity-40
-                          "
-                        />
-                      )}
-                    </div>
-
-                    {/* TEXT */}
-                    <span
-                      className={`
-                        text-[11px]
-                        md:text-[11px]
-
-                        font-medium
-
-                        tracking-[0.14em]
-
-                        uppercase
-
-                        ${
-                          hasValue
-                            ? "text-emerald-600"
-                            : "text-[color:var(--muted-soft)]"
-                        }
-                      `}
-                    >
-                      {hasValue ? "calculado" : "aguardando"}
-                    </span>
-                  </div>
-                </div>
+              <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <dt className="text-[color:var(--muted)]">Frete</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(freteTotal)}</dd>
               </div>
-            </div>
+              {icmsDescontado > 0 && (
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <dt className="text-[color:var(--muted)]">ICMS / outros</dt>
+                  <dd className="min-w-0 break-words text-right font-semibold tabular-nums">− {formatCurrency(icmsDescontado)}</dd>
+                </div>
+              )}
+              <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-[color:var(--border-soft)] pt-2">
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">Total da venda</dt>
+                <dd className="min-w-0 break-words text-right text-[clamp(1.15rem,5.5vw,1.5rem)] font-semibold tabular-nums tracking-tight">{hasValue ? formatCurrency(valorTotal) : "—"}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 
@@ -5459,7 +4656,7 @@ export function NovaVendaCard({
           <CommercialConfirmation
             value={confirmacaoComercial}
             onChange={(value) => { setConfirmacaoComercial(value); setNegotiating(value === ConfirmacaoComercial.NEGOCIAR); }}
-            label="valor da mercadoria; frete e ICMS deduzidos no total"
+            label="valor da mercadoria"
             creation={!isEditMode}
           />
           {negotiating && (
@@ -5470,23 +4667,35 @@ export function NovaVendaCard({
                 onChange={(event) => { const next = normalizeMoneyEdit(event.target.value, valorNegociadoInput, event.nativeEvent); if (parseCurrency(next) !== parseCurrency(valorNegociadoInput)) setConfirmacaoComercial(undefined); setValorNegociadoInput(next); }} />
             </label>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-sm space-y-2">
-              <span>ICMS / outros (R$, opcional)</span>
-              <input className="input-base" inputMode="numeric" aria-label="ICMS / outros da venda" placeholder="0,00"
-                value={formatCurrencyInput(icmsInput)}
-                onChange={(event) => updateCommercialText(setIcmsInput, icmsInput, normalizeMoneyEdit(event.target.value, icmsInput, event.nativeEvent), true)} />
-            </label>
-            <label className="block text-sm space-y-2">
-              <span>{isEditMode ? "Novo vencimento (em branco mantém o atual)" : "Vencimento (opcional)"}</span>
-              <input type="date" className="input-base" aria-label="Vencimento da venda" value={vencimento} onChange={(event) => setVencimento(event.target.value)} />
-            </label>
-          </div>
-          <label className="block text-sm space-y-2">
-            <span>Observações</span>
-            <textarea className="input-base min-h-[88px]" rows={3}
-              value={observacoes} onChange={(event) => setObservacoes(event.target.value)} />
-          </label>
+          <details
+            className="rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)]"
+            open={informacoesAdicionaisAbertas ?? informacoesAdicionaisPreenchidas}
+            onToggle={(event) => setInformacoesAdicionaisAbertas(event.currentTarget.open)}
+          >
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold">
+              <span>Informações adicionais</span>
+              <span className="text-xs font-normal text-[color:var(--muted)]">{informacoesAdicionaisPreenchidas ? "Preenchido" : "ICMS, vencimento, observações"}</span>
+            </summary>
+            <div className="space-y-3 px-3 pb-3">
+              <div className="hmn-field-grid">
+                <label className="block min-w-0 text-sm space-y-2">
+                  <span>ICMS / outros (R$, opcional)</span>
+                  <input className="input-base" inputMode="numeric" aria-label="ICMS / outros da venda" placeholder="0,00"
+                    value={formatCurrencyInput(icmsInput)}
+                    onChange={(event) => updateCommercialText(setIcmsInput, icmsInput, normalizeMoneyEdit(event.target.value, icmsInput, event.nativeEvent), true)} />
+                </label>
+                <label className="block min-w-0 text-sm space-y-2">
+                  <span>{isEditMode ? "Novo vencimento (em branco mantém o atual)" : "Vencimento (opcional)"}</span>
+                  <input type="date" className="input-base" aria-label="Vencimento da venda" value={vencimento} onChange={(event) => setVencimento(event.target.value)} />
+                </label>
+              </div>
+              <label className="block text-sm space-y-2">
+                <span>Observações</span>
+                <textarea className="input-base min-h-[88px]" rows={3}
+                  value={observacoes} onChange={(event) => setObservacoes(event.target.value)} />
+              </label>
+            </div>
+          </details>
         </div>
 
         {/* ============================================= */}

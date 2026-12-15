@@ -16,6 +16,12 @@ export interface SmartOption {
 }
 
 const BATCH = 40;
+const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+
+/** Em celular o teclado so abre quando o usuario toca na busca. */
+function canAutoFocusSearch(): boolean {
+  return typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches;
+}
 
 /**
  * Seletor pesquisável: folha inferior no celular, modal centralizado no desktop.
@@ -64,7 +70,9 @@ export function SmartSelect({
   const listId = useId();
   const unique = useMemo(() => {
     const seen = new Set<string>();
-    return options.filter((option) => (seen.has(option.id) ? false : (seen.add(option.id), true)));
+    const distinct = options.filter((option) => (seen.has(option.id) ? false : (seen.add(option.id), true)));
+    // Ordem alfabetica pt-BR, sem acento/caixa, desempate pelo id: lista deterministica.
+    return [...distinct].sort((a, b) => collator.compare(a.title, b.title) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }, [options]);
   const selected = unique.find((option) => option.id === selectedId);
 
@@ -184,7 +192,7 @@ export function SmartSelect({
             <div className="relative px-4 pb-2">
               <Search size={16} aria-hidden="true" className="absolute left-7 top-1/2 -translate-y-[calc(50%+4px)] text-[color:var(--muted)]" />
               <input
-                autoFocus
+                autoFocus={canAutoFocusSearch()}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 placeholder="Buscar"

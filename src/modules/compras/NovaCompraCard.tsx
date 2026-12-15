@@ -12,6 +12,7 @@ import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, fo
 import { resetDraftTracking } from "@/ui/layout/AppNavigation";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
+import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight } from "@/shared/utils/weight-input";
 import { parseDecimalInput, parseOptionalDecimalInput } from "@/shared/utils/decimal-input";
 
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -1861,8 +1862,7 @@ export function NovaCompraCard() {
                             value={kgBruto}
                             onChange={setKgBruto}
                           />
-                          <p className="text-xs text-[color:var(--muted)]">Pesos em pt-BR: 18.500 ou 18.500,75. Use vírgula para frações.</p>
-                          {kgBruto.trim() && !Number.isFinite(parsed.kgBruto) && <p role="alert" className="text-sm text-red-700">Peso inválido. Exemplo: 1.000,75 kg.</p>}
+                                                    {kgBruto.trim() && !Number.isFinite(parsed.kgBruto) && <p role="alert" className="text-sm text-red-700">Peso inválido. Exemplo: 1.000,75 kg.</p>}
                           </div>
 
                           <Input
@@ -2907,6 +2907,7 @@ function Input({
 
   const isFruitCount = normalizedLabel.includes("qtd") || normalizedLabel.includes("quantidade");
   const shouldPreserveRawNumericValue = numericOnly || isFruitCount;
+  const isWeightField = !isMoneyField && /\bkg\b/.test(normalizedLabel);
 
   ////////////////////////////////////////////////////////////
   // NUMERIC
@@ -2921,6 +2922,10 @@ function Input({
   const displayValue =
     type === "date"
       ? value
+      : isFruitCount
+        ? displayInteger(value)
+        : isWeightField
+          ? displayWeight(value)
       : isMoneyField
         ? formatCurrencyInput(value)
         : isIntegerField && !shouldPreserveRawNumericValue
@@ -2953,7 +2958,11 @@ function Input({
     ////////////////////////////////////////////////////////////
 
     if (isFruitCount) {
-      onChange(raw);
+      handleMaskedChange(event, maskInteger, onChange);
+      return;
+    }
+    if (isWeightField) {
+      handleMaskedChange(event, maskWeight, onChange);
       return;
     }
 

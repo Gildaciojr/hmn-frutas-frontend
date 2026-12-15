@@ -481,3 +481,52 @@ select {
 .hmn-select-sheet { animation: hmn-sheet-in 180ms ease-out; }
 .hmn-select-backdrop { animation: hmn-fade-in 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .hmn-select-sheet, .hmn-select-backdrop { animation: none; } }
+
+
+/* ================= MOBILE: CONTROLES EDITAVEIS (iOS Safari) =================
+   O Safari aplica zoom automatico ao focar controles com fonte computada < 16px.
+   Regra central, fora das camadas do Tailwind, para vencer text-sm/text-xs e
+   estilos locais. O zoom manual do usuario permanece liberado (sem maximum-scale). */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* ================= CAMPOS NATIVOS DE DATA (WebKit) =================
+   O tamanho intrinseco do input date/datetime no WebKit estoura colunas de grid. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"] {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
+}
+
+/* Grades de formulario: colunas nunca maiores que o container. */
+.hmn-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.75rem;
+}
+.hmn-field-grid > * { min-width: 0; }
+
+/* Rodape de formularios/wizards: respeita a area segura e o teclado. */
+.hmn-form-footer {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  scroll-margin-bottom: 6rem;
+}

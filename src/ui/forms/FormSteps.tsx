@@ -106,7 +106,7 @@ export function FormStepFooter({
         mt-2
         border-t border-[color:var(--border-soft)]
         bg-white/95 backdrop-blur
-        px-3 sm:px-4 pt-2 pb-3
+        px-3 sm:px-4 pt-2 ${inModal ? "pb-[max(0.75rem,var(--safe-bottom))]" : "pb-3"}
         shadow-[0_-6px_18px_rgba(0,0,0,0.06)]
       `}
     >

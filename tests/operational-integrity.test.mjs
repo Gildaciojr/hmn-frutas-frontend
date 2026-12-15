@@ -338,7 +338,7 @@ test("sale edit preserves fractional hydration and metadata submission", async (
   instance.render();
   let tree = instance.render();
   assert.ok(
-    nodes(tree).some((n) => n.type === "input" && n.props.value === "1000,75"),
+    nodes(tree).some((n) => n.type === "input" && n.props.value === "1.000,75"),
   );
   assert.ok(
     nodes(tree).some((n) => n.type === "input" && n.props.value === "100,25"),
@@ -363,7 +363,7 @@ test("sale base edit requires confirmation and sends explicit RECALCULAR", async
   instance.render();
   let tree = instance.render();
   nodes(tree)
-    .find((n) => n.type === "input" && n.props.value === "1000,75")
+    .find((n) => n.type === "input" && n.props.value === "1.000,75")
     .props.onChange({ target: { value: "1.234,56" } });
   tree = instance.render();
   nodes(tree)
@@ -388,18 +388,26 @@ test("sale base edit requires confirmation and sends explicit RECALCULAR", async
 });
 test("confirmation UI exposes valid intentions without arbitrary string coercion", () => {
   let value;
-  const tree = CommercialConfirmation({
-    label: "Mercadoria",
-    onChange: (selected) => {
-      value = selected;
-    },
+  const onChange = (selected) => {
+    value = selected;
+  };
+  // Edicao: quatro opcoes distintas (sem alteracao, manter, recalcular, negociar).
+  const tree = CommercialConfirmation({ label: "Mercadoria", onChange });
+  const radios = nodes(tree).filter((n) => n.type === "button" && n.props.role === "radio");
+  assert.equal(radios.length, 4);
+  const expected = [undefined, Confirmation.MANTER, Confirmation.RECALCULAR, Confirmation.NEGOCIAR];
+  radios.forEach((radio, index) => {
+    value = "pendente";
+    radio.props.onClick();
+    assert.equal(value, expected[index]);
   });
-  const select = nodes(tree).find((n) => n.type === "select");
-  for (const confirmation of Object.values(Confirmation)) {
-    select.props.onChange({ target: { value: confirmation } });
-    assert.equal(value, confirmation);
-  }
-  select.props.onChange({ target: { value: "INVALID" } });
+  assert.ok(Object.values(Confirmation).every((confirmation) => expected.includes(confirmation)));
+  // Criacao: uma unica opcao compacta; so "negociar" ou calculo padrao.
+  const creation = CommercialConfirmation({ label: "mercadoria", onChange, creation: true });
+  const box = nodes(creation).find((n) => n.type === "input" && n.props.type === "checkbox");
+  box.props.onChange({ target: { checked: true } });
+  assert.equal(value, Confirmation.NEGOCIAR);
+  box.props.onChange({ target: { checked: false } });
   assert.equal(value, undefined);
 });
 test("sale mutations invalidate directly affected reports and party totals", async () => {
@@ -457,7 +465,7 @@ test("purchase revision invalidates only real base changes for all three intenti
 
 test("sale confirmation expires on each recognized base change, not equivalent text or metadata", () => {
   for (const intent of Object.values(Confirmation)) {
-    for (const [oldValue, nextValue] of [['1000,75','1001,75'],['100,25','101,25'],['2,00','3,00'],['100,00','101,00'],['100','101']]) {
+    for (const [oldValue, nextValue] of [['1.000,75','1001,75'],['100,25','101,25'],['2,00','3,00'],['100,00','101,00'],['100','101']]) {
       const editor = mount(NovaVendaCard, { mode: 'edit', venda: originalSale });
       editor.render(); let tree = editor.render();
       nodes(tree).find((node) => node.type === CommercialConfirmation).props.onChange(intent);
@@ -468,7 +476,7 @@ test("sale confirmation expires on each recognized base change, not equivalent t
     }
     const editor = mount(NovaVendaCard, { mode: 'edit', venda: originalSale }); editor.render(); let tree = editor.render();
     nodes(tree).find((node) => node.type === CommercialConfirmation).props.onChange(intent); tree=editor.render();
-    nodes(tree).find((node) => node.type === 'input' && node.props.value === '1000,75').props.onChange({target:{value:'1.000,75'}});tree=editor.render();
+    nodes(tree).find((node) => node.type === 'input' && node.props.value === '1.000,75').props.onChange({target:{value:'1000,75'}});tree=editor.render();
     assert.equal(nodes(tree).find((node) => node.type === CommercialConfirmation).props.value,intent);
     nodes(tree).find((node) => node.type === 'textarea').props.onChange({target:{value:'Nota'}});tree=editor.render();
     assert.equal(nodes(tree).find((node) => node.type === CommercialConfirmation).props.value,intent);
