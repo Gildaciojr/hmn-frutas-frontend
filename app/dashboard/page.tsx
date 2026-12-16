@@ -2,13 +2,12 @@
 
 import { DashboardDestination } from "@/ui/operational/DashboardDestination";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 
 import { useAppStore } from "@/core/stores/useAppStore";
 import { AppLayout } from "@/ui/layout/AppLayout";
 import "../relatorios/reports.css";
-import { PainelAnalitico } from "@/modules/painel/PainelAnalitico";
 import { ComprasPeriodoChart } from "@/modules/compras/components/ComprasPeriodoChart";
 import { NovaCompraCard } from "@/modules/compras/NovaCompraCard";
 import { VendasAdminDashboard } from "@/modules/vendas/components/VendasAdminDashboard";
@@ -35,13 +34,6 @@ export default function Dashboard() {
   const modeReady = useAppStore((state) => state.hydrated);
 
   const router = useRouter();
-
-  // Quem chega de uma carga para vender deve ver o formulário primeiro, sem o painel acima.
-  const vendendoDeCarga = useSyncExternalStore(
-    (notify) => { window.addEventListener("popstate", notify); return () => window.removeEventListener("popstate", notify); },
-    () => new URLSearchParams(window.location.search).has("carga"),
-    () => false,
-  );
 
   const [filters, setFilters] = useState<SearchCompraParams>({});
 
@@ -102,9 +94,6 @@ export default function Dashboard() {
     sm:px-0
   "
       >
-        {/* ================= PAINEL ANALÍTICO (COMPRAS E VENDAS) ================= */}
-        {!vendendoDeCarga && <PainelAnalitico />}
-
         {/* ================= HEADER (SOMENTE COMPRAS) ================= */}
         {/* Título compacto + indicadores do dia (mesmos campos de /dashboard/compras). */}
         {mode === "COMPRAS" && (
@@ -137,7 +126,7 @@ export default function Dashboard() {
                 })}`}
               />
               <KpiCard
-                label="Kg movimentado"
+                label="Peso movimentado · total"
                 value={`${Number(comprasDashboard?.kgMovimentado ?? 0).toLocaleString("pt-BR")} kg`}
               />
               <KpiCard

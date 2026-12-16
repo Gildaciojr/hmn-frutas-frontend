@@ -15,7 +15,7 @@ test("navegação usa somente rotas existentes e o mecanismo setMode de /select-
   assert.match(nav, /setMode\(target\)/);
   assert.match(nav, /router\.push\("\/dashboard"\)/);
   assert.equal(exists("app/dashboard/page.tsx") && exists("app/financeiro/page.tsx") && exists("app/relatorios/page.tsx") && exists("app/select-mode/page.tsx"), true);
-  // L05 adds only the two authorized carga routes.
+  // L05 adds the two carga routes; 06IJ.2 adds the two management areas opened from Mais.
   const pages = [];
   (function walk(dir) {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
@@ -23,7 +23,7 @@ test("navegação usa somente rotas existentes e o mecanismo setMode de /select-
       else if (/^page\.(t|j)sx?$/.test(entry.name)) pages.push(path.join(dir, entry.name).split(path.sep).join("/"));
     }
   })("app");
-  assert.deepEqual(pages.sort(), ["app/cargas/[compraId]/page.tsx", "app/cargas/page.tsx", "app/dashboard/page.tsx", "app/financeiro/page.tsx", "app/login/page.tsx", "app/page.tsx", "app/relatorios/page.tsx", "app/select-mode/page.tsx"]);
+  assert.deepEqual(pages.sort(), ["app/cargas/[compraId]/page.tsx", "app/cargas/page.tsx", "app/dashboard/page.tsx", "app/financeiro/page.tsx", "app/indicadores/page.tsx", "app/login/page.tsx", "app/page.tsx", "app/relatorios/page.tsx", "app/select-mode/page.tsx", "app/visao-geral/page.tsx"]);
 });
 
 test("componentes de navegação e etapas não tocam serviços, API nem armazenamento de intenção", () => {

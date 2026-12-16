@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { getCargas } from "@/modules/cargas/cargas.service";
 import { PeriodPicker, TrendChart } from "@/shared/charts/TrendChart";
 import { formatWeightBR } from "@/shared/utils/decimal-input";
@@ -27,6 +27,7 @@ export function EstoqueDetalhe({ onClose, initialType = "" }: { onClose: () => v
   const [desde, setDesde] = useState("");
   const [ate, setAte] = useState("");
   const [limite, setLimite] = useState(PAGE);
+  const [info, setInfo] = useState(false);
   const [aba, setAba] = useState<"movimentos" | "cargas">("movimentos");
   const [paginaCargas, setPaginaCargas] = useState(1);
   const cargas = useQuery({ queryKey: ["painel", "cargas", paginaCargas], queryFn: () => getCargas({ page: paginaCargas, pageSize: 20, ordem: "DESC" }), enabled: aba === "cargas" });
@@ -72,9 +73,15 @@ export function EstoqueDetalhe({ onClose, initialType = "" }: { onClose: () => v
                 {linha("Saldo dos registros atuais", kg((totais.saldo)))}
               </dl>
               <section aria-label="Evolução do estoque" className="space-y-2">
-                <div className="flex items-center justify-between gap-2"><h3 className="text-[14px] font-semibold">Reconstrução do estoque</h3><PeriodPicker value={periodo} options={PERIODOS} onChange={setPeriodo} /></div>
-                <p className="text-xs text-[color:var(--muted)]">Reconstrução com os registros atuais, sem uma trilha completa de eventos. O gráfico usa resolução visual de 0,000001 kg; os totais acima preservam os decimais da API. Edições, cancelamentos e reversões podem modificar o passado apresentado.</p>
-                <TrendChart area label="Reconstrução do estoque pelos registros atuais" points={evolucaoEstoque(lista, periodo)} series={[{ nome: "Estoque", cor: "#047857" }]} format={kg} />
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1 text-[14px] font-semibold">
+                    Evolução do estoque
+                    <button type="button" aria-label="Sobre este gráfico" aria-expanded={info} aria-controls="evolucao-info" onClick={() => setInfo((v) => !v)} className="flex h-11 w-11 items-center justify-center rounded-full text-[color:var(--muted)] hover:bg-black/5"><Info size={16} aria-hidden="true" /></button>
+                  </h3>
+                  <PeriodPicker value={periodo} options={PERIODOS} onChange={setPeriodo} />
+                </div>
+                {info && <p id="evolucao-info" role="note" className="rounded-xl bg-[color:var(--surface-100)] p-3 text-xs text-[color:var(--muted)]">Reconstruído pelos registros atuais e suas datas operacionais; não é uma trilha histórica de eventos. Reversões e edições podem alterar períodos anteriores. Os totais acima preservam os decimais da API.</p>}
+                <TrendChart area label="Evolução do estoque pelos registros atuais" points={evolucaoEstoque(lista, periodo)} series={[{ nome: "Estoque", cor: "#047857" }]} format={kg} />
               </section>
               <div role="tablist" className="flex gap-1 rounded-xl bg-[color:var(--surface-200)] p-1">
                 {([["movimentos", "Movimentações"], ["cargas", "Saldo por carga"]] as const).map(([id, label]) => (

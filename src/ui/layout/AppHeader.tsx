@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useAppStore } from "@/core/stores/useAppStore";
 import { useAuthStore } from "@/core/stores/useAuthStore";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Activity, LayoutDashboard, LogOut } from "lucide-react";
 import { NotificationBell } from "@/ui/notifications/NotificationBell";
 import { UserAvatar } from "@/ui/user/UserAvatar";
 
 import { BottomNav } from "./BottomNav";
-import { MODULE_ITEMS, hasUnsavedDraft, moduleTone, useModuleNavigation, type ModuleKey } from "./AppNavigation";
+import { MODULE_ITEMS, hasUnsavedDraft, moduleTone, useManagementArea, useModuleNavigation, type ModuleKey } from "./AppNavigation";
 import { registerLeaveHandler } from "./draft-guard-link";
 
 export function AppHeader() {
@@ -20,6 +20,7 @@ export function AppHeader() {
 
   const router = useRouter();
   const { active, navigate, guard, dialog } = useModuleNavigation();
+  const area = useManagementArea();
 
   useEffect(
     () =>
@@ -151,6 +152,19 @@ export function AppHeader() {
                 </li>
               );
             })}
+            {([["VISAO_GERAL", "Visão geral", LayoutDashboard], ["INDICADORES", "Indicadores", Activity]] as const).map(([key, label, Icon]) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  aria-current={area === key ? "page" : undefined}
+                  onClick={() => navigate(key)}
+                  className={`relative inline-flex h-11 items-center gap-2 rounded-[10px] px-3 xl:px-4 whitespace-nowrap transition-colors ${area === key ? "bg-[color:var(--brand-soft)] text-[color:var(--brand)]" : "text-[color:var(--muted)] hover:bg-[color:var(--surface-200)] hover:text-[color:var(--foreground)]"}`}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  <span className={labelClass}>{label}</span>
+                </button>
+              </li>
+            ))}
           </ul>
         </nav>
 

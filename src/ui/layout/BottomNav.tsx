@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, Handshake, Package, Wallet, Boxes, ChevronRight, Ellipsis, LayoutGrid, LogOut, X } from "lucide-react";
+import { Users, Handshake, Package, Wallet, Boxes, LayoutDashboard, Activity, ChevronRight, Ellipsis, LayoutGrid, LogOut, X } from "lucide-react";
 
-import { MODULE_ITEMS, moduleTone, useModuleNavigation } from "./AppNavigation";
+import { MODULE_ITEMS, moduleTone, useManagementArea, useModuleNavigation } from "./AppNavigation";
 
 ////////////////////////////////////////////////////////////
 // TECLADO VIRTUAL
@@ -40,6 +40,7 @@ function useKeyboardOpen(): boolean {
 
 export function BottomNav({ onLogout }: { onLogout: () => void }) {
   const { active, navigate, dialog } = useModuleNavigation();
+  const area = useManagementArea();
   const keyboardOpen = useKeyboardOpen();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -72,7 +73,7 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
   }, [moreOpen]);
 
   // Cargas fica dentro de "Mais": o botão indica quando é a seção atual.
-  const moreActive = active === "CARGAS";
+  const moreActive = active === "CARGAS" || area !== null;
   const itemClass = "relative flex h-full w-full touch-manipulation select-none flex-col items-center justify-center gap-1 transition-colors active:bg-[color:var(--surface-200)]";
   // O CSS global aplica "font: inherit" aos botões: o tamanho do texto vai no <span>.
   const labelClass = "max-w-full truncate text-[11px] min-[380px]:text-[12px]";
@@ -160,7 +161,7 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
             </div>
 
             <div className="grid grid-cols-2 gap-1 border-b border-[color:var(--border-soft)] pb-2 mb-2">
-              {([{key:"FORNECEDORES",label:"Fornecedores",icon:Handshake},{key:"CLIENTES",label:"Clientes",icon:Users},{key:"ESTOQUE",label:"Estoque",icon:Package},{key:"FINANCEIRO",label:"Financeiro",icon:Wallet}] as const).map(({key,label,icon:Icon}) => <button key={key} type="button" className={rowClass} onClick={() => {setMoreOpen(false);navigate(key);}}><Icon size={20} aria-hidden="true" className="text-[color:var(--brand)] shrink-0"/><span className="text-sm font-semibold">{label}</span></button>)}
+              {([{key:"FORNECEDORES",label:"Fornecedores",icon:Handshake},{key:"CLIENTES",label:"Clientes",icon:Users},{key:"ESTOQUE",label:"Estoque",icon:Package},{key:"FINANCEIRO",label:"Financeiro",icon:Wallet},{key:"VISAO_GERAL",label:"Visão geral",icon:LayoutDashboard},{key:"INDICADORES",label:"Indicadores e atividade",icon:Activity}] as const).map(({key,label,icon:Icon}) => <button key={key} type="button" aria-current={area===key?"page":undefined} className={`${rowClass} ${area===key?"bg-[color:var(--brand-soft)]":""}`} onClick={() => {setMoreOpen(false);navigate(key);}}><Icon size={20} aria-hidden="true" className="text-[color:var(--brand)] shrink-0"/><span className="text-sm font-semibold leading-tight">{label}</span></button>)}
             </div><ul className="space-y-1">
               <li>
                 <button type="button" aria-current={moreActive ? "page" : undefined} onClick={() => { setMoreOpen(false); navigate("CARGAS"); }} className={`${rowClass} ${moreActive ? "bg-[color:var(--brand-soft)]" : ""}`}>

@@ -31,7 +31,7 @@ export function TrendChart({ points, series, format, area = false, label }: {
   };
   return (
     <div>
-      <p data-chart-scale className="mb-2 text-[11px] text-[color:var(--muted)]">Escala linear: {format(min)} a {format(max)} · picos preservados</p>
+      <p data-chart-scale className="sr-only">Escala linear: {format(min)} a {format(max)} · picos preservados</p>
       <output aria-live="polite" data-chart-value className="mb-2 flex min-h-11 flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-slate-50 px-2 py-2 text-[13px]">
         <span className="text-[color:var(--muted)]">{points[index].titulo}</span>
         <span className="flex flex-wrap gap-x-3">
@@ -42,7 +42,7 @@ export function TrendChart({ points, series, format, area = false, label }: {
           ))}
         </span>
       </output>
-      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={label} className="h-40 w-full touch-pan-y select-none" onPointerDown={pick} onPointerMove={pick}>
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={label} className="h-40 w-full touch-pan-y select-none sm:h-52" onPointerDown={pick} onPointerMove={pick}>
         <line x1="6" x2="594" y1={y(0)} y2={y(0)} stroke="#e2e8f0" />
         {series.map((item, s) => {
           const line = points.map((point, i) => `${x(i)},${y(point.valores[s])}`).join(" ");

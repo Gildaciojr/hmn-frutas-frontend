@@ -30,7 +30,9 @@ export function middleware(request: NextRequest) {
     (
       pathname.startsWith("/dashboard") ||
       pathname.startsWith("/financeiro") ||
-      pathname.startsWith("/relatorios")
+      pathname.startsWith("/relatorios") ||
+      pathname.startsWith("/visao-geral") ||
+      pathname.startsWith("/indicadores")
     )
   ) {
     return NextResponse.redirect(
@@ -59,5 +61,7 @@ export const config = {
     "/dashboard/:path*",
     "/financeiro/:path*",
     "/relatorios/:path*",
+    "/visao-geral/:path*",
+    "/indicadores/:path*",
   ],
 };

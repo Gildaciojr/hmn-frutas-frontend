@@ -46,7 +46,7 @@ export function ScrollTabs({ label, children, className = "", navigation = false
         </div>
         {edges.after && <button type="button" aria-label={`Mais opções: ${label}`} onClick={() => ref.current?.scrollBy({ left: 240, behavior: "smooth" })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-800"><ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
-      {(edges.before || edges.after) && <p className="mt-0.5 text-right text-[11px] text-slate-600">Deslize ou use as setas para ver todas as opções</p>}
+      {(edges.before || edges.after) && <p className="sr-only">Deslize ou use as setas para ver todas as opções</p>}
     </div>
   );
 }

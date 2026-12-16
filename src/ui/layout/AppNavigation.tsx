@@ -35,7 +35,7 @@ export function moduleTone(key: ModuleKey): { text: string; soft: string; bar: s
     : { text: "text-[color:var(--brand)]", soft: "bg-[color:var(--brand-soft)]", bar: "bg-[color:var(--brand)]" };
 }
 
-type NavigationTarget = ModuleKey | "SELECT_MODE" | "FORNECEDORES" | "CLIENTES" | "ESTOQUE";
+type NavigationTarget = ModuleKey | "SELECT_MODE" | "FORNECEDORES" | "CLIENTES" | "ESTOQUE" | "VISAO_GERAL" | "INDICADORES";
 
 ////////////////////////////////////////////////////////////
 // PROTEÇÃO DE RASCUNHO
@@ -145,6 +145,14 @@ export function useActiveModule(): ModuleKey | null {
   return null;
 }
 
+// Áreas gerenciais abertas pelo menu Mais (rotas próprias, sem módulo operacional ativo).
+export function useManagementArea(): "VISAO_GERAL" | "INDICADORES" | null {
+  const pathname = usePathname();
+  if (pathname.startsWith("/visao-geral")) return "VISAO_GERAL";
+  if (pathname.startsWith("/indicadores")) return "INDICADORES";
+  return null;
+}
+
 export function useModuleNavigation(): {
   active: ModuleKey | null;
   navigate: (target: NavigationTarget) => void;
@@ -165,6 +173,10 @@ export function useModuleNavigation(): {
         const href = "/dashboard#" + target.toLowerCase();
         if (window.location.pathname === "/dashboard") { if(window.location.hash !== "#"+target.toLowerCase()) history.pushState(null, "", href); window.dispatchEvent(new Event("hmn:dashboard-destination")); }
         else router.push(href);
+        return;
+      }
+      if (target === "VISAO_GERAL" || target === "INDICADORES") {
+        router.push(target === "VISAO_GERAL" ? "/visao-geral" : "/indicadores");
         return;
       }
       if (target === "SELECT_MODE") {

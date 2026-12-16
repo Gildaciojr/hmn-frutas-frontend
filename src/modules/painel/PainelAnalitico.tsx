@@ -2,10 +2,9 @@
 
 import ui from "@/ui/operational/operational.module.css";
 import { useModuleNavigation } from "@/ui/layout/AppNavigation";
-import { useAppStore } from "@/core/stores/useAppStore";
 import Link from "next/link";
 import { ScrollTabs } from "@/shared/components/ScrollTabs";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronRight,
@@ -14,6 +13,7 @@ import {
   Users,
   Truck,
   Wallet,
+  Handshake,
 } from "lucide-react";
 import { api } from "@/core/http/api";
 import { useAuthStore } from "@/core/stores/useAuthStore";
@@ -30,9 +30,7 @@ import { formatWeightBR } from "@/shared/utils/decimal-input";
 import { EstoqueDetalhe, type FiltroMovimento } from "./EstoqueDetalhe";
 import {
   categorias,
-  evolucaoEstoque,
   fromMg,
-  movimentos,
   PERIODOS,
   toMg,
   type Periodo,
@@ -138,7 +136,6 @@ function Cartao({
 }
 
 const GRAFICOS = [
-  ["estoque", "Estoque"],
   ["peso", "Comprado x vendido"],
   ["cargas", "Cargas"],
   ["perdas", "Perdas"],
@@ -147,57 +144,51 @@ const GRAFICOS = [
   ["comercial", "Comercialização"],
 ] as const;
 
-export function PainelAnalitico() {
-  const desktop = useSyncExternalStore(
-    (notify) => {
-      const media = window.matchMedia("(min-width:1024px)");
-      media.addEventListener("change", notify);
-      return () => media.removeEventListener("change", notify);
-    },
-    () => window.matchMedia("(min-width:1024px)").matches,
-    () => false,
-  );
+/** Visão geral: estoque atual e saldos acumulados (nenhum dado depende de período). */
+export function VisaoGeral() {
+  return <Painel parte="visao" />;
+}
+
+/** Indicadores e atividade: indicadores e gráficos sujeitos ao período escolhido. */
+export function IndicadoresAtividade() {
+  return <Painel parte="indicadores" />;
+}
+
+function Painel({ parte }: { parte: "visao" | "indicadores" }) {
+  const visao = parte === "visao";
   const { navigate, dialog } = useModuleNavigation();
-  const mode = useAppStore((state) => state.mode);
   const token = useAuthStore((state) => state.token);
   const enabled = !!token;
   const [periodo, setPeriodo] = useState<Periodo>("30d");
-  const [grafico, setGrafico] = useState<string>("estoque");
+  const [grafico, setGrafico] = useState<string>("peso");
   const [estoque, setEstoque] = useState<FiltroMovimento | null>(null);
-  const { historico, resumo } = useHistoricoEstoque();
+  const { historico, resumo } = useHistoricoEstoque(true, visao);
   const cargas = useQuery({
     queryKey: ["painel", "total-cargas"],
-    enabled,
+    enabled: enabled && !visao,
     queryFn: () => getCargas({ page: 1, pageSize: 1 }),
   });
   const disponiveis = useQuery({
     queryKey: ["painel", "cargas-disponiveis"],
-    enabled,
+    enabled: enabled && !visao,
     queryFn: () =>
       getCargas({ page: 1, pageSize: 1, disponibilidadeEfetiva: "DISPONIVEL" }),
   });
-  const receber = useTitulos("receber", enabled);
-  const pagar = useTitulos("pagar", enabled);
+  const receber = useTitulos("receber", enabled && visao);
+  const pagar = useTitulos("pagar", enabled && visao);
   const fluxo = useQuery({
     queryKey: ["financeiro-fluxo"],
-    enabled,
+    enabled: enabled && !visao,
     queryFn: getFluxoFinanceiro,
   });
   const despesas = useQuery({
     queryKey: ["painel", "despesas"],
-    enabled,
+    enabled: enabled && !visao,
     queryFn: getDespesasOperacionais,
   });
-  const consultas = [
-    historico,
-    resumo,
-    cargas,
-    disponiveis,
-    receber,
-    pagar,
-    fluxo,
-    despesas,
-  ];
+  const consultas = visao
+    ? [resumo, receber, pagar]
+    : [historico, cargas, disponiveis, fluxo, despesas];
 
   const dados = useMemo(() => {
     const h = historico.data;
@@ -235,7 +226,6 @@ export function PainelAnalitico() {
         ]
       : [];
     return {
-      lista: h ? movimentos(h) : [],
       pesos,
       valores,
       cargas: h
@@ -296,9 +286,17 @@ export function PainelAnalitico() {
   const maiorCategoria = Math.max(1, ...porCategoria.map((c) => c.valor));
 
   const aberto = (titulos?: TituloAberto[]) => {
-    if (!titulos) return { value: "…", hint: undefined as string | undefined };
+    if (!titulos)
+      return {
+        value: "…",
+        hint: undefined as string | undefined,
+        quantidade: null as number | null,
+        vencidos: null as number | null,
+      };
     const vencidos = titulos.filter((t) => t.vencido).length;
     return {
+      quantidade: titulos.length,
+      vencidos,
       value: brl(
         titulos.reduce((s, t) => s + Math.round(t.valorRestante * 100), 0) /
           100,
@@ -314,36 +312,42 @@ export function PainelAnalitico() {
   return (
     <section
       data-draft-ignore
-      aria-label="Painel analítico"
+      aria-label={visao ? "Visão geral" : "Indicadores e atividade"}
       className={`${ui.panel} space-y-3`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold">Visão geral</h2>
+        <h1 className="text-[20px] font-semibold">
+          {visao ? "Visão geral" : "Indicadores e atividade"}
+        </h1>
         <div className="flex items-center gap-2">
-          <div className="hidden sm:block">
-            <PeriodPicker
-              value={periodo}
-              options={PERIODOS}
-              onChange={setPeriodo}
-            />
-          </div>
-          <select
-            aria-label="Período do painel"
-            className={`${ui.panelPeriod} sm:hidden`}
-            value={periodo}
-            onChange={(event) => {
-              const selected = PERIODOS.find(
-                (item) => item.id === event.target.value,
-              );
-              if (selected) setPeriodo(selected.id);
-            }}
-          >
-            {PERIODOS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          {!visao && (
+            <>
+              <div className="hidden sm:block">
+                <PeriodPicker
+                  value={periodo}
+                  options={PERIODOS}
+                  onChange={setPeriodo}
+                />
+              </div>
+              <select
+                aria-label="Período do painel"
+                className={`${ui.panelPeriod} sm:hidden`}
+                value={periodo}
+                onChange={(event) => {
+                  const selected = PERIODOS.find(
+                    (item) => item.id === event.target.value,
+                  );
+                  if (selected) setPeriodo(selected.id);
+                }}
+              >
+                {PERIODOS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <button
             type="button"
             aria-label="Atualizar painel"
@@ -371,64 +375,88 @@ export function PainelAnalitico() {
           são zero. Use o botão de atualizar.
         </p>
       )}
-      <div className={ui.primary}>
-        <button
-          type="button"
-          data-indicador="Estoque físico"
-          onClick={() => setEstoque("")}
-          className={ui.stock}
-        >
-          <small>Estoque físico disponível · atual</small>
-          <strong>
-            {pronto(
-              !!resumo.data,
-              kg(resumo.data?.estoqueDisponivelExatoKg ?? 0),
-            )}
-          </strong>
-          <small>Ver movimentações →</small>
-        </button>
-        <div
-          className={ui.balances}
-          aria-label="Saldos acumulados, independentes do período"
-        >
-          <Link data-indicador="A pagar" href="/financeiro">
-            <small>A pagar · acumulado</small>
-            <b>{aPagar.value}</b>
-            <small>{aPagar.hint}</small>
-          </Link>
-          <Link data-indicador="A receber" href="/financeiro">
-            <small>A receber · acumulado</small>
-            <b>{aReceber.value}</b>
-            <small>{aReceber.hint}</small>
-          </Link>
-        </div>
-      </div>
-      <div className={ui.quick} aria-label="Ações rápidas">
-        <Link href="/cargas">
-          <Truck size={19} aria-hidden="true" />
-          Cargas
-        </Link>
-        <button
-          type="button"
-          onClick={() =>
-            navigate(mode === "VENDAS" ? "CLIENTES" : "FORNECEDORES")
-          }
-        >
-          <Users size={19} aria-hidden="true" />
-          {mode === "VENDAS" ? "Clientes" : "Fornecedores"}
-        </button>
-        <button type="button" onClick={() => setEstoque("")}>
-          <Boxes size={19} aria-hidden="true" />
-          Estoque
-        </button>
-        <Link href="/financeiro">
-          <Wallet size={19} aria-hidden="true" />
-          Financeiro
-        </Link>
-      </div>
-      <details open={desktop || undefined} className={ui.analytics}>
-        <summary>Indicadores e atividade · {nomePeriodo}</summary>
-        <div className={ui.metricGrid}>
+      {visao ? (
+        <>
+          <div className={ui.primary}>
+            <button
+              type="button"
+              data-indicador="Estoque físico"
+              onClick={() => setEstoque("")}
+              className={ui.stock}
+            >
+              <small>Estoque físico disponível · atual</small>
+              <strong>
+                {pronto(
+                  !!resumo.data,
+                  kg(resumo.data?.estoqueDisponivelExatoKg ?? 0),
+                )}
+              </strong>
+              <small>Ver movimentações →</small>
+            </button>
+            <div
+              className={ui.balances}
+              aria-label="Saldos acumulados, independentes do período"
+            >
+              <Link data-indicador="A pagar" href="/financeiro">
+                <small>A pagar · acumulado</small>
+                <b>{aPagar.value}</b>
+                <small>{aPagar.hint}</small>
+              </Link>
+              <Link data-indicador="A receber" href="/financeiro">
+                <small>A receber · acumulado</small>
+                <b>{aReceber.value}</b>
+                <small>{aReceber.hint}</small>
+              </Link>
+            </div>
+          </div>
+          <div className={ui.metricGrid} aria-label="Títulos em aberto">
+            <Indicador
+              label="Títulos em aberto"
+              value={
+                aPagar.quantidade === null || aReceber.quantidade === null
+                  ? "…"
+                  : inteiro(aPagar.quantidade + aReceber.quantidade)
+              }
+              hint="a pagar e a receber · acumulado"
+              href="/financeiro"
+            />
+            <Indicador
+              label="Títulos vencidos"
+              value={
+                aPagar.vencidos === null || aReceber.vencidos === null
+                  ? "…"
+                  : inteiro(aPagar.vencidos + aReceber.vencidos)
+              }
+              hint="a pagar e a receber · acumulado"
+              href="/financeiro"
+            />
+          </div>
+          <div className={ui.quick} aria-label="Atalhos">
+            <Link href="/cargas">
+              <Truck size={19} aria-hidden="true" />
+              Cargas
+            </Link>
+            <button type="button" onClick={() => navigate("CLIENTES")}>
+              <Users size={19} aria-hidden="true" />
+              Clientes
+            </button>
+            <button type="button" onClick={() => navigate("FORNECEDORES")}>
+              <Handshake size={19} aria-hidden="true" />
+              Fornecedores
+            </button>
+            <button type="button" onClick={() => setEstoque("")}>
+              <Boxes size={19} aria-hidden="true" />
+              Estoque
+            </button>
+            <Link href="/financeiro">
+              <Wallet size={19} aria-hidden="true" />
+              Financeiro
+            </Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={ui.metricGrid} aria-label={`Indicadores · ${nomePeriodo}`}>
           <Indicador
             label="Cargas"
             value={pronto(
@@ -483,8 +511,7 @@ export function PainelAnalitico() {
                 ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }}
           />
-        </div>
-      </details>
+          </div>
       <ScrollTabs
         label="Escolher gráfico"
         activeKey={grafico}
@@ -503,20 +530,6 @@ export function PainelAnalitico() {
         ))}
       </ScrollTabs>
       <div className="grid gap-3 lg:grid-cols-2">
-        <Cartao
-          id="estoque"
-          ativo={grafico}
-          titulo="Reconstrução do estoque"
-          nota="Reconstrução pelos registros atuais e suas datas operacionais; não é trilha histórica de eventos. Reversões e edições podem alterar períodos anteriores."
-        >
-          <TrendChart
-            area
-            label="Reconstrução do estoque pelos registros atuais"
-            points={historico.data ? evolucaoEstoque(dados.lista, periodo) : []}
-            series={[{ nome: "Estoque", cor: "#047857" }]}
-            format={kg}
-          />
-        </Cartao>
         <Cartao
           id="peso"
           ativo={grafico}
@@ -627,6 +640,8 @@ export function PainelAnalitico() {
           />
         </Cartao>
       </div>
+        </>
+      )}
       {dialog}
       {estoque !== null && (
         <EstoqueDetalhe
