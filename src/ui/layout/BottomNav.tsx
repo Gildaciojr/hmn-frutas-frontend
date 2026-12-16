@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, Handshake, Package, Wallet, Boxes, LayoutDashboard, Activity, ChevronRight, Ellipsis, LogOut, X } from "lucide-react";
+import { Users, Handshake, Package, Wallet, Boxes, LayoutDashboard, Activity, Receipt, ChevronRight, Ellipsis, LogOut, X } from "lucide-react";
 
 import { MODULE_ITEMS, moduleTone, useManagementArea, useModuleNavigation } from "./AppNavigation";
 
@@ -161,7 +161,7 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
             </div>
 
             <div className="grid grid-cols-2 gap-1 border-b border-[color:var(--border-soft)] pb-2 mb-2">
-              {([{key:"FORNECEDORES",label:"Fornecedores",icon:Handshake},{key:"CLIENTES",label:"Clientes",icon:Users},{key:"ESTOQUE",label:"Estoque",icon:Package},{key:"FINANCEIRO",label:"Financeiro",icon:Wallet},{key:"VISAO_GERAL",label:"Visão geral",icon:LayoutDashboard},{key:"INDICADORES",label:"Indicadores e atividade",icon:Activity}] as const).map(({key,label,icon:Icon}) => <button key={key} type="button" aria-current={area===key?"page":undefined} className={`${rowClass} ${area===key?"bg-[color:var(--brand-soft)]":""}`} onClick={() => {setMoreOpen(false);navigate(key);}}><Icon size={20} aria-hidden="true" className="text-[color:var(--brand)] shrink-0"/><span className="text-sm font-semibold leading-tight">{label}</span></button>)}
+              {([{key:"FORNECEDORES",label:"Fornecedores",icon:Handshake},{key:"CLIENTES",label:"Clientes",icon:Users},{key:"ESTOQUE",label:"Estoque",icon:Package},{key:"FINANCEIRO",label:"Financeiro",icon:Wallet},{key:"REGISTRO_PAGAMENTOS",label:"Registro de Pagamentos",icon:Receipt},{key:"VISAO_GERAL",label:"Visão geral",icon:LayoutDashboard},{key:"INDICADORES",label:"Indicadores e atividade",icon:Activity}] as const).map(({key,label,icon:Icon}) => <button key={key} type="button" aria-current={area===key?"page":undefined} className={`${rowClass} ${area===key?"bg-[color:var(--brand-soft)]":""}`} onClick={() => {setMoreOpen(false);navigate(key);}}><Icon size={20} aria-hidden="true" className="text-[color:var(--brand)] shrink-0"/><span className="text-sm font-semibold leading-tight">{label}</span></button>)}
             </div><ul className="space-y-1">
               <li>
                 <button type="button" aria-current={moreActive ? "page" : undefined} onClick={() => { setMoreOpen(false); navigate("CARGAS"); }} className={`${rowClass} ${moreActive ? "bg-[color:var(--brand-soft)]" : ""}`}>

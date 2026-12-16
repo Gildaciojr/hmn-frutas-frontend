@@ -35,7 +35,7 @@ export function moduleTone(key: ModuleKey): { text: string; soft: string; bar: s
     : { text: "text-[color:var(--brand)]", soft: "bg-[color:var(--brand-soft)]", bar: "bg-[color:var(--brand)]" };
 }
 
-type NavigationTarget = ModuleKey | "FORNECEDORES" | "CLIENTES" | "ESTOQUE" | "VISAO_GERAL" | "INDICADORES";
+type NavigationTarget = ModuleKey | "FORNECEDORES" | "CLIENTES" | "ESTOQUE" | "VISAO_GERAL" | "INDICADORES" | "REGISTRO_PAGAMENTOS";
 
 ////////////////////////////////////////////////////////////
 // PROTEÇÃO DE RASCUNHO
@@ -146,10 +146,11 @@ export function useActiveModule(): ModuleKey | null {
 }
 
 // Áreas gerenciais abertas pelo menu Mais (rotas próprias, sem módulo operacional ativo).
-export function useManagementArea(): "VISAO_GERAL" | "INDICADORES" | null {
+export function useManagementArea(): "VISAO_GERAL" | "INDICADORES" | "REGISTRO_PAGAMENTOS" | null {
   const pathname = usePathname();
   if (pathname.startsWith("/visao-geral")) return "VISAO_GERAL";
   if (pathname.startsWith("/indicadores")) return "INDICADORES";
+  if (pathname.startsWith("/registro-pagamentos")) return "REGISTRO_PAGAMENTOS";
   return null;
 }
 
@@ -179,6 +180,7 @@ export function useModuleNavigation(): {
         router.push(target === "VISAO_GERAL" ? "/visao-geral" : "/indicadores");
         return;
       }
+      if (target === "REGISTRO_PAGAMENTOS") { router.push("/registro-pagamentos"); return; }
       if (target === "CARGAS") { router.push("/cargas"); return; }
       if (target === "COMPRAS" || target === "VENDAS") {
         if(window.location.pathname === "/dashboard") {

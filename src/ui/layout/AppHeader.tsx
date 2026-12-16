@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useAppStore } from "@/core/stores/useAppStore";
 import { useAuthStore } from "@/core/stores/useAuthStore";
 import { useRouter } from "next/navigation";
-import { Activity, LayoutDashboard, LogOut } from "lucide-react";
+import { Activity, LayoutDashboard, LogOut, Receipt } from "lucide-react";
 import { NotificationBell } from "@/ui/notifications/NotificationBell";
 import { UserAvatar } from "@/ui/user/UserAvatar";
 
@@ -152,11 +152,12 @@ export function AppHeader() {
                 </li>
               );
             })}
-            {([["VISAO_GERAL", "Visão geral", LayoutDashboard], ["INDICADORES", "Indicadores", Activity]] as const).map(([key, label, Icon]) => (
+            {([["REGISTRO_PAGAMENTOS", "Pagamentos", Receipt], ["VISAO_GERAL", "Visão geral", LayoutDashboard], ["INDICADORES", "Indicadores", Activity]] as const).map(([key, label, Icon]) => (
               <li key={key}>
                 <button
                   type="button"
                   aria-current={area === key ? "page" : undefined}
+                  title={key === "REGISTRO_PAGAMENTOS" ? "Registro de Pagamentos" : undefined}
                   onClick={() => navigate(key)}
                   className={`relative inline-flex h-11 items-center gap-2 rounded-[10px] px-3 xl:px-4 whitespace-nowrap transition-colors ${area === key ? "bg-[color:var(--brand-soft)] text-[color:var(--brand)]" : "text-[color:var(--muted)] hover:bg-[color:var(--surface-200)] hover:text-[color:var(--foreground)]"}`}
                 >

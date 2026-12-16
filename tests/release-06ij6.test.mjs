@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const dir = "src/modules/registro-pagamentos/";
+
+test("Registro de Pagamentos está no menu Mais, no cabeçalho desktop e na rota protegida", () => {
+  assert.match(read("src/ui/layout/BottomNav.tsx"), /REGISTRO_PAGAMENTOS[^}]*Registro de Pagamentos/);
+  assert.match(read("src/ui/layout/AppHeader.tsx"), /REGISTRO_PAGAMENTOS/);
+  assert.match(read("src/ui/layout/AppNavigation.tsx"), /router\.push\("\/registro-pagamentos"\)/);
+  const middleware = read("middleware.ts");
+  assert.match(middleware, /pathname\.startsWith\("\/registro-pagamentos"\)/);
+  assert.match(middleware, /"\/registro-pagamentos\/:path\*"/);
+  assert.match(read("app/registro-pagamentos/page.tsx"), /RegistroPagamentosPage/);
+});
+
+test("a baixa reutiliza o contrato canônico e não cria caminho paralelo", () => {
+  const service = read(`${dir}registro-pagamentos.service.ts`);
+  assert.match(service, /registrarPagamentoFinanceiro/);
+  assert.doesNotMatch(service, /api\.post/);
+  assert.match(service, /\/financeiro\/receber/);
+  assert.match(service, /\/financeiro\/pagar/);
+  assert.match(service, /\/financeiro\/transacao\/\$\{transacaoId\}\/pagamentos/);
+  const financial = read("src/modules/vendas/services/financeiro.service.ts");
+  assert.match(financial, /guardedPayment\(`\/financeiro\/transacao\/\$\{transacaoId\}\/pagamento`/);
+  for (const file of ["registro-pagamentos.service.ts", "operacoes.ts", "PagamentoPanel.tsx", "RegistroPagamentosPage.tsx"]) {
+    const source = read(`${dir}${file}`);
+    assert.doesNotMatch(source, /:\s*any\b|as any|as unknown as/, file);
+  }
+});
+
+test("o painel exige revisão, reconfere saldo/versão e bloqueia envio repetido", () => {
+  const panel = read(`${dir}PagamentoPanel.tsx`);
+  assert.match(panel, /Revisar \$\{verbo\}/);
+  assert.match(panel, /Confirmar recebimento/);
+  assert.match(panel, /Confirmar pagamento/);
+  assert.match(panel, /async function conferir\(\)/);
+  assert.match(panel, /await conferir\(\)/);
+  assert.match(panel, /travado\.current/);
+  assert.match(panel, /Boolean\(pendente\)/);
+  assert.match(panel, /não reenvie/i);
+  assert.match(panel, /bloqueioDoTitulo/);
+  assert.match(panel, /Abrir Financeiro › Acordos/);
+  assert.ok(panel.indexOf("registrarPagamentoTitulo(") > panel.indexOf("async function confirmar()"));
+  assert.doesNotMatch(panel.slice(0, panel.indexOf("async function confirmar()")), /registrarPagamentoTitulo\(/);
+  for (const forma of ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE"]) assert.match(panel, new RegExp(`"${forma}"`));
+});
+
+test("atualização pós-pagamento é direcionada, sem limpar todo o cache", () => {
+  const service = read(`${dir}registro-pagamentos.service.ts`);
+  for (const chave of ["financeiro-resumo", "financeiro-fluxo", "cliente-historico", "fornecedor-financeiro", "compras-dashboard", "admin-dashboard"])
+    assert.match(service, new RegExp(`"${chave}"`));
+  assert.doesNotMatch(service, /invalidateQueries\(\)/);
+});
+
+test("pesquisa por placa normalizada, quitadas somente leitura e modos separados", () => {
+  const ops = read(`${dir}operacoes.ts`);
+  assert.match(ops, /normalizarPlaca/);
+  assert.match(ops, /replace\(\/\[\^A-Z0-9\]\/g, ""\)/);
+  assert.match(ops, /"ACORDO" \| "QUITADO" \| "CANCELADO"/);
+  const page = read(`${dir}RegistroPagamentosPage.tsx`);
+  assert.match(page, /Receber de cliente/);
+  assert.match(page, /Pagar fornecedor/);
+  assert.match(page, /Quitadas/);
+  assert.match(page, /SmartSelect/);
+  assert.match(page, /Há dados preenchidos/);
+});
