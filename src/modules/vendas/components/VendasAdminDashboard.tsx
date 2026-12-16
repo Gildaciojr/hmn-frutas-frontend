@@ -36,6 +36,7 @@ export function VendasAdminDashboard() {
               Vendas
             </h1>
           </div>
+          <NovoClienteQuickCard />
         </header>
 
         {/* ================= OPERAÇÃO ================= */}
@@ -54,8 +55,6 @@ export function VendasAdminDashboard() {
           </div>
 
           <aside aria-label="Apoio à venda" className="min-w-0 space-y-4 xl:col-span-4 xl:col-start-9 xl:row-start-2">
-            <NovoClienteQuickCard />
-
             <UltimasComprasCard />
 
             <section className="soft-card rounded-2xl p-3 sm:p-4 min-w-0 space-y-3">

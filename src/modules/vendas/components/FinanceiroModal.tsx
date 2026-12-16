@@ -137,7 +137,7 @@ export function FinanceiroModal() {
               fixed inset-0 z-[90]
 
               bg-black/45
-              backdrop-blur-[6px]
+
             "
           />
 
@@ -191,7 +191,7 @@ export function FinanceiroModal() {
 
               bg-[color:var(--surface-100)]
 
-              shadow-[0_40px_120px_rgba(0,0,0,0.30)]
+              shadow-xl
             "
           >
             {/* ================================================= */}

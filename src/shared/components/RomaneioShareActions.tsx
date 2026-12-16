@@ -30,6 +30,9 @@ export interface RomaneioShareActionsProps {
   contexto: "VENDA" | "COMPRA";
   disabled?: boolean;
   onClose?: () => void;
+  /** PDF já obtido pelo chamador (evita nova geração) e apresentação sem moldura própria. */
+  file?: File | null;
+  embedded?: boolean;
 }
 
 export function RomaneioShareActions({
@@ -41,8 +44,11 @@ export function RomaneioShareActions({
   contexto,
   disabled = false,
   onClose,
+  file: providedFile = null,
+  embedded = false,
 }: RomaneioShareActionsProps) {
-  const [file, setFile] = useState<File | null>(null);
+  const [preparedFile, setFile] = useState<File | null>(null);
+  const file = providedFile ?? preparedFile;
   const [shareSupported, setShareSupported] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -168,9 +174,9 @@ export function RomaneioShareActions({
   return (
     <section
       aria-label={`Ações do romaneio de ${contexto === "VENDA" ? "venda" : "compra"}`}
-      className="w-full min-w-0 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 text-slate-700 sm:p-4"
+      className={embedded ? "w-full min-w-0 space-y-2 text-slate-700" : "w-full min-w-0 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 text-slate-700 sm:p-4"}
     >
-      <div className="flex min-w-0 items-start justify-between gap-2">
+      {!embedded && <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
             <FileText size={17} className="shrink-0" />
@@ -196,12 +202,12 @@ export function RomaneioShareActions({
             <X size={18} />
           </button>
         )}
-      </div>
-      <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+      </div>}
+      <div className="grid min-w-0 grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:flex sm:flex-wrap">
         <button
           type="button"
           onClick={() => void handleShare()}
-          disabled={disabled || loading || shareSupported === false}
+          disabled={disabled || loading || (shareSupported ?? (file ? canSharePdfFile(file) : null)) === false}
           className={`${buttonClass} border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700`}
         >
           {loading ? (
@@ -238,11 +244,11 @@ export function RomaneioShareActions({
           O PDF continua disponível para compartilhar ou baixar.
         </p>
       )}
-      <p className="text-xs leading-relaxed text-slate-500">
+      {!embedded && <p className="text-xs leading-relaxed text-slate-500">
         O primeiro clique prepara o PDF; quando estiver pronto, toque novamente
         para compartilhar. No desktop/WhatsApp Web, baixe e anexe o arquivo
         manualmente. Abrir a conversa não anexa o PDF.
-      </p>
+      </p>}
       {feedback && (
         <p
           role={feedback.error ? "alert" : "status"}

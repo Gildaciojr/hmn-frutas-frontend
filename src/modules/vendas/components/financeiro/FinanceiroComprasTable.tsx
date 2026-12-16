@@ -10,7 +10,7 @@ import { SITUACAO_META, proximoVencimento, situacoesDosTitulos, useFinanceList }
 import { useCompras } from "@/modules/compras/hooks/useCompras";
 import { CompraViewModal } from "@/modules/compras/components/CompraViewModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
-import { RomaneioShareActions } from "@/shared/components/RomaneioShareActions";
+import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import { DocumentError } from "@/shared/services/document.service";
 
 function formatCurrency(value: number | string) {
@@ -190,7 +190,7 @@ export function FinanceiroComprasTable() {
       />
       <FinanceListState erro={Boolean(error)} vazioFiltrado={!loading && compras.length > 0 && lista.filtrados.length === 0} onRetry={() => void refetch()} />
       {compraRomaneio && (
-        <RomaneioShareActions
+        <RomaneioModal
           key={`${compraRomaneio.id}-${compraRomaneio.updatedAt}`}
           documentUrl={`/romaneios/compra/${compraRomaneio.id}/pdf`}
           filename={getCompraDocumentFilename(compraRomaneio)}

@@ -52,25 +52,24 @@ export function FinanceiroResumo() {
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
-          ["Recebido realizado", resumo?.totalRecebido ?? 0],
-          ["Pago realizado", resumo?.totalPago ?? 0],
-          ["A receber", resumo?.totalAReceber ?? 0],
-          ["A pagar", resumo?.totalAPagar ?? 0],
-        ].map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-[var(--radius-md)] border border-[color:var(--border-soft)] bg-white px-3 py-2 shadow-[var(--shadow-soft)]">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[color:var(--muted)]">{label}</p>
-            <p className="mt-1 break-words text-[17px] sm:text-[19px] font-semibold tabular">{loading ? "..." : formatCurrency(Number(value))}</p>
+          ["Recebido realizado", resumo?.totalRecebido ?? 0, "bg-emerald-600"],
+          ["Pago realizado", resumo?.totalPago ?? 0, "bg-slate-500"],
+          ["A receber", resumo?.totalAReceber ?? 0, "bg-emerald-300"],
+          ["A pagar", resumo?.totalAPagar ?? 0, "bg-rose-400"],
+        ].map(([label, value, dot]) => (
+          <div key={label} className="min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 py-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]"><span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />{label}</p>
+            <p className="mt-0.5 break-words text-[16px] sm:text-[18px] font-semibold tabular-nums">{loading ? "..." : formatCurrency(Number(value))}</p>
           </div>
         ))}
       </div>
-      <button type="button" aria-expanded={resumoAberto} onClick={()=>setResumoAberto(v=>!v)} className="min-h-11 w-full rounded-xl border px-3 text-sm font-semibold">{resumoAberto?"Recolher resumo":"Ver resumo completo"}</button>
+      <button type="button" aria-expanded={resumoAberto} onClick={()=>setResumoAberto(v=>!v)} className="min-h-11 w-full rounded-xl border border-[color:var(--border-soft)] bg-white px-3 text-[13px] font-semibold text-[color:var(--muted)] hover:text-[color:var(--foreground)]">{resumoAberto?"Recolher resumo":"Ver resumo completo"}</button>
       <div className={resumoAberto?"space-y-2":"hidden"}>
       {/* ========================================================= */}
       {/* HERO FINANCEIRO */}
       {/* ========================================================= */}
       <motion.div
         onClick={() => openModal(null)}
-        whileHover={{ y: -2 }}
         transition={{ duration: 0.2 }}
         className={`
           group
@@ -102,17 +101,13 @@ export function FinanceiroResumo() {
                 border-emerald-200
                 bg-[linear-gradient(135deg,#f0fdf4_0%,#ffffff_48%,#ecfdf5_100%)]
 
-                shadow-[0_18px_45px_rgba(16,185,129,0.12)]
-
-                hover:shadow-[0_26px_60px_rgba(16,185,129,0.16)]
+                shadow-sm
               `
               : `
                 border-red-200
                 bg-[linear-gradient(135deg,#fef2f2_0%,#ffffff_48%,#fff1f2_100%)]
 
-                shadow-[0_18px_45px_rgba(239,68,68,0.12)]
-
-                hover:shadow-[0_26px_60px_rgba(239,68,68,0.16)]
+                shadow-sm
               `
           }
         `}

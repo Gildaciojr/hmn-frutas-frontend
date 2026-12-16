@@ -20,6 +20,7 @@ import { ClienteForm } from "./ClienteForm";
 import { ClienteFinanceiroModal } from "./ClienteFinanceiroModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 import { DocumentError } from "@/shared/services/document.service";
+import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import {
   getClienteHistorico,
   getClienteRelatorio,
@@ -55,7 +56,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
   const dialogRef = useModalFocus(open, onClose);
   const isViewMode = !!cliente;
 
-  const { view, download } = useDocumentActions();
+  const { download } = useDocumentActions();
   const [isEditMode, setIsEditMode] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -72,24 +73,12 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
     catch (error: unknown) { setPdfError(error instanceof DocumentError ? error.message : "Não foi possível gerar o PDF. Tente novamente."); }
     finally { setPdfLoading(false); }
   }
-  const [romaneioError, setRomaneioError] = useState<{ id: string; message: string } | null>(null);
+  // Romaneio em modal flutuante (portal): o documento nunca é renderizado dentro do card.
+  const [romaneio, setRomaneio] = useState<{ id: string; numero: string } | null>(null);
 
-  async function handleRomaneio(vendaId: string | undefined) {
+  function handleRomaneio(vendaId: string | undefined, numero?: string | null) {
     if (!vendaId) return;
-    setRomaneioError(null);
-
-    try {
-      await view({
-        newTab: true,
-        url: `/romaneios/venda/${vendaId}/pdf`,
-        filename: `romaneio-${vendaId}.pdf`,
-      });
-    } catch (error: unknown) {
-      setRomaneioError({
-        id: vendaId,
-        message: error instanceof DocumentError ? error.message : "Não foi possível abrir o romaneio. Tente novamente.",
-      });
-    }
+    setRomaneio({ id: vendaId, numero: numero?.trim() || vendaId });
   }
 
   ////////////////////////////////////////////////////////////
@@ -1355,13 +1344,10 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                           {/* ===================================================== */}
 
                                           <div className="pt-3 mt-2 border-t border-emerald-100">
-                                            {romaneioError && romaneioError.id === t.venda?.id && (
-                                              <p role="alert" className="mb-2 rounded-xl bg-red-50 p-3 text-xs text-red-700">{romaneioError.message}</p>
-                                            )}
                                             <button
                                               disabled={!t.venda?.id}
                                               onClick={() => {
-                                                void handleRomaneio(t.venda?.id);
+                                                handleRomaneio(t.venda?.id, t.venda?.numeroRomaneio);
                                               }}
                                               className="
       group/pdf
@@ -1784,6 +1770,18 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
           setFinanceiroTransacao(null);
         }}
       />
+      {romaneio && cliente && (
+        <RomaneioModal
+          key={`${cliente.id}-${romaneio.id}`}
+          documentUrl={`/romaneios/venda/${romaneio.id}/pdf`}
+          filename={`romaneio-${romaneio.id}.pdf`}
+          title={`Romaneio de venda ${romaneio.numero}`}
+          destinatarioNome={cliente.nome}
+          destinatarioTelefone={cliente.telefone}
+          contexto="VENDA"
+          onClose={() => setRomaneio(null)}
+        />
+      )}
     </>,
     document.body,
   );

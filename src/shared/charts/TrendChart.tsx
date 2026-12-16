@@ -18,7 +18,7 @@ export function TrendChart({ points, series, format, area = false, label }: {
   label: string;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
-  if (!points.length) return <p className="py-6 text-center text-sm text-[color:var(--muted)]">Sem dados no período.</p>;
+  if (!points.length) return <p role="status" className="rounded-xl bg-[color:var(--surface-100)] py-8 text-center text-sm text-[color:var(--muted)]">Sem dados no período.</p>;
   const index = Math.min(selected ?? points.length - 1, points.length - 1);
   const values = points.flatMap((point) => point.valores);
   const max = Math.max(1, ...values), min = Math.min(0, ...values);
@@ -42,8 +42,16 @@ export function TrendChart({ points, series, format, area = false, label }: {
           ))}
         </span>
       </output>
-      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={label} className="h-40 w-full touch-pan-y select-none sm:h-52" onPointerDown={pick} onPointerMove={pick}>
-        <line x1="6" x2="594" y1={y(0)} y2={y(0)} stroke="#e2e8f0" />
+      {series.length > 1 && (
+        <div className="mb-1 flex flex-wrap gap-x-3 text-[11px] font-medium">
+          {series.map((item) => <span key={item.nome} className="inline-flex items-center gap-1 text-[color:var(--muted)]"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: item.cor }} />{item.nome}</span>)}
+        </div>
+      )}
+      <div className="relative">
+      <span aria-hidden="true" className="pointer-events-none absolute left-1 top-0 z-10 max-w-[60%] truncate rounded bg-white/80 px-1 text-[10px] tabular-nums text-[color:var(--muted)]">{format(max)}</span>
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label={label} className="h-36 w-full touch-pan-y select-none sm:h-48" onPointerDown={pick} onPointerMove={pick}>
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="6" x2="594" y1={12 + 138 * f} y2={12 + 138 * f} stroke="#f1f5f9" vectorEffect="non-scaling-stroke" />)}
+        <line x1="6" x2="594" y1={y(0)} y2={y(0)} stroke="#cbd5e1" vectorEffect="non-scaling-stroke" />
         {series.map((item, s) => {
           const line = points.map((point, i) => `${x(i)},${y(point.valores[s])}`).join(" ");
           return (
@@ -56,10 +64,10 @@ export function TrendChart({ points, series, format, area = false, label }: {
         <line x1={x(index)} x2={x(index)} y1="4" y2="152" stroke="#94a3b8" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
         {series.map((item, s) => <circle key={item.nome} cx={x(index)} cy={y(points[index].valores[s])} r="4" fill={item.cor} />)}
       </svg>
+      </div>
       <input type="range" min={0} max={points.length - 1} value={index} onChange={(event) => setSelected(Number(event.target.value))} aria-label={`Selecionar ponto: ${label}`} aria-valuetext={points[index].titulo} className="sr-only focus:not-sr-only focus:w-full" />
       <div className="flex justify-between text-[11px] text-[color:var(--muted)]">
         <span>{points[0].rotulo}</span>
-        {series.length > 1 && <span className="flex gap-2">{series.map((item) => <span key={item.nome} style={{ color: item.cor }}>● {item.nome}</span>)}</span>}
         <span>{points[points.length - 1].rotulo}</span>
       </div>
     </div>

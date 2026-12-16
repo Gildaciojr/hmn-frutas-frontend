@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart,Truck,ArrowLeftRight,FileText,type LucideIcon } from "lucide-react";
+import { ShoppingCart,Truck,ArrowLeftRight,FileText,Wallet,type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
@@ -52,20 +52,12 @@ export function FinanceiroDashboard() {
     gap-3
   "
           >
-            <div
-              className="
-                w-10 h-10 rounded-[20px]
-                bg-gradient-to-br from-emerald-500 to-emerald-700
-                flex items-center justify-center
-                text-white text-sm
-                shadow-[0_10px_24px_rgba(4,120,87,0.18)]
-              "
-            >
-              ↗
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[color:var(--brand-soft)] text-[color:var(--brand)]">
+              <Wallet size={18} aria-hidden="true" />
             </div>
 
             <div className="flex flex-col">
-              <h2 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-[color:var(--foreground)]">
+              <h2 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-[color:var(--foreground)]">
                 Financeiro
               </h2>
             </div>

@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useVendas } from "@/modules/vendas/hooks/useVendas";
 import type { Venda } from "@/modules/vendas/services/vendas.service";
 import { VendaEditModal } from "@/modules/vendas/components/VendaEditModal";
-import { RomaneioShareActions } from "@/shared/components/RomaneioShareActions";
+import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import { FinanceiroDetalhesModal } from "./FinanceiroDetalhes";
 import { FinanceListState, FinanceToolbar, LoadMore } from "./FinanceToolbar";
 import { proximoVencimento, useFinanceList, type Situacao } from "./finance-list";
@@ -99,7 +99,7 @@ function VendasRecentesTable() {
         />
         <FinanceListState erro={Boolean(error)} vazioFiltrado={!loading && vendas.length > 0 && lista.filtrados.length === 0} onRetry={() => void refetch()} />
         {vendaRomaneio && (
-          <RomaneioShareActions
+          <RomaneioModal
             key={`${vendaRomaneio.id}-${vendaRomaneio.updatedAt}`}
             documentUrl={`/romaneios/venda/${vendaRomaneio.id}/pdf`}
             filename={`romaneio-${vendaRomaneio.id}.pdf`}

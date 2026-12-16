@@ -480,7 +480,11 @@ select {
 @keyframes hmn-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .hmn-select-sheet { animation: hmn-sheet-in 180ms ease-out; }
 .hmn-select-backdrop { animation: hmn-fade-in 160ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .hmn-select-sheet, .hmn-select-backdrop { animation: none; } }
+/* Entradas leves (apenas opacity/transform) das telas de acesso. */
+@keyframes hmn-rise-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.hmn-home-in { animation: hmn-rise-in 260ms ease-out; }
+.hmn-login-card { animation: hmn-rise-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .hmn-select-sheet, .hmn-select-backdrop, .hmn-home-in, .hmn-login-card { animation: none; } }
 
 
 /* ================= MOBILE: CONTROLES EDITAVEIS (iOS Safari) =================
