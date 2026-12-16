@@ -174,6 +174,9 @@ export function NovaVendaCard({
   const [cargaPickerOpen, setCargaPickerOpen] = useState(false);
   const placaInputRef = useRef<HTMLInputElement>(null);
   const placaManualRef = useRef(false);
+  // Intencao ativa de escolha de carga: respostas antigas (fechar, placa manual, nova escolha, desmontar) sao descartadas.
+  const origemIntentRef = useRef(0);
+  useEffect(() => () => { origemIntentRef.current += 1; }, []);
   const [originLoading, setOriginLoading] = useState(false);
   const contextOrigin = useRef<string | null>(null);
   const [compraOrigemId, setCompraOrigemId] = useState<string | null>(null);
@@ -448,6 +451,7 @@ export function NovaVendaCard({
   }
 
   function limparCompraOrigem() {
+    origemIntentRef.current += 1;
     setSelectedOrigin(null); contextOrigin.current = null;
     setCompraOrigemId(null);
     setCompraOrigemNumeroFolha(null);
@@ -511,7 +515,9 @@ export function NovaVendaCard({
 
   /** Aplica a carga escolhida no seletor, reconsultando a disponibilidade no servidor (nao usa a lista em cache). */
   async function escolherCargaOrigem(id: string): Promise<string | null> {
+    const intent = ++origemIntentRef.current;
     const data = await getCarga(id);
+    if (intent !== origemIntentRef.current) return null;
     if (!data.novaVendaVinculada.permitida) return data.novaVendaVinculada.motivo ?? "Esta carga não permite uma nova venda vinculada.";
     const preenchidoManualmente = Boolean(pesoBruto || quantidadeFrutas || (!compraOrigemId && motoristaNome) || (pesoDesconto && pesoDesconto !== "0"));
     if (preenchidoManualmente && !window.confirm("Importar esta carga vai substituir placa, motorista, telefone, modelo e zerar os pesos e a quantidade de frutas já preenchidos. Continuar?")) return "Importação cancelada. Os dados preenchidos foram mantidos.";
@@ -521,6 +527,7 @@ export function NovaVendaCard({
   }
 
   function informarPlacaManualmente() {
+    origemIntentRef.current += 1;
     setCargaPickerOpen(false);
     window.setTimeout(() => { placaManualRef.current = true; placaInputRef.current?.focus(); }, 0);
   }
@@ -2206,6 +2213,12 @@ export function NovaVendaCard({
                     event.currentTarget.blur();
                     setCargaPickerOpen(true);
                   }}
+                  onClick={(event) => {
+                    // Fechar o seletor deixa o foco na placa: um novo toque precisa reabri-lo.
+                    if (isEditMode || compraOrigemId || placa || placaManualRef.current || cargaPickerOpen) return;
+                    event.currentTarget.blur();
+                    setCargaPickerOpen(true);
+                  }}
                   onBlur={() => { placaManualRef.current = false; }}
                   onChange={(e) => {
                     const placaNormalizada = normalizarPlaca(e.target.value);
@@ -2362,9 +2375,10 @@ export function NovaVendaCard({
               )}
               {!isEditMode && (
                 <CargaOrigemPicker
+                  key={cargaPickerOpen ? "aberto" : "fechado"}
                   open={cargaPickerOpen}
                   selectedId={compraOrigemId}
-                  onClose={() => setCargaPickerOpen(false)}
+                  onClose={() => { origemIntentRef.current += 1; setCargaPickerOpen(false); }}
                   onSelect={escolherCargaOrigem}
                   onManual={informarPlacaManualmente}
                 />

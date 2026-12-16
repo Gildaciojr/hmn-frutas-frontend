@@ -77,6 +77,14 @@ export function CargaOrigemPicker({
     return () => { visual?.removeEventListener("resize", update); visual?.removeEventListener("scroll", update); document.body.style.overflow = overflow; };
   }, [open]);
 
+  // Esc fecha mesmo quando o foco nao esta dentro do modal (celular sem foco automatico na busca).
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [open, onClose]);
+
   useEffect(() => {
     if (open) dialog.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current, open]);
