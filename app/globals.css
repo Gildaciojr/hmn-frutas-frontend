@@ -530,3 +530,16 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   scroll-margin-bottom: 6rem;
 }
+
+/* A scrollbar customizada de 10px reservava uma faixa lateral no WebKit mobile.
+   Somente o indicador de rolagem da raiz usa largura zero em telas touch/mobile;
+   o conteúdo continua rolável e os scroll containers internos são preservados. */
+@media (max-width: 1023.98px) {
+  html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0; height: 0; }
+  html { scrollbar-width: none; }
+}
+/* A especificidade cobre os seletores nativos e CSS Modules integrados do Bloco B. */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  :root body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  :root body select, :root body textarea { font-size: 16px; }
+}

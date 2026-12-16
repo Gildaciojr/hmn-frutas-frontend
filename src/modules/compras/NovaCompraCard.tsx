@@ -12,7 +12,7 @@ import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, fo
 import { resetDraftTracking } from "@/ui/layout/AppNavigation";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
-import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight } from "@/shared/utils/weight-input";
+import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight, parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
 import { parseDecimalInput, parseOptionalDecimalInput } from "@/shared/utils/decimal-input";
 
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -274,9 +274,9 @@ export function NovaCompraCard() {
     };
 
     return {
-      kgBruto: toNumber(kgBruto),
+      kgBruto: parseWeightInput(kgBruto),
 
-      quantidadeFrutas: toNumber(quantidadeFrutas),
+      quantidadeFrutas: parseIntegerInput(quantidadeFrutas),
 
       precoKg: parseMoneyInput(precoKg),
 
@@ -286,7 +286,7 @@ export function NovaCompraCard() {
 
       descontoPercentualAplicado: parseOptionalDecimalInput(descontoPercentualAplicado),
 
-      descontoKgManual: parseOptionalDecimalInput(descontoKgManual),
+      descontoKgManual: parseWeightInput(descontoKgManual, true),
 
       caminhoes: toNumber(caminhoes),
     };
@@ -2919,6 +2919,7 @@ function Input({
   // DISPLAY VALUE
   ////////////////////////////////////////////////////////////
 
+  const invalidNumeric = !!value && ((isFruitCount && !Number.isFinite(parseIntegerInput(value))) || (isWeightField && !Number.isFinite(parseWeightInput(value))));
   const displayValue =
     type === "date"
       ? value
@@ -2958,11 +2959,11 @@ function Input({
     ////////////////////////////////////////////////////////////
 
     if (isFruitCount) {
-      handleMaskedChange(event, maskInteger, onChange);
+      handleMaskedChange(event, maskInteger, onChange, displayValue);
       return;
     }
     if (isWeightField) {
-      handleMaskedChange(event, maskWeight, onChange);
+      handleMaskedChange(event, maskWeight, onChange, displayValue);
       return;
     }
 
@@ -3107,7 +3108,7 @@ function Input({
           disabled={disabled}
           placeholder={placeholder ?? " "}
           aria-label={label}
-          aria-invalid={isMoneyField && moneyInputDigits(value) === null}
+          aria-invalid={invalidNumeric || (isMoneyField && moneyInputDigits(value) === null)}
           inputMode={
             type === "date" ? undefined : normalizedLabel.includes("telefone") ? "tel" : isIntegerField ? "numeric" : isMoneyField || normalizedLabel.includes("kg") || normalizedLabel.includes("percentual") || normalizedLabel.includes("média") ? "decimal" : undefined
           }
@@ -3243,6 +3244,7 @@ function Input({
           `}
         />
       </div>
+      {invalidNumeric && <p role="alert" className="mt-1 text-sm text-red-700">{isFruitCount ? "Informe uma quantidade inteira, sem sinal ou fração." : "Informe um peso válido em pt-BR, sem sinal. Exemplo: 1.000,75."}</p>}
     </div>
   );
 }

@@ -163,7 +163,7 @@ export function useModuleNavigation(): {
       if (target === "FORNECEDORES" || target === "CLIENTES" || target === "ESTOQUE") {
         if (target !== "ESTOQUE") setMode(target === "CLIENTES" ? "VENDAS" : "COMPRAS");
         const href = "/dashboard#" + target.toLowerCase();
-        if (window.location.pathname === "/dashboard") { history.pushState(null, "", href); window.dispatchEvent(new Event("hmn:dashboard-destination")); }
+        if (window.location.pathname === "/dashboard") { if(window.location.hash !== "#"+target.toLowerCase()) history.pushState(null, "", href); window.dispatchEvent(new Event("hmn:dashboard-destination")); }
         else router.push(href);
         return;
       }
@@ -174,6 +174,11 @@ export function useModuleNavigation(): {
 
       if (target === "CARGAS") { router.push("/cargas"); return; }
       if (target === "COMPRAS" || target === "VENDAS") {
+        if(window.location.pathname === "/dashboard") {
+          if(window.location.hash || window.location.search) { history.replaceState(null,"","/dashboard"); window.dispatchEvent(new Event("hmn:dashboard-destination")); }
+          setMode(target);
+          return;
+        }
         setMode(target);
         router.push("/dashboard");
         return;
@@ -196,7 +201,7 @@ export function useModuleNavigation(): {
 
   const navigate = useCallback(
     (target: NavigationTarget) => {
-      if (target === active) return;
+      if (target === active && !window.location.hash) return;
       guard(() => go(target));
     },
     [active, go, guard],

@@ -431,7 +431,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
           sm:will-change-transform
         "
               initial={{
-                y: 24,
+                y: 0,
                 opacity: 0,
               }}
               animate={{
@@ -439,7 +439,7 @@ export function EstoqueCard({ compact = false }: { compact?: boolean }) {
                 opacity: 1,
               }}
               exit={{
-                y: 18,
+                y: 0,
                 opacity: 0,
               }}
               transition={{

@@ -1,4 +1,5 @@
 "use client";
+import { parseWeightInput, parseIntegerInput, maskWeight, maskInteger, displayWeight, displayInteger, handleMaskedChange } from "@/shared/utils/weight-input";
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
 
 import { useMemo, useRef, useState } from "react";
@@ -143,9 +144,9 @@ export function CompraForm({
     };
 
     return {
-      kgBruto: toNumber(values.kgBruto),
+      kgBruto: parseWeightInput(values.kgBruto),
 
-      quantidadeFrutas: toNumber(values.quantidadeFrutas),
+      quantidadeFrutas: parseIntegerInput(values.quantidadeFrutas),
 
       precoKg: parseMoneyInput(values.precoKg),
 
@@ -155,7 +156,7 @@ export function CompraForm({
 
       descontoPercentualAplicado: parseOptionalDecimalInput(values.descontoPercentualAplicado),
 
-      descontoKgManual: parseOptionalDecimalInput(values.descontoKgManual),
+      descontoKgManual: parseWeightInput(values.descontoKgManual, true),
 
       caminhoes: toNumber(values.caminhoes),
     };
@@ -969,6 +970,8 @@ export function CompraForm({
         />
       </div>
 
+      {((values.kgBruto && !Number.isFinite(parsed.kgBruto)) || (values.quantidadeFrutas && !Number.isFinite(parsed.quantidadeFrutas)) || (values.descontoKgManual && !Number.isFinite(parsed.descontoKgManual))) && <p role="alert" className="text-sm text-red-700">Confira os pesos em pt-BR e a quantidade inteira de frutas. Entradas inválidas não podem ser confirmadas.</p>}
+
       <button
         type="button"
         onClick={handleSubmit}
@@ -1080,9 +1083,13 @@ function Input({
 
   const isFruitCount = normalizedLabel.includes("qtd") || normalizedLabel.includes("quantidade");
 
+  const isWeightField = !isMoneyField && /\bkg\b/.test(normalizedLabel);
+  const invalidNumeric = !!value && ((isFruitCount && !Number.isFinite(parseIntegerInput(value))) || (isWeightField && !Number.isFinite(parseWeightInput(value))));
   const displayValue =
     type === "date"
       ? value
+      : isFruitCount ? displayInteger(value)
+      : isWeightField ? displayWeight(value)
       : isMoneyField
         ? formatCurrencyInput(value)
         : isIntegerField && !isFruitCount
@@ -1093,7 +1100,7 @@ function Input({
     <input
       type={type}
       aria-label={label}
-      aria-invalid={isMoneyField && moneyInputDigits(value) === null}
+      aria-invalid={invalidNumeric || (isMoneyField && moneyInputDigits(value) === null)}
       inputMode={type === "date" ? undefined : isIntegerField ? "numeric" : "decimal"}
       value={displayValue}
       disabled={disabled}
@@ -1120,6 +1127,11 @@ function Input({
 
         if (isFruitCount) {
           onChange(raw);
+          return;
+        }
+
+        if (isFruitCount || isWeightField) {
+          handleMaskedChange(event, isFruitCount ? maskInteger : maskWeight, onChange, displayValue);
           return;
         }
 

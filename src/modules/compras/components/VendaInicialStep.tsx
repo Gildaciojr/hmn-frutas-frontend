@@ -1,5 +1,6 @@
 "use client";
 
+import { maskWeight, maskInteger, displayWeight, displayInteger, handleMaskedChange } from "@/shared/utils/weight-input";
 import { useQuery } from "@tanstack/react-query";
 import { getClientes, type Cliente } from "@/modules/clientes/services/clientes.service";
 import { SmartSelect } from "@/shared/components/SmartSelect";
@@ -17,11 +18,13 @@ export function WizardField({ label, value, onChange, unit, inputMode = "decimal
   label: string; value: string; onChange: (value: string) => void; unit?: string;
   inputMode?: "decimal" | "numeric" | "text" | "tel"; type?: "text" | "date"; hint?: string;
 }) {
+  const numericKind = type === "date" ? undefined : unit === "kg" ? "weight" : inputMode === "numeric" ? "integer" : undefined;
+  const display = numericKind === "weight" ? displayWeight(value) : numericKind === "integer" ? displayInteger(value) : value;
   return (
     <label className="block min-w-0">
       <span className="mb-1 block text-[12px] font-semibold text-[color:var(--muted)]">{label}</span>
       <span className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 focus-within:border-[color:var(--brand)]">
-        <input aria-label={label} type={type} inputMode={inputMode} value={value} onChange={(event) => onChange(event.target.value)} className="h-11 w-full min-w-0 bg-transparent text-[16px] font-semibold outline-none" />
+        <input aria-label={label} type={type} inputMode={inputMode} value={display} onChange={(event) => numericKind ? handleMaskedChange(event, numericKind === "weight" ? maskWeight : maskInteger, onChange, display) : onChange(event.target.value)} className="h-11 w-full min-w-0 bg-transparent text-[16px] font-semibold outline-none" />
         {unit && <span className="shrink-0 text-[13px] text-[color:var(--muted)]">{unit}</span>}
       </span>
       {hint && <span className="mt-1 block text-[11px] text-[color:var(--muted)]">{hint}</span>}

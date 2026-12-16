@@ -1,3 +1,4 @@
+import { parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
 import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
 /**
  * Venda inicial dentro do assistente de carga. Repete apenas as contas que a
@@ -30,8 +31,8 @@ export function typedNumber(value: string): number {
 }
 
 export function initialSaleTotals(draft: InitialSaleDraft) {
-  const pesoBruto = typedNumber(draft.pesoBruto);
-  const pesoDesconto = typedNumber(draft.pesoDesconto);
+  const pesoBruto = parseWeightInput(draft.pesoBruto);
+  const pesoDesconto = parseWeightInput(draft.pesoDesconto, true);
   const preco = typedNumber(draft.preco);
   const frete = typedNumber(draft.frete);
   const icms = typedNumber(draft.icms);
@@ -39,7 +40,7 @@ export function initialSaleTotals(draft: InitialSaleDraft) {
   const mercadoria = pesoLiquido && preco ? previewMoneyProduct(pesoLiquido, preco) : 0;
   const calculated = previewMoneyDifference(mercadoria, frete, icms);
   const total = calculated > 0 ? calculated : 0;
-  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, icms, frutas: typedNumber(draft.quantidadeFrutas), mercadoria, total };
+  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total };
 }
 
 export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: number): string[] {
@@ -50,6 +51,7 @@ export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: numbe
   if (!(t.pesoBruto > 0)) missing.push("Peso da venda");
   else if (compraKgBruto > 0 && t.pesoBruto > compraKgBruto) missing.push("Peso da venda acima do peso da carga");
   if (!(Number.isInteger(t.frutas) && t.frutas > 0)) missing.push("Frutas da venda");
+  if (!Number.isFinite(t.pesoDesconto) || t.pesoDesconto < 0 || t.pesoDesconto > t.pesoBruto) missing.push("Desconto da venda");
   if (!(t.preco > 0)) missing.push("Preço de venda");
   if (!(t.total > 0)) missing.push("Total da venda acima de zero");
   return missing;

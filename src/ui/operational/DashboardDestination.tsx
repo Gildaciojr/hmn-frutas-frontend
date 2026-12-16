@@ -2,28 +2,40 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useAppStore } from "@/core/stores/useAppStore";
 import { EstoqueDetalhe } from "@/modules/painel/EstoqueDetalhe";
+let revision = 0;
 const EVENT = "hmn:dashboard-destination";
 function subscribe(notify: () => void) {
   window.addEventListener("hashchange", notify);
   window.addEventListener("popstate", notify);
-  window.addEventListener(EVENT, notify);
+  const destination = () => {
+    revision += 1;
+    notify();
+  };
+  window.addEventListener(EVENT, destination);
   return () => {
     window.removeEventListener("hashchange", notify);
     window.removeEventListener("popstate", notify);
-    window.removeEventListener(EVENT, notify);
+    window.removeEventListener(EVENT, destination);
   };
 }
 export function DashboardDestination() {
-  const hash = useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     subscribe,
-    () => window.location.hash,
+    () => `${window.location.hash}|${revision}`,
     () => "",
   );
+  const hash = snapshot.split("|")[0];
   const mode = useAppStore((s) => s.mode);
   const ready = useAppStore((s) => s.hydrated);
   const setMode = useAppStore((s) => s.setMode);
   useEffect(() => {
-    if (!ready || !["#fornecedores", "#clientes"].includes(hash)) return;
+    if (
+      typeof window === "undefined" ||
+      window.location.hash !== hash ||
+      !ready ||
+      !["#fornecedores", "#clientes"].includes(hash)
+    )
+      return;
     const desired = hash === "#clientes" ? "VENDAS" : "COMPRAS";
     if (mode !== desired) {
       setMode(desired);
@@ -45,7 +57,7 @@ export function DashboardDestination() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [hash, mode, ready, setMode]);
+  }, [hash, snapshot, mode, ready, setMode]);
   return ready && hash === "#estoque" ? (
     <EstoqueDetalhe
       onClose={() => {

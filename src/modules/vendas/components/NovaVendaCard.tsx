@@ -10,7 +10,7 @@ import { FormStepFooter, FormStepper, PendingFields, ReviewList, SummaryPair, fo
 import { resetDraftTracking } from "@/ui/layout/AppNavigation";
 
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
-import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight } from "@/shared/utils/weight-input";
+import { handleMaskedChange, maskInteger, maskWeight, displayInteger, displayWeight, parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
 import { apiDecimalToInput, parseDecimalInput, parseOptionalDecimalInput, formatWeightBR } from "@/shared/utils/decimal-input";
 import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
 import { CommercialConfirmation } from "@/shared/components/CommercialConfirmation";
@@ -220,7 +220,7 @@ export function NovaVendaCard({
   ////////////////////////////////////////////////////////////
 
   const [observacoes, setObservacoes] = useState("");
-  const informacoesAdicionaisPreenchidas = icmsInput !== "" || vencimento !== "" || observacoes.trim() !== "";
+  const informacoesAdicionaisPreenchidas = parseMoneyInput(icmsInput) !== 0 || vencimento !== "" || observacoes.trim() !== "";
 
   ////////////////////////////////////////////////////////////
   // CONTROLE
@@ -507,7 +507,7 @@ export function NovaVendaCard({
 
   function selecionarCompraOrigem(compra: CompraOrigemOption) {
     setSelectedOrigin(compra);
-    if (parseDecimalInput(pesoBruto) !== compra.kgBruto || parseOptionalDecimalInput(pesoDesconto) !== compra.descontoKgCalculado || parseOptionalDecimalInput(quantidadeFrutas) !== compra.quantidadeFrutas) setConfirmacaoComercial(undefined);
+    if (parseWeightInput(pesoBruto) !== compra.kgBruto || parseOptionalDecimalInput(pesoDesconto) !== compra.descontoKgCalculado || parseOptionalDecimalInput(quantidadeFrutas) !== compra.quantidadeFrutas) setConfirmacaoComercial(undefined);
     setCompraOrigemId(compra.id);
 
     setNumeroVendaManual(false);
@@ -567,15 +567,15 @@ export function NovaVendaCard({
     return () => { cancelled = true; };
   }, [isEditMode]);
 
-  const pesoBrutoNumber = useMemo(() => parseDecimalInput(pesoBruto), [pesoBruto]);
+  const pesoBrutoNumber = useMemo(() => parseWeightInput(pesoBruto), [pesoBruto]);
 
   const pesoDescontoNumber = useMemo(
-    () => parseNumber(pesoDesconto),
+    () => parseWeightInput(pesoDesconto, true),
     [pesoDesconto],
   );
 
   const quantidadeFrutasNumber = useMemo(
-    () => parseNumber(quantidadeFrutas),
+    () => parseIntegerInput(quantidadeFrutas, true),
     [quantidadeFrutas],
   );
 
@@ -3291,9 +3291,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Peso bruto" value={displayWeight(pesoBruto)}
+                  aria-label="Peso bruto" aria-invalid={!!pesoBruto && !Number.isFinite(pesoBrutoNumber)} value={displayWeight(pesoBruto)}
                   onChange={(e) =>
-                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoBruto, pesoBruto, next))
+                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoBruto, pesoBruto, next), displayWeight(pesoBruto))
                   }
                   placeholder="0"
                   className="
@@ -3518,9 +3518,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="decimal"
-                  aria-label="Peso desconto" value={displayWeight(pesoDesconto)}
+                  aria-label="Peso desconto" aria-invalid={!!pesoDesconto && !Number.isFinite(pesoDescontoNumber)} value={displayWeight(pesoDesconto)}
                   onChange={(e) =>
-                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoDesconto, pesoDesconto, next))
+                    handleMaskedChange(e, maskWeight, (next) => updateCommercialText(setPesoDesconto, pesoDesconto, next), displayWeight(pesoDesconto))
                   }
                   placeholder="0"
                   className="
@@ -3742,9 +3742,9 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Quantidade de frutas" value={displayInteger(quantidadeFrutas)}
+                  aria-label="Quantidade de frutas" aria-invalid={!!quantidadeFrutas && !Number.isFinite(quantidadeFrutasNumber)} value={displayInteger(quantidadeFrutas)}
                   onChange={(e) =>
-                    handleMaskedChange(e, maskInteger, (next) => updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, next))
+                    handleMaskedChange(e, maskInteger, (next) => updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, next), displayInteger(quantidadeFrutas))
                   }
                   placeholder="0"
                   className="
@@ -4215,7 +4215,7 @@ export function NovaVendaCard({
                   Preço da melancia
                 </span>
 
-                
+
               </div>
 
               {/* INPUT */}
@@ -5331,6 +5331,7 @@ export function NovaVendaCard({
         </div>
       </div>
 
+      {((pesoBruto && !Number.isFinite(pesoBrutoNumber)) || (pesoDesconto && !Number.isFinite(pesoDescontoNumber)) || (quantidadeFrutas && !Number.isFinite(quantidadeFrutasNumber))) && <p role="alert" className="text-sm text-red-700">Confira os pesos em pt-BR e a quantidade inteira de frutas. Valores negativos ou malformados não podem ser confirmados.</p>}
       {/* RODAPÉ DE ETAPAS (mobile/tablet): navegação + resumo já calculado */}
       <FormStepFooter always action={<button type="button" onClick={() => {
               void handleSubmit("NORMAL");
