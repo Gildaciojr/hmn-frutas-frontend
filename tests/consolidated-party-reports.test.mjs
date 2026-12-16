@@ -135,7 +135,7 @@ test("supplier uses canonical summary/manual titles and existing authenticated P
   const { FornecedorHistorico } = load("src/modules/fornecedores/components/FornecedorHistorico.tsx");
   const instance = mount(FornecedorHistorico, { fornecedorId: "f1" });
   let tree = instance.render();
-  for (const [label, value] of [["Total Comprado", "150,00"], ["Total Pago", "45,00"], ["A pagar", "105,00"]]) {
+  for (const [label, value] of [["Comprado", "150,00"], ["Pago", "45,00"], ["A pagar", "105,00"]]) {
     const card = nodes(tree).find(node => node.props?.title === label);
     assert.ok(card?.props.value.includes(value), label);
   }

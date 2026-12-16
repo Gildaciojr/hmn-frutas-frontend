@@ -4,9 +4,11 @@ import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { paymentErrorMessage } from "@/shared/utils/payment-time";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
-import { CreditCard, Landmark, Wallet, X } from "lucide-react";
+import { CircleDollarSign, CreditCard, Landmark, Percent, X, type LucideIcon } from "lucide-react";
 
 import { useFornecedorFinanceiroCompleto } from "../hooks/useFornecedorFinanceiro";
 
@@ -65,6 +67,17 @@ export function FornecedorFinanceiroModal({
     useState<RegistrarPagamentoFornecedorPayload["formaPagamento"]>("PIX");
 
   const [observacoes, setObservacoes] = useState("");
+  const [valorInvalido, setValorInvalido] = useState(false);
+  const dialogRef = useModalFocus(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
 
   ////////////////////////////////////////////////////////////
   // HOOK
@@ -101,8 +114,11 @@ export function FornecedorFinanceiroModal({
     const valorNumerico = Number(valor.replace(",", "."));
 
     if (Number.isNaN(valorNumerico) || valorNumerico <= 0) {
+      setValorInvalido(true);
       return;
     }
+
+    setValorInvalido(false);
 
     try {
     await registrarPagamentoFornecedor({
@@ -125,704 +141,207 @@ export function FornecedorFinanceiroModal({
   // RENDER
   ////////////////////////////////////////////////////////////
 
-  return (
-    <div
-      className="
-        fixed
-        inset-0
+  const vencido = Number(financeiro?.resumo.totalVencido ?? 0);
+  const inputClass =
+    "w-full min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 text-[16px] outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 sm:text-[14px]";
+  const tituloFinanceiroId = "fornecedor-financeiro-titulo";
 
-        isolate
-
-        z-[99999]
-
-        bg-black/40
-
-        flex
-
-        items-start
-        md:items-center
-
-        justify-center
-
-        overflow-hidden
-        overscroll-none
-
-        p-2
-        sm:p-4
-      "
-    >
+  const dialog = (
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
       <div
-        className="
-          w-full
-
-          max-w-6xl
-
-          flex
-          flex-col
-
-          max-h-[calc(100dvh-1rem)]
-          sm:max-h-[calc(100dvh-2rem)]
-
-          overflow-hidden
-
-          rounded-[22px]
-          sm:rounded-3xl
-
-          bg-white
-
-          border
-
-          shadow-[0_25px_80px_rgba(0,0,0,0.18)]
-        "
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloFinanceiroId}
+        tabIndex={-1}
+        className="flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-white outline-none sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-[color:var(--border-soft)] sm:shadow-xl"
       >
-        {/* HEADER */}
-
-        <div
-          className="
-            shrink-0
-
-            px-3
-            sm:px-6
-
-            py-3
-            sm:py-5
-
-            flex
-
-            flex-row
-
-            items-start
-            sm:items-center
-            justify-between
-
-            border-b
-            gap-3
-          "
-        >
-          <div>
-            <h2
-              className="
-                text-[22px]
-                sm:text-xl
-                font-semibold
-              "
-            >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[color:var(--border-soft)] px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 sm:pt-2.5">
+          <div className="min-w-0">
+            <h2 id={tituloFinanceiroId} className="text-[18px] font-semibold leading-tight">
               Financeiro
             </h2>
-
-            <p
-              className="
-                text-sm
-
-                text-[color:var(--muted)]
-              "
-            >
-              {fornecedorNome}
-            </p>
+            <p className="truncate text-[13px] text-[color:var(--muted)]">{fornecedorNome}</p>
           </div>
-
           <button
+            type="button"
             onClick={onClose}
-            className="
-              w-11
-              h-11
-              sm:w-10
-              sm:h-10
-
-              rounded-xl
-
-              border
-
-              flex
-              items-center
-              justify-center
-            "
+            aria-label="Fechar financeiro"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--border-soft)] text-[color:var(--muted)] hover:bg-[color:var(--surface-100)]"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
-        <div
-          className="
-    flex-1
-    min-h-0
-    overflow-y-auto
-    overscroll-contain
-
-    px-3
-    sm:px-6
-
-    py-3
-    sm:py-5
-
-    space-y-4
-    sm:space-y-5
-  "
-        >
-          {/* RESUMO */}
-
-          {!financeiroLoading && financeiro && (
-            <div
-              className="
-                  grid
-                  grid-cols-1
-
-                  sm:grid-cols-2
-                  xl:grid-cols-4
-
-                  gap-3
-                "
-            >
-              <CardResumo
-                icon={<Wallet size={18} />}
-                title="Comprado"
-                value={currency(financeiro.resumo.totalComprado)}
-              />
-
-              <CardResumo
-                icon={<CreditCard size={18} />}
-                title="Pago"
-                value={currency(financeiro.resumo.totalPago)}
-              />
-
-              <CardResumo
-                icon={<Landmark size={18} />}
-                title="A pagar"
-                value={currency(financeiro.resumo.totalAPagar)}
-              />
-
-              <CardResumo
-                icon={<Wallet size={18} />}
-                title="% Limite"
-                value={`${financeiro.resumo.percentualLimite.toFixed(1)}%`}
-              />
-            </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5">
+          {financeiro && !financeiroLoading && (
+            <section aria-label="Resumo financeiro" className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <Indicador icon={CircleDollarSign} title="Comprado" value={currency(financeiro.resumo.totalComprado)} />
+                <Indicador icon={CreditCard} title="Pago" value={currency(financeiro.resumo.totalPago)} tone="pago" />
+                <Indicador icon={Landmark} title="A pagar" value={currency(financeiro.resumo.totalAPagar)} tone="pagar" />
+                <Indicador icon={Percent} title="% do limite" value={`${financeiro.resumo.percentualLimite.toFixed(1)}%`} />
+              </div>
+              <p className={`text-[12px] ${vencido > 0 ? "font-semibold text-red-600" : "text-[color:var(--muted)]"}`}>
+                Vencido: <span className="tabular-nums">{currency(financeiro.resumo.totalVencido)}</span>
+              </p>
+            </section>
           )}
 
-          {financeiro && <p className="text-sm text-red-600">Vencido: {currency(financeiro.resumo.totalVencido)}</p>}
           <AcordosDaPessoa tipo="SAIDA" pessoaId={fornecedorId} />
-          {(registrarPagamentoError || financeiroError || pagamentosError) && <p role="alert" className="text-sm text-red-600">{paymentErrorMessage(registrarPagamentoError || financeiroError || pagamentosError)}</p>}
-          <div
-            className="
-    grid
-    grid-cols-1
+          {(registrarPagamentoError || financeiroError || pagamentosError) && <p role="alert" className="text-sm text-red-600">{paymentErrorMessage(registrarPagamentoError ?? financeiroError ?? pagamentosError)}</p>}
 
-    xl:grid-cols-[340px_1fr]
-
-    gap-5
-
-    items-start
-  "
-          >
-            {/* PAGAMENTO */}
-
-            <div
-              className="
-    relative
-    overflow-hidden
-
-    rounded-[18px]
-    sm:rounded-[24px]
-
-    border
-    border-[color:var(--border-soft)]
-
-    bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(248,250,252,0.88))]
-
-    px-3
-    py-3
-    sm:px-5
-    sm:py-4
-
-    space-y-4
-
-    shadow-none
-    sm:shadow-[0_10px_30px_rgba(15,23,42,0.05)]
-
-    transition-all
-    duration-300
-  "
-            >
-              <h3
-                className="
-                text-[20px]
-
-                font-semibold
-                tracking-[-0.03em]
-
-                text-[color:var(--foreground)]
-              "
-              >
-                Registrar Pagamento
-              </h3>
-
-              <input
-                value={valor}
-                onChange={(e) => setValor(e.target.value)}
-                placeholder="Valor"
-                className="
-  w-full
-
-  h-12
-  sm:h-[46px]
-
-  px-4
-
-  rounded-[16px]
-
-  border
-  border-[color:var(--border-soft)]
-
-  bg-white/80
-
-  outline-none
-
-  text-[16px]
-  md:text-[15px]
-  font-medium
-
-  transition-all
-  duration-300
-
-  focus:border-emerald-300
-
-  focus:shadow-[0_0_0_3px_rgba(16,185,129,0.10)]
-"
-              />
-
-              <select
-                value={formaPagamento}
-                onChange={(e) =>
-                  setFormaPagamento(
-                    e.target
-                      .value as RegistrarPagamentoFornecedorPayload["formaPagamento"],
-                  )
-                }
-                className="
-  w-full
-
-  h-[46px]
-
-  px-4
-
-  rounded-[16px]
-
-  border
-  border-[color:var(--border-soft)]
-
-  bg-white/80
-
-  outline-none
-
-  text-[16px]
-  md:text-[14px]
-
-  transition-all
-  duration-300
-
-  focus:border-emerald-300
-
-  focus:shadow-[0_0_0_3px_rgba(16,185,129,0.10)]
-"
-              >
-                <option value="PIX">PIX</option>
-
-                <option value="DINHEIRO">Dinheiro</option>
-
-                <option value="TRANSFERENCIA">Transferência</option>
-
-                <option value="BOLETO">Boleto</option>
-
-                <option value="CHEQUE">Cheque</option>
-
-                <option value="PROMISSORIA">Promissória</option>
-
-                <option value="OUTRO">Outro</option>
-              </select>
-
-              <textarea
-                rows={3}
-                value={observacoes}
-                onChange={(e) => setObservacoes(e.target.value)}
-                placeholder="Observações"
-                className="
-  w-full
-
-  rounded-[16px]
-
-  border
-  border-[color:var(--border-soft)]
-
-  bg-white/80
-
-  p-4
-
-  outline-none
-
-  resize-none
-
-  text-[16px]
-  md:text-[14px]
-
-  transition-all
-  duration-300
-
-  focus:border-emerald-300
-
-  focus:shadow-[0_0_0_3px_rgba(16,185,129,0.10)]
-"
-              />
-
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[340px_1fr]">
+            <section aria-label="Registrar pagamento" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] p-3 sm:p-4">
+              <h3 className="text-[15px] font-semibold">Registrar pagamento</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
+                  Valor
+                  <input
+                    value={valor}
+                    inputMode="decimal"
+                    onChange={(e) => {
+                      setValor(e.target.value);
+                      setValorInvalido(false);
+                    }}
+                    placeholder="0,00"
+                    aria-invalid={valorInvalido}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
+                  Forma
+                  <select
+                    value={formaPagamento}
+                    onChange={(e) =>
+                      setFormaPagamento(
+                        e.target.value as RegistrarPagamentoFornecedorPayload["formaPagamento"],
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    <option value="PIX">PIX</option>
+                    <option value="DINHEIRO">Dinheiro</option>
+                    <option value="TRANSFERENCIA">Transferência</option>
+                    <option value="BOLETO">Boleto</option>
+                    <option value="CHEQUE">Cheque</option>
+                    <option value="PROMISSORIA">Promissória</option>
+                    <option value="OUTRO">Outro</option>
+                  </select>
+                </label>
+              </div>
+              {valorInvalido && (
+                <p role="alert" className="text-[12px] text-red-600">
+                  Informe um valor maior que zero.
+                </p>
+              )}
+              <label className="block space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
+                Observações
+                <textarea
+                  rows={2}
+                  value={observacoes}
+                  onChange={(e) => setObservacoes(e.target.value)}
+                  placeholder="Opcional"
+                  className={`${inputClass} resize-none py-2`}
+                />
+              </label>
               <button
+                type="button"
                 onClick={handlePagamento}
                 disabled={registrandoPagamento}
-                className="
-  h-[46px]
-
-  w-full
-
-  rounded-[16px]
-
-  bg-[linear-gradient(135deg,#059669,#047857)]
-
-  text-white
-
-  text-[14px]
-  font-semibold
-
-  shadow-[0_14px_34px_rgba(16,185,129,0.24)]
-
-  transition-all
-  duration-300
-
-  sm:hover:translate-y-[-1px]
-
-  sm:hover:shadow-[0_20px_44px_rgba(16,185,129,0.34)]
-
-  disabled:opacity-60
-"
+                className="min-h-11 w-full rounded-xl bg-[color:var(--brand)] px-4 text-[14px] font-semibold text-white transition-colors hover:opacity-95 disabled:opacity-60"
               >
-                {registrandoPagamento
-                  ? "Registrando..."
-                  : "Registrar Pagamento"}
+                {registrandoPagamento ? "Registrando..." : "Registrar pagamento"}
               </button>
-            </div>
+            </section>
 
-            <div className="space-y-5">
-              {/* TRANSAÇÕES */}
-
-              <div className="space-y-3">
-                <h3
-                  className="
-                font-semibold
-              "
-                >
-                  Débitos
-                </h3>
-
+            <div className="min-w-0 space-y-4">
+              <section aria-label="Débitos" className="space-y-2">
+                <h3 className="text-[15px] font-semibold">Débitos</h3>
                 {financeiro?.transacoes.map((transacao) => (
-                  <div
-                    key={transacao.id}
-                    className="
-                    border
-
-                    rounded-[18px]
-                    sm:rounded-2xl
-
-                    p-3
-                    sm:p-4
-
-                    shadow-none
-                  "
-                  >
-                    <div className="font-medium">{transacao.descricao}</div>
-
-                    <div className="text-sm text-[color:var(--muted)]">
+                  <div key={transacao.id} className="rounded-xl border border-[color:var(--border-soft)] p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words text-[14px] font-medium">{transacao.descricao}</p>
+                      <span className="shrink-0 rounded-full bg-[color:var(--surface-200)] px-2 py-0.5 text-[11px] font-medium">
+                        {enumLabel(statusDoTitulo(transacao))}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[12px] text-[color:var(--muted)]">
                       Vencimento: {transacao.vencimento ? formatOperationalDate(transacao.vencimento) : "-"}
-                    </div>
-
-                    <div className="text-sm">
-                      Valor: {currency(transacao.valor)}
-                    </div>
-
-                    <div className="text-sm">
-                      Pago: {currency(transacao.valorPago)}
-                    </div>
-
-                    <div className="text-sm">
-                      Restante: {currency(transacao.valorRestante)}
-                    </div>
-
-                    <div className="text-xs mt-2">
-                      {enumLabel(statusDoTitulo(transacao))}
-                    </div>
+                    </p>
+                    <dl className="mt-2 grid grid-cols-3 gap-2 text-[12px]">
+                      <div>
+                        <dt className="text-[color:var(--muted)]">Valor</dt>
+                        <dd className="font-semibold tabular-nums">{currency(transacao.valor)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[color:var(--muted)]">Pago</dt>
+                        <dd className="font-semibold tabular-nums">{currency(transacao.valorPago)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[color:var(--muted)]">Restante</dt>
+                        <dd className="font-semibold tabular-nums">{currency(transacao.valorRestante)}</dd>
+                      </div>
+                    </dl>
                   </div>
                 ))}
-              </div>
+              </section>
 
-              {/* PAGAMENTOS */}
-
-              <div className="space-y-3">
-                <h3
-                  className="
-                text-[18px]
-
-                font-semibold
-
-                tracking-[-0.03em]
-
-                text-[color:var(--foreground)]
-              "
-                >
-                  Histórico de Pagamentos
-                </h3>
-
+              <section aria-label="Histórico de pagamentos" className="space-y-2">
+                <h3 className="text-[15px] font-semibold">Histórico de pagamentos</h3>
                 {!pagamentosLoading &&
                   pagamentos?.pagamentos.map((pagamento) => (
-                    <div
-                      key={pagamento.id}
-                      className="
-                    group
-                    relative
-                    overflow-hidden
-
-                    rounded-[18px]
-                    sm:rounded-[20px]
-
-                    border
-                    border-[color:var(--border-soft)]
-
-                    bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(248,250,252,0.84))]
-
-                    px-3
-                    py-3
-                    sm:px-4
-                    sm:py-3.5
-
-                    shadow-none
-                    sm:shadow-[0_8px_24px_rgba(15,23,42,0.04)]
-
-                    transition-all
-                    duration-300
-
-                    sm:hover:translate-y-[-2px]
-
-                    sm:hover:shadow-[0_16px_34px_rgba(15,23,42,0.08)]
-                  "
-                    >
-                      <div
-                        className="
-                      flex
-                      flex-col
-
-                      sm:flex-row
-
-                      sm:items-start
-                      justify-between
-
-                      gap-2
-                    "
-                      >
-                        <div className="space-y-1">
-                          <div
-                            className="
-                          text-[18px]
-
-                          font-semibold
-
-                          tracking-[-0.03em]
-                        "
-                          >
-                            {currency(pagamento.valor)}
-                          </div>
-
-                          <div
-                            className="
-                          text-[12px]
-
-                          uppercase
-
-                          tracking-[0.16em]
-
-                          text-[color:var(--muted-soft)]
-                        "
-                          >
-                            {enumLabel(pagamento.formaPagamento)}
-                          </div>
-                        </div>
-
-                        <div
-                          className="
-                        text-[12px]
-
-                        text-[color:var(--muted)]
-                      "
-                        >
-                          {dateBR(pagamento.pagoEm)}
-                        </div>
+                    <div key={pagamento.id} className="flex items-center justify-between gap-3 rounded-xl border border-[color:var(--border-soft)] px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold tabular-nums">{currency(pagamento.valor)}</p>
+                        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[color:var(--muted)]">
+                          {enumLabel(pagamento.formaPagamento)}
+                        </p>
                       </div>
+                      <p className="shrink-0 text-[12px] text-[color:var(--muted)]">{dateBR(pagamento.pagoEm)}</p>
                     </div>
                   ))}
-              </div>
+              </section>
             </div>
           </div>
         </div>
       </div>
     </div>
   );
+
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 ////////////////////////////////////////////////////////////
-// CARD
+// INDICADOR
 ////////////////////////////////////////////////////////////
 
-function CardResumo({
-  icon,
+function Indicador({
+  icon: Icon,
   title,
   value,
+  tone = "neutro",
 }: {
-  icon: React.ReactNode;
-
+  icon: LucideIcon;
   title: string;
-
   value: string;
+  tone?: "neutro" | "pago" | "pagar";
 }) {
+  const iconClass =
+    tone === "pago"
+      ? "bg-emerald-50 text-emerald-700"
+      : tone === "pagar"
+        ? "bg-amber-50 text-amber-700"
+        : "bg-slate-100 text-slate-600";
   return (
-    <div
-      className="
-        group
-        relative
-        overflow-hidden
-
-        rounded-[18px]
-        sm:rounded-[20px]
-
-        border
-        border-[color:var(--border-soft)]
-
-        bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(248,250,252,0.88))]
-
-        px-4
-        py-3.5
-
-        shadow-none
-        sm:shadow-[0_8px_24px_rgba(15,23,42,0.04)]
-
-        transition-all
-        duration-300
-
-        sm:hover:translate-y-[-2px]
-
-        sm:hover:shadow-[0_16px_40px_rgba(15,23,42,0.08)]
-      "
-    >
-      {/* FX */}
-
-      <div className="absolute inset-0 pointer-events-none">
-        <div
-          className="
-            absolute
-            top-0
-            right-0
-
-            hidden
-            sm:block
-
-            w-[90px]
-            h-[90px]
-
-            rounded-full
-
-            bg-emerald-400/8
-
-            blur-[24px]
-          "
-        />
-
-        <div
-          className="
-            absolute
-            inset-x-0
-            top-0
-            h-[1px]
-
-            bg-gradient-to-r
-            from-transparent
-            via-black/10
-            to-transparent
-          "
-        />
+    <div className="min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 py-2">
+      <div className="flex items-center gap-1.5">
+        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${iconClass}`}>
+          <Icon size={14} aria-hidden="true" />
+        </span>
+        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]">{title}</span>
       </div>
-
-      {/* CONTENT */}
-
-      <div className="relative z-10">
-        <div
-          className="
-            flex
-            items-center
-            gap-2.5
-          "
-        >
-          {/* ICON */}
-
-          <div
-            className="
-              flex
-              items-center
-              justify-center
-
-              w-9
-              h-9
-
-              rounded-[12px]
-
-              bg-emerald-50
-
-              text-emerald-600
-            "
-          >
-            {icon}
-          </div>
-
-          {/* TITLE */}
-
-          <span
-            className="
-              text-[11px]
-
-              font-medium
-
-              uppercase
-
-              tracking-[0.16em]
-
-              text-[color:var(--muted-soft)]
-            "
-          >
-            {title}
-          </span>
-        </div>
-
-        {/* VALUE */}
-
-        <div
-          className="
-            mt-3
-
-            text-[20px]
-            sm:text-[24px]
-
-            font-semibold
-
-            tracking-[-0.04em]
-
-            text-[color:var(--foreground)]
-          "
-        >
-          {value}
-        </div>
-      </div>
+      <p className="mt-1 break-words text-[16px] font-semibold tabular-nums sm:text-[18px]">{value}</p>
     </div>
   );
 }

@@ -72,13 +72,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
     return (
       <div
         className="
-          py-16
-
-          text-center
-
-          text-sm
-
-          text-[color:var(--muted)]
+          py-10 text-center text-sm text-[color:var(--muted)]
         "
       >
         Carregando histórico...
@@ -121,54 +115,21 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
   ////////////////////////////////////////////////////////////
 
   return (
-    <div className={`${ui.history} space-y-5`}>
+    <div className={`${ui.history} space-y-4`}>
       {/* RESUMO */}
-
-      <div
-        className="
-
-          max-w-[1400px]
-          mx-auto
-
-          px-1
-
-          grid
-
-          grid-cols-1
-          sm:grid-cols-2
-
-          xl:grid-cols-3
-
-          gap-3
-        "
-      >
-        <ResumoCard
-          icon={<TrendingUp size={18} />}
-          title="Total Comprado"
-          value={formatCurrency(resumo.totalComprado)}
-        />
-
-        <ResumoCard
-          icon={<Wallet size={18} />}
-          title="Total Pago"
-          value={formatCurrency(resumo.totalPago)}
-          variant="success"
-        />
-
-        <ResumoCard
-          icon={<CreditCard size={18} />}
-          title="A pagar"
-          value={formatCurrency(resumo.totalAPagar)}
-          variant="danger"
-        />
+      <div className="grid grid-cols-3 gap-2">
+        <ResumoCard icon={<TrendingUp size={14} />} title="Comprado" value={formatCurrency(resumo.totalComprado)} />
+        <ResumoCard icon={<Wallet size={14} />} title="Pago" value={formatCurrency(resumo.totalPago)} variant="success" />
+        <ResumoCard icon={<CreditCard size={14} />} title="A pagar" value={formatCurrency(resumo.totalAPagar)} variant="danger" />
       </div>
-
-      <p className="text-sm text-red-600">Vencido: {formatCurrency(resumo.totalVencido)}</p>
-      <p className="text-sm text-[color:var(--muted)]">Compras: {resumo.quantidadeCompras} · Kg líquido comprado: {resumo.kgComprado.toLocaleString("pt-BR")} kg</p>
-      <p className="text-sm text-[color:var(--muted)]">Última compra: {resumo.ultimaCompra ? formatOperationalDate(resumo.ultimaCompra.dataCompra) : "—"} · Último pagamento (SP): {resumo.ultimoPagamento?.pagoEm ? new Date(resumo.ultimoPagamento.pagoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</p>
+      <div className="space-y-0.5 text-[12px] text-[color:var(--muted)]">
+        <p className={Number(resumo.totalVencido ?? 0) > 0 ? "font-semibold text-red-600" : ""}>Vencido: <span className="tabular-nums">{formatCurrency(resumo.totalVencido)}</span></p>
+        <p>Compras: {resumo.quantidadeCompras} · Kg líquido comprado: {resumo.kgComprado.toLocaleString("pt-BR")} kg</p>
+        <p>Última compra: {resumo.ultimaCompra ? formatOperationalDate(resumo.ultimaCompra.dataCompra) : "—"} · Último pagamento (SP): {resumo.ultimoPagamento?.pagoEm ? new Date(resumo.ultimoPagamento.pagoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</p>
+      </div>
       {pdfError && <p role="alert" className="text-sm text-red-600">{pdfError}</p>}
       <section className="space-y-3 min-w-0" aria-label="Títulos SAIDA e pagamentos consolidados">
-        <h3 className="text-lg font-semibold">Títulos financeiros e pagamentos</h3>
+        <h3 className="text-[15px] font-semibold">Títulos financeiros e pagamentos</h3>
         {!data.financeiro.titulos.length && <p className="text-sm text-[color:var(--muted)]">Nenhum título financeiro de saída registrado.</p>}
         {data.financeiro.titulos.map(title => <article key={title.id} className="min-w-0 rounded-xl border p-3 text-sm break-words [overflow-wrap:anywhere]">
           <p className="font-semibold">{title.descricao || title.id} · {enumLabel(statusDoTitulo(title))}</p>
@@ -196,11 +157,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
         >
           <h3
             className="
-              text-[22px]
-              sm:text-[20px]
-
-              font-semibold
-              tracking-[-0.03em]
+              text-[15px] font-semibold
             "
           >
             Extrato Operacional
@@ -263,11 +220,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
 
       bg-white
 
-      h-[46px]
-
-      px-5
-
-      text-sm
+      min-h-11 px-4 text-[13px]
       font-medium
 
       shadow-sm
@@ -318,11 +271,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
 
         bg-emerald-50
 
-        h-[46px]
-
-        px-5
-
-        text-sm
+        min-h-11 px-4 text-[13px]
         font-medium
 
         text-emerald-700
@@ -353,11 +302,11 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
         )}
 
         {historico.length > 0 && (
-          <div className="space-y-3 lg:hidden">
+          <div className="space-y-2 lg:hidden">
             {historico.map((item) => (
               <article
                 key={item.compraId}
-                className="rounded-[18px] border border-[color:var(--border-soft)] bg-white p-3 space-y-4"
+                className="rounded-xl border border-[color:var(--border-soft)] bg-white p-3 space-y-3"
               >
                 <details className={ui.transactionDetails}><summary><span><strong>Folha {item.numeroFolha ?? "—"}</strong><small>{formatOperationalDate(item.dataCompra)} · {item.kgLiquido.toLocaleString("pt-BR")} kg líquidos</small></span><span><strong>{formatCurrency(item.valorTotal)}</strong><small>Restante {formatCurrency(item.valorRestante)}</small></span></summary>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[color:var(--border-soft)] pb-3">
@@ -448,7 +397,7 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                       Editar
                     </button>
                   ) : (
-                    <span className="text-[11px] text-slate-400">Bloqueado</span>
+                    <span className="text-[11px] text-[color:var(--muted)]">Edição bloqueada</span>
                   )}
                 </div>
 
@@ -865,81 +814,12 @@ function ResumoCard({
           ? "bg-amber-50 text-amber-600"
           : "bg-emerald-50 text-emerald-600";
   return (
-    <div
-      className="
-    w-full  
-    sm:w-[200px]
-
-    rounded-[16px]
-    sm:rounded-[18px]
-
-    border
-    border-[color:var(--border-soft)]
-
-    bg-white
-
-    px-3
-    py-2
-    sm:px-2
-    sm:py-1.5
-
-    shadow-none
-    sm:shadow-sm
-
-    transition-all
-    duration-200
-
-    sm:hover:border-[color:var(--brand)]
-
-    sm:hover:shadow-md
-  "
-    >
-      <div
-        className="
-          flex
-          items-center
-          gap-1
-        "
-      >
-        <div
-          className={`
-  flex
-  items-center
-  justify-center
-
-  w-8
-  h-8
-
-  rounded-[12px]
-
-  ${iconClasses}
-`}
-        >
-          {icon}
-        </div>
-
-        <span
-          className="
-            text-[13px]
-            font-medium
-
-            text-[color:var(--muted-soft)]
-          "
-        >
-          {title}
-        </span>
+    <div className="min-w-0 rounded-xl border border-[color:var(--border-soft)] bg-white px-2.5 py-2">
+      <div className="flex items-center gap-1.5">
+        <span className={`hidden h-6 w-6 shrink-0 items-center justify-center rounded-lg sm:flex ${iconClasses}`}>{icon}</span>
+        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.04em] text-[color:var(--muted)]">{title}</span>
       </div>
-
-      <div
-        className="
-          text-[20px]
-
-          font-semibold
-          tracking-[-0.04em]
-        "
-      >
-        {value}
-      </div>
+      <p className="mt-1 break-words text-[14px] font-semibold tabular-nums sm:text-[16px]">{value}</p>
     </div>
   );
 }

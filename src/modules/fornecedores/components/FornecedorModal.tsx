@@ -1,6 +1,5 @@
 "use client";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
-import ui from "@/ui/operational/operational.module.css";
 
 import { CadastroAcoes, FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
@@ -11,13 +10,20 @@ import { operationalMessage } from "@/shared/utils/operational-message";
 import { createPortal } from "react-dom";
 
 import {
+  Boxes,
   Building2,
   ClipboardList,
+  MapPin,
   MapPinned,
   Pencil,
+  Phone,
   Plus,
+  Scale,
+  ShoppingCart,
+  Truck,
   User,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 import {
@@ -212,339 +218,100 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
   ////////////////////////////////////////////////////////////
 
   return createPortal(
-    <div
-      className={`${ui.supplierDialog}
-        fixed
-        inset-0
-
-        isolate
-
-        z-[99999]
-
-        bg-black/40
-
-        flex
-
-        items-start
-        md:items-center
-
-        justify-center
-
-        overflow-hidden
-        overscroll-none
-
-        p-2
-        sm:p-4
-      `}
-    >
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Fornecedor" tabIndex={-1}
-        className="
-          w-full
-
-          max-w-[1200px]
-
-          flex
-          flex-col
-
-          max-h-[calc(100dvh-1rem)]
-          sm:max-h-[calc(100dvh-2rem)]
-
-          overflow-hidden
-
-          rounded-[22px]
-          sm:rounded-[28px]
-
-          border
-
-          border-[color:var(--border-soft)]
-
-          bg-white
-          sm:bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(248,250,252,0.94))]
-
-          shadow-[0_18px_48px_rgba(15,23,42,0.12)]
-          sm:shadow-[0_40px_120px_rgba(15,23,42,0.18)]
-          backdrop-blur-none
-          sm:backdrop-blur-xl
-        "
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fornecedor-modal-titulo"
+        tabIndex={-1}
+        className="flex h-[100dvh] w-full max-w-[960px] flex-col overflow-hidden bg-white outline-none sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl sm:border sm:border-[color:var(--border-soft)] sm:shadow-xl"
       >
         {/* HEADER */}
-
-        <div
-          className="
-            shrink-0
-
-            px-3
-            sm:px-7
-
-            py-3
-            sm:py-5
-
-            border-b
-
-            border-[color:var(--border-soft)]
-            bg-white
-            sm:bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(255,255,255,0.72))]
-
-            flex
-
-            flex-row
-            sm:items-center
-
-            justify-between
-            gap-3
-          "
-        >
-          <div>
-            <h2
-              className="
-                text-[18px]
-                sm:text-[22px]
-                lg:text-[26px]
-                font-semibold
-                tracking-[-0.04em]
-              "
-            >
+        <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5 sm:pt-2.5">
+          <div className="min-w-0">
+            <h2 id="fornecedor-modal-titulo" className="break-words text-[18px] font-semibold leading-tight [overflow-wrap:anywhere]">
               {fornecedor.nome} {fornecedor.sobrenome}
             </h2>
-
-            <p
-              className="
-                hidden
-                sm:block
-
-                text-[13px]
-
-                text-[color:var(--muted-soft)]
-              "
-            >
-              Gestão completa do fornecedor
-            </p>
+            <span className={`mt-1 inline-flex items-center gap-1.5 text-[12px] font-medium ${fornecedor.ativo === false ? "text-[color:var(--muted)]" : "text-emerald-800"}`}>
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${fornecedor.ativo === false ? "bg-slate-400" : "bg-emerald-500"}`} />
+              {fornecedor.ativo === false ? "Inativo" : "Ativo"}
+            </span>
           </div>
-
           <button
+            type="button"
             aria-label="Fechar fornecedor"
             onClick={handleClose}
-            className="
-  group
-
-  w-11
-  h-11
-  sm:w-[42px]
-  sm:h-[42px]
-
-  rounded-[14px]
-
-  border
-  border-[color:var(--border-soft)]
-
-  bg-white/70
-
-  flex
-  items-center
-  justify-center
-
-  transition-all
-  duration-300
-
-  sm:hover:border-red-200
-  sm:hover:bg-red-50
-  sm:hover:text-red-500
-"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--border-soft)] text-[color:var(--muted)] hover:bg-[color:var(--surface-100)]"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
+        </header>
+
+        {/* TABS */}
+        <div
+          role="tablist"
+          aria-label="Áreas do fornecedor"
+          onKeyDown={event=>{if(!["ArrowRight","ArrowLeft","Home","End"].includes(event.key))return; const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));const index=tabs.indexOf(event.target as HTMLButtonElement); const next=event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : (index+(event.key === "ArrowRight" ? 1 : -1)+tabs.length)%tabs.length;event.preventDefault();tabs[next]?.focus();tabs[next]?.click();}}
+          className="mx-4 mb-2 flex shrink-0 gap-1 overflow-x-auto rounded-xl bg-[color:var(--surface-200)] p-1 sm:mx-5"
+        >
+          <TabButton active={tab === "dados"} icon={<User size={15} aria-hidden="true" />} label="Dados" onClick={() => setTab("dados")} />
+          <TabButton active={tab === "fazendas"} icon={<MapPinned size={15} aria-hidden="true" />} label="Fazendas" onClick={() => setTab("fazendas")} />
+          <TabButton active={tab === "resumo"} icon={<Building2 size={15} aria-hidden="true" />} label="Resumo" onClick={() => setTab("resumo")} />
+          <TabButton active={tab === "historico"} icon={<ClipboardList size={15} aria-hidden="true" />} label="Histórico" onClick={() => setTab("historico")} />
         </div>
 
-        {/* BODY */}
-
-        <div
-          className="
-            grid
-            flex-1
-            min-h-0
-
-            overflow-y-auto
-            lg:overflow-hidden
-
-            grid-cols-1
-
-            lg:grid-cols-[240px_1fr]
-
-            lg:h-full
-          "
-        >
-          {/* SIDEBAR */}
-
-          <div role="tablist" aria-label="Áreas do fornecedor" onKeyDown={event=>{if(!["ArrowRight","ArrowLeft","Home","End"].includes(event.key))return; const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));const index=tabs.indexOf(event.target as HTMLButtonElement); const next=event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : (index+(event.key === "ArrowRight" ? 1 : -1)+tabs.length)%tabs.length;event.preventDefault();tabs[next]?.focus();tabs[next]?.click();}}
-            className="
-              border-b
-              lg:border-b-0
-              lg:border-r
-
-              border-[color:var(--border-soft)]
-
-              p-3
-              sm:p-5
-
-              grid
-
-              grid-cols-2
-              sm:grid-cols-4
-
-              lg:grid-cols-1
-              lg:content-start
-
-              gap-2
-              bg-slate-50
-              sm:bg-slate-50/70
-            "
-          >
-            <TabButton
-              active={tab === "dados"}
-              icon={<User size={16} />}
-              label="Dados"
-              onClick={() => setTab("dados")}
-            />
-
-            <TabButton
-              active={tab === "fazendas"}
-              icon={<MapPinned size={16} />}
-              label="Fazendas"
-              onClick={() => setTab("fazendas")}
-            />
-
-            <TabButton
-              active={tab === "resumo"}
-              icon={<Building2 size={16} />}
-              label="Resumo"
-              onClick={() => setTab("resumo")}
-            />
-
-            <TabButton
-              active={tab === "historico"}
-              icon={<ClipboardList size={16} />}
-              label="Histórico"
-              onClick={() => setTab("historico")}
-            />
-          </div>
-
-          {/* CONTENT */}
-
-          <div
-            className="
-              overflow-visible
-
-              lg:overflow-y-auto
-
-              p-3
-              sm:p-7
-              bg-white
-              sm:bg-[linear-gradient(180deg,rgba(255,255,255,0.65),rgba(248,250,252,0.58))]
-            "
-          >
+        {/* CONTENT */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-[color:var(--border-soft)] px-4 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5">
             {tab === "dados" && (
-              <>
-                <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
+              <div className="space-y-3">
                 {!editingFornecedor ? (
-                  <div className="space-y-5">
-                    <button
-                      onClick={() => setEditingFornecedor(true)}
-                      className="
-                        flex
-                        items-center
-                        gap-2
-
-                        h-11
-
-                        w-full
-                        sm:w-auto
-
-                        px-4
-
-                        rounded-[14px]
-
-                        border
-                        border-[color:var(--border-soft)]
-
-bg-white
-
-shadow-[0_6px_20px_rgba(15,23,42,0.04)]
-
-sm:hover:border-emerald-200
-sm:hover:bg-emerald-50/60
-
-transition-all
-duration-300
-                      "
-                    >
-                      <Pencil size={16} />
-                      Editar
-                    </button>
-
-                    <Info label="Nome" value={fornecedor.nome} />
-
-                    <Info label="Sobrenome" value={fornecedor.sobrenome} />
-
-                    <Info label="Telefone" value={fornecedor.telefone} />
-
-                    <Info label="UF" value={fornecedor.estado} />
-
-                    <Info label="Observações" value={fornecedor.observacoes} />
-                  </div>
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingFornecedor(true)}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[color:var(--brand)] px-4 text-[13px] font-semibold text-white hover:opacity-95"
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                        Editar
+                      </button>
+                      <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border border-[color:var(--border-soft)] p-3">
+                      <Info icon={User} label="Nome" value={fornecedor.nome} />
+                      <Info icon={User} label="Sobrenome" value={fornecedor.sobrenome} />
+                      <Info icon={Phone} label="Telefone" value={fornecedor.telefone} />
+                      <Info icon={MapPin} label="UF" value={fornecedor.estado} />
+                      <Info label="Observações" value={fornecedor.observacoes} wide />
+                    </dl>
+                  </>
                 ) : (
-                  <FornecedorForm
-                    fornecedor={fornecedor}
-                    loading={updating}
-                    onSubmit={handleUpdateFornecedor}
-                  />
+                  <>
+                    <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
+                    <FornecedorForm
+                      fornecedor={fornecedor}
+                      loading={updating}
+                      onSubmit={handleUpdateFornecedor}
+                    />
+                  </>
                 )}
-              </>
+              </div>
             )}
-
             {tab === "fazendas" && (
-              <div data-farms className="space-y-5">
+              <div data-farms className="space-y-3">
                 <div
                   className="
-                    flex
-
-                    flex-col
-                    sm:flex-row
-
-                    gap-3
-
-                    sm:items-center
-
-                    justify-between
+                    flex items-center justify-between gap-3
                   "
                 >
-                  <h3
-                    className="
-                      text-lg
-                      font-semibold
-                    "
-                  >
-                    Fazendas
-                  </h3>
+                  <h3 className="text-[15px] font-semibold">Fazendas</h3>
 
                   <button
                     disabled={fazendasQuery.updating}
                     onClick={() => { setCreatingFazenda(!creatingFazenda); setEditingFazenda(null); setFazendaError(null); setFazendaNotice(null); }}
                     className="
-                      h-[46px]
-                      sm:h-10
-
-                      w-full
-                      sm:w-auto
-
-                      px-4
-
-                      rounded-xl
-
-                      border
-
-                      flex
-                      items-center
-                      gap-2
+                      inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-[13px] font-semibold text-[color:var(--brand)] disabled:opacity-60
                     "
                   >
                     <Plus size={16} />
@@ -566,207 +333,69 @@ duration-300
                   </section>
                 )}
                 <FiltroSituacaoCadastro value={situacaoFazenda} onChange={setSituacaoFazenda} label="Situação das fazendas"/>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {fazendasQuery.fazendas.filter(f=>situacaoFazenda==='TODOS'||(f.ativo!==false)===(situacaoFazenda==='ATIVOS')).map((fazenda: FazendaFornecedor) => (
                     <div
                       key={fazenda.id}
                       className="
-                          p-3
-                          sm:p-4
-
-                          rounded-xl
-                          sm:rounded-2xl
-
-                          border
+                          rounded-xl border border-[color:var(--border-soft)] p-3
                         "
                     >
-                      <div className="font-medium">{fazenda.nome}</div>
-
-                      <div className="text-sm text-[color:var(--muted)]">
-                        {fazenda.cidade} • {fazenda.estado}
-                      </div>
+                      <p className="break-words text-[14px] font-semibold">{fazenda.nome}</p>
+                      <p className="text-[12px] text-[color:var(--muted)]">{[fazenda.cidade, fazenda.estado].filter(Boolean).join(" • ") || "Local não informado"}</p>
                       <button type="button" disabled={fazendasQuery.updating} aria-label={`Editar fazenda ${fazenda.nome}`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-medium" onClick={() => { setEditingFazenda(fazenda); setCreatingFazenda(false); setFazendaError(null); setFazendaNotice(null); }}>
                         <Pencil size={14} aria-hidden="true" />Editar fazenda
                       </button>
                       <CadastroAcoes tipo="FAZENDA" id={fazenda.id} nome={fazenda.nome} ativo={fazenda.ativo}/>
                     </div>
                   ))}
+                  {fazendasQuery.fazendas.filter(f=>situacaoFazenda==='TODOS'||(f.ativo!==false)===(situacaoFazenda==='ATIVOS')).length === 0 && (
+                    <p role="status" className="rounded-xl border border-dashed border-[color:var(--border-soft)] py-6 text-center text-[13px] text-[color:var(--muted)]">Nenhuma fazenda neste filtro.</p>
+                  )}
                 </div>
               </div>
             )}
 
             {tab === "resumo" && resumoQuery.data && (
-              <div data-supplier-summary className="space-y-6">
-                {/* KPI GRID */}
-
-                <div data-summary-grid
-                  className="
-        grid
-
-        grid-cols-1
-        md:grid-cols-2
-        xl:grid-cols-4
-
-        gap-3
-        sm:gap-4
-      "
-                >
-                  <ResumoCard
-                    title="Compras"
-                    value={resumoQuery.data.resumo.totalCompras.toLocaleString("pt-BR")}
-                  />
-
-                  <ResumoCard
-                    title="Fazendas"
-                    value={resumoQuery.data.resumo.quantidadeFazendas.toLocaleString("pt-BR")}
-                  />
-
-                  <ResumoCard
-                    title="KG Total"
-                    value={`${resumoQuery.data.resumo.totalKg.toLocaleString("pt-BR", { maximumFractionDigits: 20 })} kg`}
-                  />
-
-                  <ResumoCard
-                    title="Frutas"
-                    value={resumoQuery.data.resumo.totalFrutas.toLocaleString("pt-BR")}
-                  />
+              <div data-supplier-summary className="space-y-3">
+                <div data-summary-grid className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  <ResumoCard icon={ShoppingCart} title="Compras" value={resumoQuery.data.resumo.totalCompras.toLocaleString("pt-BR")} />
+                  <ResumoCard icon={MapPinned} title="Fazendas" value={resumoQuery.data.resumo.quantidadeFazendas.toLocaleString("pt-BR")} />
+                  <ResumoCard icon={Scale} title="KG total" value={`${resumoQuery.data.resumo.totalKg.toLocaleString("pt-BR", { maximumFractionDigits: 20 })} kg`} />
+                  <ResumoCard icon={Boxes} title="Frutas" value={resumoQuery.data.resumo.totalFrutas.toLocaleString("pt-BR")} />
                 </div>
-
-                {/* FINANCEIRO */}
-
-                <div
-                  className="
-        rounded-[18px]
-        sm:rounded-[24px]
-
-        border
-        border-[color:var(--border-soft)]
-
-        bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(248,250,252,0.88))]
-
-        p-3
-        sm:p-5
-
-        shadow-none
-        sm:shadow-[0_10px_30px_rgba(15,23,42,0.05)]
-      "
-                >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                      <p
-                        className="
-              text-[11px]
-
-              uppercase
-
-              tracking-[0.18em]
-
-              text-[color:var(--muted-soft)]
-            "
-                      >
-                        Total comprado
-                      </p>
-
-                      <h3
-                        className="
-              mt-2
-
-              text-[24px]
-
-              font-semibold
-
-              tracking-[-0.04em]
-            "
-                      >
-                        R${" "}
-                        {resumoQuery.data.resumo.totalComprado.toLocaleString(
-                          "pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-                        )}
-                      </h3>
-                    </div>
-
-                    <div
-                      className="
-            px-4
-            py-3
-
-            rounded-full
-
-            bg-emerald-50
-
-            text-emerald-600
-
-            text-[11px]
-            font-medium
-          "
-                    >
-                      Limite: R${" "}
-                      {resumoQuery.data.resumo.limiteFinanceiroValor.toLocaleString(
-                        "pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-                      )}
-                    </div>
+                <section aria-label="Total comprado" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-[color:var(--border-soft)] px-3 py-2.5">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]">Total comprado</p>
+                    <p className="text-[20px] font-semibold tabular-nums">
+                      R${" "}
+                      {resumoQuery.data.resumo.totalComprado.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
                   </div>
-                </div>
-
-                {/* ÚLTIMA COMPRA */}
-
-                <div
-                  className="
-        rounded-[18px]
-        sm:rounded-[24px]
-
-        border
-        border-[color:var(--border-soft)]
-
-        bg-white/80
-
-        p-3
-        sm:p-5
-      "
-                >
-                  <p
-                    className="
-          text-[11px]
-
-          uppercase
-
-          tracking-[0.18em]
-
-          text-[color:var(--muted-soft)]
-        "
-                  >
+                  <p className="rounded-full bg-[color:var(--surface-200)] px-3 py-1 text-[12px] font-medium tabular-nums text-[color:var(--muted)]">
+                    Limite: R${" "}
+                    {resumoQuery.data.resumo.limiteFinanceiroValor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                </section>
+                <section aria-label="Última compra" className="rounded-xl border border-[color:var(--border-soft)] px-3 py-2.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]">
+                    <Truck size={13} aria-hidden="true" />
                     Última compra
                   </p>
-
-                  <div className="mt-4">
-                    {resumoQuery.data.resumo.ultimaCompra ? (
-                      <div className="space-y-2">
-                        <div className="font-medium">
-                          {resumoQuery.data.resumo.ultimaCompra.placa}
-                        </div>
-
-                        <div className="text-sm text-[color:var(--muted)]">
-                          {
-                            resumoQuery.data.resumo.ultimaCompra
-                              .quantidadeFrutas
-                          }{" "}
-                          frutas
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-sm text-[color:var(--muted)]">
-                        Nenhuma compra registrada
-                      </div>
-                    )}
-                  </div>
-                </div>
+                  {resumoQuery.data.resumo.ultimaCompra ? (
+                    <p className="mt-1 text-[14px]">
+                      <span className="font-semibold">{resumoQuery.data.resumo.ultimaCompra.placa}</span>
+                      <span className="text-[color:var(--muted)]"> · {resumoQuery.data.resumo.ultimaCompra.quantidadeFrutas} frutas</span>
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[13px] text-[color:var(--muted)]">Nenhuma compra registrada</p>
+                  )}
+                </section>
               </div>
             )}
-
             {tab === "historico" && (
               <FornecedorHistorico fornecedorId={fornecedor.id} />
             )}
-          </div>
         </div>
       </div>
     </div>,
@@ -785,204 +414,67 @@ function TabButton({
   onClick,
 }: {
   active: boolean;
-
   icon: React.ReactNode;
-
   label: string;
-
   onClick: () => void;
 }) {
   return (
     <button
-      type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1}
+      type="button"
+      role="tab"
+      aria-selected={active}
+      tabIndex={active ? 0 : -1}
       onClick={onClick}
-      className={`
-  group
-  relative
-
-  w-full
-
-  h-11
-  sm:h-[46px]
-
-  px-3
-  sm:px-4
-
-  rounded-[14px]
-
-  flex
-  items-center
-  gap-3
-
-  border
-
-  transition-all
-  duration-300
-
-  ${
-    active
-      ? `
-        border-emerald-400/20
-
-        bg-[linear-gradient(135deg,#047857,#065f46)]
-
-        text-white
-
-        shadow-none
-        sm:shadow-[0_10px_24px_rgba(4,120,87,0.24)]
-      `
-      : `
-        border-[color:var(--border-soft)]
-
-        bg-white/70
-
-        text-[color:var(--foreground)]
-
-        sm:hover:border-emerald-200
-        sm:hover:bg-emerald-50/60
-      `
-  }
-`}
+      className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium transition-colors sm:min-h-10 sm:px-3 ${
+        active
+          ? "bg-white text-[color:var(--brand)] shadow-sm"
+          : "text-[color:var(--muted)] hover:text-[color:var(--foreground)]"
+      }`}
     >
-      {icon}
+      <span className="hidden sm:inline-flex" aria-hidden="true">{icon}</span>
       {label}
     </button>
   );
 }
 
 function ResumoCard({
+  icon: Icon,
   title,
   value,
 }: {
+  icon: LucideIcon;
   title: string;
-
   value: string;
 }) {
   return (
-    <div
-      className="
-        relative
-        overflow-hidden
-
-        rounded-[18px]
-        sm:rounded-[22px]
-
-        border
-        border-[color:var(--border-soft)]
-
-        bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(248,250,252,0.88))]
-
-        px-3
-        py-3
-        sm:px-5
-        sm:py-4
-
-        shadow-none
-        sm:shadow-[0_8px_24px_rgba(15,23,42,0.04)]
-      "
-    >
-      <div
-        className="
-          text-[11px]
-
-          uppercase
-
-          tracking-[0.18em]
-
-          text-[color:var(--muted-soft)]
-        "
-      >
-        {title}
-      </div>
-
-      <div
-        className="
-          mt-3
-
-          text-[24px]
-
-          font-semibold
-
-          tracking-[-0.04em]
-
-          text-[color:var(--foreground)]
-        "
-      >
-        {value}
-      </div>
+    <div className="min-w-0 rounded-xl border border-[color:var(--border-soft)] px-3 py-2">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]">
+        <Icon size={13} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">{title}</span>
+      </p>
+      <p className="mt-0.5 break-words text-[18px] font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
 
-////////////////////////////////////////////////////////////
-// INFO
-////////////////////////////////////////////////////////////
-
 function Info({
+  icon: Icon,
   label,
   value,
+  wide = false,
 }: {
+  icon?: LucideIcon;
   label: string;
-
   value?: string | null;
+  wide?: boolean;
 }) {
   return (
-    <div
-      className="
-        group
-        relative
-
-        rounded-none
-        sm:rounded-[16px]
-
-        border-0
-        sm:border
-        sm:border-[color:var(--border-soft)]
-
-        bg-transparent
-        sm:bg-white/80
-
-        px-0
-        py-2
-        sm:px-4
-        sm:py-3
-
-        shadow-none
-        sm:shadow-[0_6px_20px_rgba(15,23,42,0.03)]
-      "
-    >
-      <div
-        className="
-          text-[11px]
-
-          uppercase
-
-          tracking-[0.18em]
-
-          font-medium
-
-          text-[color:var(--muted-soft)]
-        "
-      >
+    <div className={`min-w-0 ${wide ? "col-span-2" : ""}`}>
+      <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[color:var(--muted)]">
+        {Icon && <Icon size={12} aria-hidden="true" className="shrink-0" />}
         {label}
-      </div>
-
-      <div
-        className="
-          mt-2
-
-          text-[14px]
-          sm:text-[15px]
-
-          font-semibold
-
-          text-[color:var(--foreground)]
-
-          break-words
-        "
-      >
-        {value || "-"}
-      </div>
+      </dt>
+      <dd className="mt-0.5 whitespace-pre-wrap break-words text-[14px] font-medium [overflow-wrap:anywhere]">{value || "-"}</dd>
     </div>
   );
 }

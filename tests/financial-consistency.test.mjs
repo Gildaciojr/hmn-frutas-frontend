@@ -43,6 +43,7 @@ function load(relative) {
     if (id.endsWith("/KpiCard")) return { KpiCard: function KpiCard() {} };
     if (id.endsWith("useFornecedorFinanceiro")) return { useFornecedorFinanceiroCompleto: () => supplierResult };
     if (id === "react-dom") return { createPortal: tree => tree };
+    if (id.endsWith("/useModalFocus")) return { useModalFocus: () => () => {} };
     if (id === "@tanstack/react-query") return { useMutation: options => { mutationOptions = options; return mutationResult; }, useQueryClient: () => ({ invalidateQueries: async options => { invalidations.push(options.queryKey); } }), useQuery: () => {
       return queryResult;
     } };
@@ -141,7 +142,7 @@ test("supplier finance uses paid/open/due fields and shows mutation errors", asy
   const open=nodes(tree).find(node=>node.props?.title==="A pagar");assert.ok(open);assert.match(open.props.value,/105,00/);
   assert.match(text(tree),/Vencido:.*20,00/);assert.match(text(tree),/Pagamento excede/);
   nodes(tree).find(node=>node.type==="input").props.onChange({target:{value:"10"}});
-  await button(view.render(),"Registrar Pagamento").props.onClick();assert.equal(calls,1);
+  await button(view.render(),"Registrar pagamento").props.onClick();assert.equal(calls,1);
 });
 test("payment time/error helpers preserve instants and typed backend feedback", () => {
   const {localPaymentDateTime,paymentErrorMessage}=load("src/shared/utils/payment-time.ts");
