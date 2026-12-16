@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Users, Handshake, Package, Wallet, Boxes, LayoutDashboard, Activity, ChevronRight, Ellipsis, LayoutGrid, LogOut, X } from "lucide-react";
+import { Users, Handshake, Package, Wallet, Boxes, LayoutDashboard, Activity, ChevronRight, Ellipsis, LogOut, X } from "lucide-react";
 
 import { MODULE_ITEMS, moduleTone, useManagementArea, useModuleNavigation } from "./AppNavigation";
 
@@ -169,22 +169,6 @@ export function BottomNav({ onLogout }: { onLogout: () => void }) {
                     <Boxes size={20} aria-hidden="true" />
                   </span>
                   <span className="flex-1 text-[15px] font-semibold">Central de cargas</span>
-                  <ChevronRight size={18} className="text-[color:var(--muted-soft)]" aria-hidden="true" />
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    navigate("SELECT_MODE");
-                  }}
-                  className={rowClass}
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--surface-200)] text-[color:var(--brand)]">
-                    <LayoutGrid size={20} aria-hidden="true" />
-                  </span>
-                  <span className="flex-1 text-[15px] font-medium">Tela de seleção de módulo</span>
                   <ChevronRight size={18} className="text-[color:var(--muted-soft)]" aria-hidden="true" />
                 </button>
               </li>

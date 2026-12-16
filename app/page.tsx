@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useAppStore } from "@/core/stores/useAppStore";
+import { SESSION_EXPIRED_KEY } from "@/core/session/session-expired";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { LogIn, ShieldCheck } from "lucide-react";
@@ -10,6 +12,9 @@ import { LoginModal } from "@/modules/auth/components/LoginModal";
 export default function Home() {
   const router = useRouter();
   const [loginOpen, setLoginOpen] = useState(false);
+  const [sessaoExpirada] = useState(
+    () => typeof window !== "undefined" && window.sessionStorage.getItem(SESSION_EXPIRED_KEY) === "1",
+  );
 
   return (
     <main className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-[color:var(--background)] px-5 pb-[max(1.5rem,var(--safe-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
@@ -54,6 +59,12 @@ export default function Home() {
           Login
         </button>
 
+        {sessaoExpirada && (
+          <p role="alert" className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900">
+            Sua sessão expirou. Entre novamente para continuar.
+          </p>
+        )}
+
         <p className="mt-8 inline-flex items-center gap-1.5 text-[12px] text-[color:var(--muted-soft)]">
           <ShieldCheck size={14} aria-hidden="true" />
           Acesso restrito a usuários autorizados
@@ -65,7 +76,8 @@ export default function Home() {
         onClose={() => setLoginOpen(false)}
         onSuccess={() => {
           setLoginOpen(false);
-          router.push("/select-mode");
+          useAppStore.getState().setMode("COMPRAS");
+          router.replace("/dashboard");
         }}
       />
     </main>

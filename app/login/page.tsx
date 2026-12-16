@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 
 import { login } from "@/modules/auth/services/login";
 import { useAuthStore } from "@/core/stores/useAuthStore";
+import { useAppStore } from "@/core/stores/useAppStore";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,7 +33,8 @@ export default function LoginPage() {
       document.cookie = `token=${token}; path=/`;
 
       // 🔥 REDIRECIONAMENTO
-      router.replace("/select-mode");
+      useAppStore.getState().setMode("COMPRAS");
+      router.replace("/dashboard");
     } catch {
       setErro("Credenciais inválidas");
     } finally {

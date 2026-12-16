@@ -45,13 +45,13 @@ export function ClientProviders({
       allowUnload();
       useAuthStore.getState().logout();
       useAppStore.getState().logout();
-      window.location.replace("/select-mode");
+      window.location.replace("/");
     });
     authStore.hydrate();
     appStore.hydrate();
   }, []);
 
   const publicPage = pathname === "/" || pathname === "/login" || pathname === "/select-mode";
-  useEffect(() => { if(authReady && appReady && !publicPage && (!token || (!mode && pathname === "/dashboard"))) window.location.replace("/select-mode"); }, [authReady, appReady, publicPage, token, mode, pathname]);
+  useEffect(() => { if(authReady && appReady && !publicPage && !token) window.location.replace("/"); }, [authReady, appReady, publicPage, token, mode, pathname]);
   return authReady && appReady && (publicPage || !!token) ? <><PreservedDraft/>{children}</> : null;
 }

@@ -55,7 +55,7 @@ function mount(component, props = {}) {
 function nodes(value) { if (Array.isArray(value)) return value.flatMap(nodes); if (!value || typeof value !== "object") return []; return [value, ...nodes(value.props?.children)]; }
 function text(value) { if (Array.isArray(value)) return value.map(text).join(" "); if (!value || typeof value === "boolean") return ""; return typeof value === "object" ? text(value.props?.children) : String(value); }
 function button(tree, label) { const found = nodes(tree).find(node => node.type === "button" && text(node).trim() === label); assert.ok(found, label); return found; }
-const { UltimasComprasCard } = load("src/modules/vendas/components/UltimasComprasCard.tsx");
+const { UltimasComprasCard } = load("src/modules/compras/components/UltimasComprasCard.tsx");
 const { CompraViewModal } = load("src/modules/compras/components/CompraViewModal.tsx");
 const { VendasAdminDashboard } = load("src/modules/vendas/components/VendasAdminDashboard.tsx");
 const purchases = Array.from({ length: 10 }, (_, i) => ({ id: "c" + i, fornecedor: i ? { nome: "Fornecedor", sobrenome: "Real" } : null, clienteNomeSnapshot: "Legado", placa: "abc-1234", kgLiquido: 12345.67, kgBruto: 99999, dataCompra: "2026-10-01T00:00:00Z", status: "FECHADA", modeloCaminhao: "TRUCK", quantidadeFrutas: 5, tipoDesconto: "MANUAL_KG" }));

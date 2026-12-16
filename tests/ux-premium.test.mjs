@@ -9,7 +9,7 @@ const exists = (file) => fs.existsSync(path.join(root, file));
 
 test("navegação usa somente rotas existentes e o mecanismo setMode de /select-mode", () => {
   const nav = read("src/ui/layout/AppNavigation.tsx");
-  for (const route of ["/dashboard", "/financeiro", "/relatorios", "/select-mode"]) {
+  for (const route of ["/dashboard", "/financeiro", "/relatorios"]) {
     assert.match(nav, new RegExp(`"${route}"`));
   }
   assert.match(nav, /setMode\(target\)/);

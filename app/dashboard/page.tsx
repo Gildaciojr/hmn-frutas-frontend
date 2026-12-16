@@ -3,6 +3,8 @@
 import { DashboardDestination } from "@/ui/operational/DashboardDestination";
 import Link from "next/link";
 import { useState } from "react";
+import { Activity, ChevronDown } from "lucide-react";
+import { UltimasComprasCard } from "@/modules/compras/components/UltimasComprasCard";
 
 
 import { useAppStore } from "@/core/stores/useAppStore";
@@ -32,11 +34,13 @@ export default function Dashboard() {
   const token = useAuthStore((state) => state.token);
   const authReady = useAuthStore((state) => state.hydrated);
   const modeReady = useAppStore((state) => state.hydrated);
+  const setMode = useAppStore((state) => state.setMode);
 
   const router = useRouter();
 
   const [filters, setFilters] = useState<SearchCompraParams>({});
 
+  const [operacoesAberto, setOperacoesAberto] = useState(false);
   const [searchFilters, setSearchFilters] = useState<SearchCompraParams | null>(
     null,
   );
@@ -59,18 +63,15 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!authReady || !modeReady) return;
-    // 🔐 SEM TOKEN → VOLTA PARA SELECT MODE
+    // 🔐 SEM TOKEN → VOLTA PARA A TELA DE ACESSO
     if (!token) {
-      router.replace("/select-mode");
+      router.replace("/");
       return;
     }
 
-    // ⚠️ TOKEN EXISTE MAS NÃO TEM MODO → FORÇA ESCOLHA
-    if (!mode) {
-      router.replace("/select-mode");
-      return;
-    }
-  }, [token, mode, router, authReady, modeReady]);
+    // Autenticado sem módulo salvo: Compras é o módulo inicial.
+    if (!mode) setMode("COMPRAS");
+  }, [token, mode, router, authReady, modeReady, setMode]);
 
   // ⛔ EVITA HYDRATION MISMATCH + ESTADO INCONSISTENTE
   if (mode === "COMPRAS" && dashboardLoading) {
@@ -212,6 +213,9 @@ export default function Dashboard() {
               </div>
             </div>
 
+            {/* Compras fechadas mais recentes (atalho para consulta) */}
+            <UltimasComprasCard />
+
             {/* Evolução do peso comprado (dados completos de GET /compras) */}
             <ComprasPeriodoChart />
 
@@ -246,7 +250,7 @@ export default function Dashboard() {
                   onPageChange={(page) => setSearchFilters({ ...searchFilters, page })}
                 />
               </>
-            ) : <p className="rounded-[var(--radius-md)] border border-dashed border-[color:var(--border-strong)] bg-white px-4 py-3 text-sm text-[color:var(--muted)]">Selecione os filtros e gere o relatório de compras. Sem status selecionado, canceladas são excluídas.</p>}
+            ) : null}
             </section>
 
 
@@ -261,137 +265,20 @@ export default function Dashboard() {
 
             {/* ================= COLUNA LATERAL ================= */}
             <div className="space-y-6">
-              <div
-                className="
-    group
-    relative
-    overflow-visible
-
-    rounded-[var(--radius-lg)]
-
-    bg-[linear-gradient(180deg,#ffffff,rgba(255,255,255,0.94))]
-
-    border border-[rgba(0,0,0,0.06)]
-
-    p-3
-    sm:p-5
-
-    shadow-[0_6px_18px_rgba(0,0,0,0.04)]
-    sm:shadow-[0_12px_30px_rgba(0,0,0,0.05)]
-
-    transition-[box-shadow,border-color,transform]
-    duration-300
-
-    sm:hover:-translate-y-[1px]
-
-    sm:hover:shadow-[0_18px_42px_rgba(0,0,0,0.08)]
-
-    sm:will-change-transform
-  "
-              >
-                {/* ================= CAMADA VISUAL ================= */}
-                <div className="absolute inset-0 pointer-events-none">
-                  {/* GRADIENT */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-transparent via-black/[0.02] to-black/[0.05]" />
-
-                  {/* TEXTURA */}
-                  <div
-                    className="
-    hidden
-    sm:block
-
-    absolute
-    inset-0
-
-    opacity-[0.015]
-
-    bg-[linear-gradient(rgba(0,0,0,0.04)_1px,transparent_1px)]
-
-    bg-[size:40px_40px]
-  "
-                  />
-
-                  {/* GLOW */}
-                  <div
-                    className="
-    hidden
-    sm:block
-
-    absolute
-
-    top-0
-    right-0
-
-    w-[120px]
-    h-[120px]
-
-    rounded-full
-
-    bg-emerald-400/10
-
-    blur-[24px]
-
-    opacity-0
-    group-hover:opacity-100
-
-    transition-opacity
-    duration-300
-
-    pointer-events-none
-  "
-                  />
-
-                  {/* LINHA SUPERIOR */}
-                  <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-black/20 to-transparent opacity-60" />
-                </div>
-
-                {/* ================= HEADER ================= */}
-                <div
-                  className="
-    relative z-10
-
-    flex
-    flex-col
-    sm:flex-row
-
-    items-start
-    sm:items-center
-
-    justify-between
-
-    gap-3
-
-    mb-4
-  "
+              <section aria-label="Operações" className="rounded-2xl border border-[color:var(--border-soft)] bg-white">
+                <button
+                  type="button"
+                  aria-expanded={operacoesAberto}
+                  aria-controls="operacoes-lista"
+                  onClick={() => setOperacoesAberto((aberto) => !aberto)}
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-left hover:bg-[color:var(--surface-100)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                 >
-                  <div className="space-y-1">
-                    <h2 className="text-[14px] font-semibold tracking-tight text-[color:var(--foreground)]">
-                      Operações
-                    </h2>
-
-                    <p className="text-[11px] text-[color:var(--muted)]">
-                      Fluxo recente de movimentações
-                    </p>
-                  </div>
-
-                  <div
-                    className="
-              text-[10.5px] px-2.5 py-[3px] rounded-full
-
-              bg-[color:var(--surface-200)]
-              text-[color:var(--muted-soft)]
-
-              border border-[color:var(--border-soft)]
-
-              transition-colors duration-300
-
-              sm:group-hover:border-[color:var(--brand)]
-              sm:group-hover:text-[color:var(--foreground)]
-            "
-                  >
-                    tempo real
-                  </div>
-                </div>
+                  <Activity size={16} className="shrink-0 text-[color:var(--brand)]" aria-hidden="true" />
+                  <span className="flex-1 text-[14px] font-semibold">Operações</span>
+                  <ChevronDown size={16} className={`shrink-0 text-[color:var(--muted)] transition-transform ${operacoesAberto ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+                {operacoesAberto && (
+                  <div id="operacoes-lista" className="border-t border-[color:var(--border-soft)] p-3">
                 {/* ================= OPERAÇÕES DO DIA ================= */}
                 <div className="relative z-10">
                   {comprasDashboard.ultimasCompras.length === 0 ? (
@@ -1046,10 +933,9 @@ export default function Dashboard() {
                     </div>
                   )}
                 </div>
-
-                {/* BASE LINE */}
-                <div className="absolute bottom-0 left-0 w-full h-[1px] bg-black/0 transition-colors duration-300 sm:group-hover:bg-black/20" />
-              </div>
+                  </div>
+                )}
+              </section>
             </div>
           </div>
         )}

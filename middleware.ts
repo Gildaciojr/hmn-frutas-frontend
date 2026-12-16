@@ -35,9 +35,7 @@ export function middleware(request: NextRequest) {
       pathname.startsWith("/indicadores")
     )
   ) {
-    return NextResponse.redirect(
-      new URL("/select-mode", request.url),
-    );
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   ////////////////////////////////////////////////////////////
@@ -45,9 +43,7 @@ export function middleware(request: NextRequest) {
   ////////////////////////////////////////////////////////////
 
   if (token && pathname === "/login") {
-    return NextResponse.redirect(
-      new URL("/select-mode", request.url),
-    );
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();

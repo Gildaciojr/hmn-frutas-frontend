@@ -19,6 +19,7 @@ interface Props {
   loading?: boolean;
 
   onSubmit: (data: FormData) => Promise<void> | void;
+  onCancel?: () => void;
 }
 
 ////////////////////////////////////////////////////////////
@@ -53,6 +54,7 @@ export function FornecedorForm({
   fornecedor,
   loading = false,
   onSubmit,
+  onCancel,
 }: Props) {
   ////////////////////////////////////////////////////////////
   // FORM
@@ -158,33 +160,20 @@ export function FornecedorForm({
     <form
       onSubmit={handleSubmit(submit)}
       className="
-        w-full
-
-        space-y-4
-
-        sm:space-y-4
+        w-full space-y-3
       "
     >
       <div
         className="
-    grid
-
-    grid-cols-1
-    md:grid-cols-2
-
-    gap-3
+    grid grid-cols-1 min-[400px]:grid-cols-2 gap-3
   "
       >
         {/* NOME */}
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label
             className="
-        text-[13px]
-
-        sm:text-[12px]
-
-        font-medium
+        text-[12px] font-medium text-[color:var(--muted)]
       "
           >
             Nome
@@ -203,8 +192,7 @@ export function FornecedorForm({
             className="
         w-full
 
-        h-[46px]
-        sm:h-[40px]
+        h-11 sm:h-10
 
         px-3
 
@@ -238,14 +226,10 @@ export function FornecedorForm({
 
         {/* SOBRENOME */}
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label
             className="
-        text-[13px]
-
-        sm:text-[12px]
-
-        font-medium
+        text-[12px] font-medium text-[color:var(--muted)]
       "
           >
             Sobrenome
@@ -256,9 +240,7 @@ export function FornecedorForm({
             className="
         w-full
 
-        h-[46px]
-
-        sm:h-[40px]
+        h-11 sm:h-10
 
         px-3
 
@@ -283,24 +265,15 @@ export function FornecedorForm({
 
       <div
         className="
-    grid
-
-    grid-cols-1
-    md:grid-cols-[1fr_120px]
-
-    gap-3
+    grid grid-cols-[minmax(0,1fr)_88px] sm:grid-cols-[1fr_120px] gap-3
   "
       >
         {/* TELEFONE */}
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label
             className="
-        text-[13px]
-
-        sm:text-[12px]
-
-        font-medium
+        text-[12px] font-medium text-[color:var(--muted)]
       "
           >
             Telefone
@@ -312,8 +285,7 @@ export function FornecedorForm({
             className="
         w-full
 
-        h-[46px]
-        sm:h-[40px]
+        h-11 sm:h-10
 
         px-3
 
@@ -335,14 +307,10 @@ export function FornecedorForm({
 
         {/* UF */}
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <label
             className="
-        text-[13px]
-
-        sm:text-[12px]
-
-        font-medium
+        text-[12px] font-medium text-[color:var(--muted)]
       "
           >
             UF
@@ -354,8 +322,7 @@ export function FornecedorForm({
             className="
         w-full
 
-        h-[46px]
-        sm:h-[40px]
+        h-11 sm:h-10
 
         px-3
 
@@ -382,21 +349,7 @@ export function FornecedorForm({
 
       <div
         className="
-    rounded-none
-    sm:rounded-[18px]
-
-    border-0
-    sm:border
-    sm:border-[color:var(--border-soft)]
-
-    bg-transparent
-    sm:bg-[color:var(--surface-100)]
-
-    p-0
-    sm:p-5
-
-    space-y-4
-    sm:space-y-4
+    rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] p-3 space-y-3
   "
       >
         <label
@@ -448,13 +401,10 @@ export function FornecedorForm({
 
         {criarFazenda && (
           <>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 className="
-      text-[13px]
-      sm:text-[12px]
-
-      font-medium
+      text-[12px] font-medium text-[color:var(--muted)]
     "
               >
                 Nome da Fazenda
@@ -473,8 +423,7 @@ export function FornecedorForm({
                 className="
       w-full
 
-      h-[46px]
-      sm:h-[40px]
+      h-11 sm:h-10
 
       px-3
 
@@ -508,21 +457,13 @@ export function FornecedorForm({
 
             <div
               className="
-          grid
-
-          grid-cols-1
-          md:grid-cols-[1fr_120px]
-
-          gap-3
+          grid grid-cols-[minmax(0,1fr)_88px] sm:grid-cols-[1fr_120px] gap-3
         "
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   className="
-              text-[13px]
-              sm:text-[12px]
-
-              font-medium
+              text-[12px] font-medium text-[color:var(--muted)]
             "
                 >
                   Cidade
@@ -533,8 +474,7 @@ export function FornecedorForm({
                   className="
               w-full
 
-              h-[46px]
-              sm:h-[40px]
+              h-11 sm:h-10
 
               px-3
 
@@ -554,13 +494,10 @@ export function FornecedorForm({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label
                   className="
-              text-[13px]
-              sm:text-[12px]
-
-              font-medium
+              text-[12px] font-medium text-[color:var(--muted)]
             "
                 >
                   UF
@@ -572,8 +509,7 @@ export function FornecedorForm({
                   className="
               w-full
 
-              h-[46px]
-              sm:h-[40px]
+              h-11 sm:h-10
 
               px-3
 
@@ -605,10 +541,7 @@ export function FornecedorForm({
         <label
           className="
 
-            text-[13px]
-            sm:text-[12px]
-
-            font-medium
+            text-[12px] font-medium text-[color:var(--muted)]
           "
         >
           Observações
@@ -642,57 +575,21 @@ export function FornecedorForm({
       </div>
 
       {/* AÇÕES */}
-
-      <div
-        className="
-    pt-3
-
-    flex
-
-    flex-col
-
-    sm:flex-row
-
-    sm:justify-end
-
-    gap-3
-  "
-      >
+      <div className="sticky bottom-0 -mx-1 flex flex-col-reverse gap-2 bg-white px-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pt-2 sm:flex-row sm:justify-end">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={loading}
+            className="min-h-11 w-full rounded-xl px-4 text-[13px] font-medium text-[color:var(--muted)] hover:bg-[color:var(--surface-200)] disabled:opacity-50 sm:w-auto"
+          >
+            Cancelar
+          </button>
+        )}
         <button
           type="submit"
           disabled={loading}
-          className="
-      w-full
-      
-      sm:w-auto
-
-      h-[48px]
-
-      sm:h-[42px]
-
-      px-4
-
-      rounded-[14px]
-
-      bg-[color:var(--brand)]
-
-      text-white
-
-      text-[14px]
-      font-medium
-
-      shadow-[0_6px_18px_rgba(4,120,87,0.14)]
-      sm:shadow-[0_10px_24px_rgba(4,120,87,0.18)]
-
-      transition-all
-      duration-300
-
-      sm:hover:translate-y-[-1px]
-
-      sm:hover:shadow-[0_14px_30px_rgba(4,120,87,0.24)]
-
-      disabled:opacity-50
-    "
+          className="min-h-11 w-full rounded-xl bg-[color:var(--brand)] px-5 text-[14px] font-semibold text-white transition-colors hover:opacity-95 disabled:opacity-50 sm:w-auto"
         >
           {loading
             ? "Salvando..."

@@ -12,7 +12,7 @@ export default function IndicadoresPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (authReady && !token) router.replace("/select-mode");
+    if (authReady && !token) router.replace("/");
   }, [authReady, token, router]);
 
   if (!authReady || !token) return null;

@@ -26,7 +26,7 @@ export function UltimasComprasCard() {
             <Truck size={20} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
             <div className="min-w-0">
               <h2 id="ultimas-compras-title" className="text-sm font-semibold">Últimas compras</h2>
-              <p className="text-xs text-[color:var(--muted)]">Consulta rápida das cargas disponíveis para venda</p>
+              <p className="text-xs text-[color:var(--muted)]">Compras fechadas mais recentes · toque para ver os detalhes</p>
             </div>
           </div>
           <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Atualizar últimas compras" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50">
@@ -43,7 +43,7 @@ export function UltimasComprasCard() {
             <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className="mt-2 min-h-11 rounded-lg border px-3 text-xs font-medium disabled:opacity-50">Tentar novamente</button>
           </div>
         ) : compras.length === 0 ? (
-          <p role="status" className="py-3 text-sm text-[color:var(--muted)]">Nenhuma compra disponível para consulta.</p>
+          <p role="status" className="py-3 text-sm text-[color:var(--muted)]">Nenhuma compra recente.</p>
         ) : (
           <ul className="max-h-64 overflow-y-auto overscroll-contain space-y-1" aria-label="Compras recentes">
             {compras.map((compra) => {
@@ -52,7 +52,7 @@ export function UltimasComprasCard() {
                 <li key={compra.id} className="min-w-0">
                   <button type="button" onClick={() => setCompraId(compra.id)} aria-haspopup="dialog" className="grid w-full min-w-0 min-h-11 grid-cols-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 px-3 py-2 text-left hover:border-emerald-200 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600">
                     <span className="min-w-0 truncate text-xs font-semibold" title={fornecedor}>{fornecedor}</span>
-                    <span className="text-right text-xs font-medium text-emerald-700">{compra.kgLiquido.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg líquidos</span>
+                    <span className="text-right text-xs font-medium text-emerald-700">{compra.kgLiquido.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg líquidos na compra</span>
                     <span className="min-w-0 break-all text-xs font-medium text-slate-600">{compra.placa.toUpperCase().replace(/[^A-Z0-9]/g, "")}</span>
                     <span className="text-right text-[11px] text-[color:var(--muted)]">{formatOperationalDate(compra.dataCompra)}</span>
                   </button>

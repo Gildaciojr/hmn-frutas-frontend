@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
-import { UltimasComprasCard } from "./UltimasComprasCard";
 import { VendasFiltersCard } from "@/modules/vendas-relatorios/components/VendasFiltersCard";
 import { VendasResumoCard } from "@/modules/vendas-relatorios/components/VendasResumoCard";
 import { VendasRelatorioTable } from "@/modules/vendas-relatorios/components/VendasRelatorioTable";
@@ -55,7 +54,6 @@ export function VendasAdminDashboard() {
           </div>
 
           <aside aria-label="Apoio à venda" className="min-w-0 space-y-4 xl:col-span-4 xl:col-start-9 xl:row-start-2">
-            <UltimasComprasCard />
 
             <section className="soft-card rounded-2xl p-3 sm:p-4 min-w-0 space-y-3">
               <div className="flex flex-col gap-3">

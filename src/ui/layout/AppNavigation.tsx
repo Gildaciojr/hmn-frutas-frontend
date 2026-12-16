@@ -35,7 +35,7 @@ export function moduleTone(key: ModuleKey): { text: string; soft: string; bar: s
     : { text: "text-[color:var(--brand)]", soft: "bg-[color:var(--brand-soft)]", bar: "bg-[color:var(--brand)]" };
 }
 
-type NavigationTarget = ModuleKey | "SELECT_MODE" | "FORNECEDORES" | "CLIENTES" | "ESTOQUE" | "VISAO_GERAL" | "INDICADORES";
+type NavigationTarget = ModuleKey | "FORNECEDORES" | "CLIENTES" | "ESTOQUE" | "VISAO_GERAL" | "INDICADORES";
 
 ////////////////////////////////////////////////////////////
 // PROTEÇÃO DE RASCUNHO
@@ -179,11 +179,6 @@ export function useModuleNavigation(): {
         router.push(target === "VISAO_GERAL" ? "/visao-geral" : "/indicadores");
         return;
       }
-      if (target === "SELECT_MODE") {
-        router.push("/select-mode");
-        return;
-      }
-
       if (target === "CARGAS") { router.push("/cargas"); return; }
       if (target === "COMPRAS" || target === "VENDAS") {
         if(window.location.pathname === "/dashboard") {
