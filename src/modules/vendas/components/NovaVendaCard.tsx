@@ -1,6 +1,7 @@
 "use client";
 import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
 import { getCarga } from '@/modules/cargas/cargas.service';
+import { CargaOrigemPicker } from './CargaOrigemPicker';
 import { acknowledgeResolvedCreation } from '@/shared/utils/durable-creation';
 import { isVersionConflict, operationalMessage } from '@/shared/utils/operational-message';
 import { expectedVersion, type ExpectedVersion } from "@/shared/utils/operational-version";
@@ -170,6 +171,9 @@ export function NovaVendaCard({
   const [placa, setPlaca] = useState("");
 
   const [selectedOrigin, setSelectedOrigin] = useState<CompraOrigemOption | null>(null);
+  const [cargaPickerOpen, setCargaPickerOpen] = useState(false);
+  const placaInputRef = useRef<HTMLInputElement>(null);
+  const placaManualRef = useRef(false);
   const [originLoading, setOriginLoading] = useState(false);
   const contextOrigin = useRef<string | null>(null);
   const [compraOrigemId, setCompraOrigemId] = useState<string | null>(null);
@@ -503,6 +507,22 @@ export function NovaVendaCard({
         setBuscandoComprasOrigem(false);
       }
     }
+  }
+
+  /** Aplica a carga escolhida no seletor, reconsultando a disponibilidade no servidor (nao usa a lista em cache). */
+  async function escolherCargaOrigem(id: string): Promise<string | null> {
+    const data = await getCarga(id);
+    if (!data.novaVendaVinculada.permitida) return data.novaVendaVinculada.motivo ?? "Esta carga não permite uma nova venda vinculada.";
+    const preenchidoManualmente = Boolean(pesoBruto || quantidadeFrutas || (!compraOrigemId && motoristaNome) || (pesoDesconto && pesoDesconto !== "0"));
+    if (preenchidoManualmente && !window.confirm("Importar esta carga vai substituir placa, motorista, telefone, modelo e zerar os pesos e a quantidade de frutas já preenchidos. Continuar?")) return "Importação cancelada. Os dados preenchidos foram mantidos.";
+    selecionarCompraOrigem({ ...data.compra, ...data.estoque });
+    setCargaPickerOpen(false);
+    return null;
+  }
+
+  function informarPlacaManualmente() {
+    setCargaPickerOpen(false);
+    window.setTimeout(() => { placaManualRef.current = true; placaInputRef.current?.focus(); }, 0);
   }
 
   function selecionarCompraOrigem(compra: CompraOrigemOption) {
@@ -2177,9 +2197,16 @@ export function NovaVendaCard({
                 </div>
 
                 <input
+                  ref={placaInputRef}
                   type="text"
                   aria-label="Placa"
                   value={placa}
+                  onFocus={(event) => {
+                    if (isEditMode || compraOrigemId || placa || placaManualRef.current) return;
+                    event.currentTarget.blur();
+                    setCargaPickerOpen(true);
+                  }}
+                  onBlur={() => { placaManualRef.current = false; }}
                   onChange={(e) => {
                     const placaNormalizada = normalizarPlaca(e.target.value);
 
@@ -2317,42 +2344,32 @@ export function NovaVendaCard({
                   )}
               </div>
 
-              {compraOrigemNumeroFolha && (
-                <div
-                  className="
-        mt-2
-        flex
-        items-center
-        gap-2
-        min-h-[34px]
-
-        rounded-[12px]
-
-        border
-        border-emerald-200/80
-
-        bg-emerald-50
-        bg-linear-to-r
-        from-emerald-50
-        to-white
-
-        px-3
-        py-2
-
-        text-[11px]
-        font-semibold
-        text-emerald-700
-      "
-                >
-                  <span>✓</span>
-
-                  <span>
-                    Compra vinculada • Folha {compraOrigemNumeroFolha}
-                  </span>
+              {!isEditMode && compraOrigemId && (
+                <div className="mt-2 flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] border border-emerald-200/80 bg-emerald-50 px-3 py-2 text-[12px] font-semibold text-emerald-800">
+                  <span className="min-w-0 flex-1">✓ Carga vinculada • Folha {compraOrigemNumeroFolha ?? "—"}{selectedOrigin ? ` • ${formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg ?? "0")} kg disponíveis` : ""}</span>
+                  <button type="button" onClick={() => setCargaPickerOpen(true)} className="min-h-9 font-semibold underline">Alterar carga</button>
+                  {!contextOrigin.current && <button type="button" onClick={limparCompraOrigem} className="min-h-9 font-semibold underline">Remover vínculo</button>}
                 </div>
               )}
+              {isEditMode && compraOrigemNumeroFolha && (
+                <div className="mt-2 flex min-h-[34px] items-center gap-2 rounded-[12px] border border-emerald-200/80 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">
+                  <span>✓</span>
+                  <span>Compra vinculada • Folha {compraOrigemNumeroFolha}</span>
+                </div>
+              )}
+              {!isEditMode && !compraOrigemId && (
+                <button type="button" onClick={() => setCargaPickerOpen(true)} className="mt-1 min-h-9 text-[12px] font-semibold text-[color:var(--brand)] underline">Selecionar carga</button>
+              )}
+              {!isEditMode && (
+                <CargaOrigemPicker
+                  open={cargaPickerOpen}
+                  selectedId={compraOrigemId}
+                  onClose={() => setCargaPickerOpen(false)}
+                  onSelect={escolherCargaOrigem}
+                  onManual={informarPlacaManualmente}
+                />
+              )}
             </div>
-
             {/* NÚMEROS */}
             <div data-step="2" className="col-span-1 @5xl:col-span-2 space-y-3">
               {/* LABEL */}
