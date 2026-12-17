@@ -292,7 +292,7 @@ function CompraEditFormState({
       onChange={handleChange}
       onSubmit={async (payload) => {
         setSubmitError(null);
-        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined, ...(pagoNaCompra > 0 && confirmaPagamentos ? { confirmarComPagamentos: true } : {}) }); }
+        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined, ...(pagoNaCompra > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, confirmarTitularidade: true } : {}) }); }
         catch (error) {
           if (isVersionConflict(error)) setConflict(true);
           setSubmitError(operationalMessage(error)); }

@@ -961,7 +961,7 @@ export function NovaVendaCard({
       const vendaSalva = isEditMode
         ? await updateVenda({
             id: venda.id,
-            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true } : {}) },
+            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, confirmarTitularidade: true } : {}) },
           })
         : await createVenda(payload);
 

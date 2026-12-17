@@ -240,6 +240,7 @@ export interface Venda {
 export interface CreateVendaPayload {
   motivoAlteracao?: string;
   confirmarComPagamentos?: boolean;
+  confirmarTitularidade?: boolean;
   versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
   confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   //////////////////////////////////////////////////

@@ -29,6 +29,9 @@ export function AvisoPagamentosEdicao({
       <p className="text-xs">
         Se o valor mudar, o caixa já realizado é preservado e o saldo é recalculado a partir dos pagamentos reais. Se o novo valor ficar abaixo do que já foi {tipo === "venda" ? "recebido" : "pago"}, a diferença aparece como excedente, sem estorno nem crédito automático.
       </p>
+      <p className="text-xs">
+        Se você trocar {tipo === "venda" ? "o cliente" : "o fornecedor"}, o título e o saldo passam para o novo titular; os pagamentos já feitos continuam registrados com o pagador original e não são transferidos.
+      </p>
       <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
         <input type="checkbox" checked={confirmado} onChange={(event) => onChange(event.target.checked)} />
         Entendo e confirmo a correção

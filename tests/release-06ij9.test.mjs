@@ -43,3 +43,10 @@ test("saldo mantido de operação cancelada continua recebível; saldo encerrado
   assert.match(o, /Operação cancelada \(saldo mantido\)/);
   assert.match(src("shared/utils/enum-label.ts"), /BAIXADO: "Saldo encerrado"/);
 });
+
+test("troca de titular com pagamentos exige confirmação explícita e é informada ao usuário", () => {
+  assert.match(src("modules/gestao/AvisoPagamentosEdicao.tsx"), /não são transferidos/);
+  assert.match(src("modules/vendas/components/NovaVendaCard.tsx"), /confirmarTitularidade: true/);
+  assert.match(src("modules/compras/components/CompraEditModal.tsx"), /confirmarTitularidade: true/);
+  assert.match(src("modules/vendas-relatorios/services/vendas-relatorios.service.ts"), /incluirSaldoEmAberto/);
+});
