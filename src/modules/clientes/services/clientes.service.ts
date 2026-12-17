@@ -545,6 +545,16 @@ export interface ClienteResumo {
       statusPagamento?: "PAGO" | "PENDENTE" | "PARCIAL";
 
       ////////////////////////////////////////////////////////
+      // MODALIDADE E ADIANTAMENTO (já retornados pela API)
+      ////////////////////////////////////////////////////////
+
+      modalidadeVenda?: "VENDA_COLOCADA" | "VENDA_MAIS_FRETE";
+
+      icmsOutros?: string | number | null;
+
+      icmsNoCalculo?: boolean;
+
+      ////////////////////////////////////////////////////////
       // OBSERVAÇÕES
       ////////////////////////////////////////////////////////
 

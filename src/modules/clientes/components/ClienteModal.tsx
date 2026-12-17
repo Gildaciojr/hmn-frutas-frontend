@@ -2,7 +2,6 @@
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import ui from "@/ui/operational/operational.module.css";
 
-import { OperacaoHistoricoAcoes } from "@/modules/gestao/OperacaoHistoricoAcoes";
 import { CadastroAcoes } from "@/modules/gestao/GestaoRegistro";
 import { AcordosDaPessoa } from "@/modules/acordos/AcordoIndicacao";
 import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
@@ -16,6 +15,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { ClienteRelatorioCard } from "./ClienteRelatorioCard";
+import { ClienteVendaCard } from "./ClienteVendaCard";
 import { ClienteForm } from "./ClienteForm";
 import { ClienteFinanceiroModal } from "./ClienteFinanceiroModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
@@ -740,6 +740,21 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                       className: "bg-red-100 text-red-700",
                                     };
 
+                            if (t.venda) {
+                              return (
+                                <ClienteVendaCard
+                                  key={`${t.id || "transacao"}-${i}`}
+                                  transacao={t}
+                                  pagamentos={pagamentosTransacao}
+                                  onRomaneio={handleRomaneio}
+                                  onReceber={(transacao) => {
+                                    setFinanceiroTransacao(transacao);
+                                    setFinanceiroOpen(true);
+                                  }}
+                                />
+                              );
+                            }
+
                             return (
                               <motion.div data-client-transaction
                                 key={`${t.id || "transacao"}-${i}`}
@@ -776,7 +791,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
     transition-all duration-200
   "
                               >
-                                <details className={ui.transactionDetails}><summary><span><strong>{isEntrada ? "Venda" : "Compra"} {t.venda?.numeroPedido ?? t.compra?.numeroFolha ?? t.referencia ?? ""}</strong><small>{new Date(t.createdAt).toLocaleDateString("pt-BR")} · {statusConfig.label}</small></span><span><strong>{formatCurrency(valor)}</strong><small>Restante {formatCurrency(valorRestante)}</small></span></summary>
+                                <details className={ui.transactionDetails}><summary><span><strong>{isEntrada ? "Venda" : "Compra"} {t.compra?.numeroFolha ?? t.referencia ?? ""}</strong><small>{new Date(t.createdAt).toLocaleDateString("pt-BR")} · {statusConfig.label}</small></span><span><strong>{formatCurrency(valor)}</strong><small>Restante {formatCurrency(valorRestante)}</small></span></summary>
                                 {/* FX */}
                                 <div className="absolute inset-0 pointer-events-none"></div>
 
@@ -1084,367 +1099,6 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
                                               </p>
                                             </div>
                                           </div>
-                                        </div>
-                                      )}
-
-                                      {/* ===================================================== */}
-                                      {/* DETALHES OPERACIONAIS — VENDA */}
-                                      {/* ===================================================== */}
-
-                                      {t.venda && (
-                                        <div
-                                          className="
-      mt-2
-
-      rounded-[14px]
-
-      border border-red-100
-
-      bg-gradient-to-br
-      from-red-50/75
-      to-white
-
-      px-3
-      sm:px-4
-
-      py-3
-
-      space-y-2
-
-      overflow-hidden
-    "
-                                        >
-                                          {/* HEADER */}
-                                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                            <div className="flex items-center gap-2">
-                                              <div className="w-2 h-2 rounded-full bg-emerald-500" />
-
-                                              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-600">
-                                                Venda registrada
-                                              </span>
-                                            </div>
-
-                                            {t.venda.id && (
-                                              <span className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Venda #{t.venda.id.slice(0, 8)}
-                                              </span>
-                                            )}
-                                          </div>
-
-                                          {/* GRID */}
-                                          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-3 gap-y-3">
-                                            {/* DATA */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Data venda
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.dataVenda
-                                                  ? formatOperationalDate(t.venda.dataVenda)
-                                                  : "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* PEDIDO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Nº pedido
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.numeroPedido || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* ROMANEIO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Romaneio
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.numeroRomaneio || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* MODELO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Modelo
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.modeloCaminhao || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* PLACA */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Placa
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.placa || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* LOCAL ENTREGA */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Entrega
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.localEntrega || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* PESO BRUTO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Peso bruto
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {Number(
-                                                  t.venda.pesoBruto ?? 0,
-                                                ).toLocaleString("pt-BR")}{" "}
-                                                kg
-                                              </p>
-                                            </div>
-
-                                            {/* DESCONTO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Desconto
-                                              </p>
-
-                                              <p className="text-[12px] font-medium text-amber-600 break-words leading-tight">
-                                                {Number(
-                                                  t.venda.pesoDesconto ?? 0,
-                                                ).toLocaleString("pt-BR")}{" "}
-                                                kg
-                                              </p>
-                                            </div>
-
-                                            {/* PESO LÍQUIDO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Peso líquido
-                                              </p>
-
-                                              <p className="text-[12px] font-medium text-emerald-600 break-words leading-tight">
-                                                {Number(
-                                                  t.venda.pesoLiquido ?? 0,
-                                                ).toLocaleString("pt-BR")}{" "}
-                                                kg
-                                              </p>
-                                            </div>
-
-                                            {/* QUANTIDADE */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Frutas
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {Number(
-                                                  t.venda.quantidadeFrutas ?? 0,
-                                                ).toLocaleString("pt-BR")}
-                                              </p>
-                                            </div>
-
-                                            {/* MÉDIA */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Média
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {Number(
-                                                  t.venda.mediaFruta ?? 0,
-                                                ).toLocaleString("pt-BR")}
-                                              </p>
-                                            </div>
-
-                                            {/* PREÇO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Preço melancia
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {formatCurrency(
-                                                  Number(
-                                                    t.venda.precoMelancia ?? 0,
-                                                  ),
-                                                )}
-                                              </p>
-                                            </div>
-
-                                            {/* FRETE */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Frete
-                                              </p>
-
-                                              <p className="text-[12px] font-medium text-amber-600">
-                                                {formatCurrency(
-                                                  t.venda.freteTotal,
-                                                )}
-                                              </p>
-                                            </div>
-
-                                            {/* TOTAL */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Valor venda
-                                              </p>
-
-                                              <p className="text-[12px] font-semibold text-emerald-600 break-words leading-tight">
-                                                {formatCurrency(
-                                                  t.venda.valorTotal,
-                                                )}
-                                              </p>
-                                            </div>
-
-                                            {/* STATUS */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Status
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.statusPagamento || "—"}
-                                              </p>
-                                            </div>
-
-                                            {/* REGISTRO */}
-                                            <div className="min-w-0">
-                                              <p className="text-[11px] text-[color:var(--muted-soft)]">
-                                                Registrada em
-                                              </p>
-
-                                              <p className="text-[12px] font-medium break-words leading-tight">
-                                                {t.venda.createdAt
-                                                  ? new Date(
-                                                      t.venda.createdAt,
-                                                    ).toLocaleDateString(
-                                                      "pt-BR",
-                                                    )
-                                                  : "—"}
-                                              </p>
-                                            </div>
-                                          </div>
-
-                                          {/* ===================================================== */}
-                                          {/* PDF / ROMANEIO */}
-                                          {/* ===================================================== */}
-
-                                          <div className="pt-3 mt-2 border-t border-emerald-100">
-                                            <button
-                                              disabled={!t.venda?.id}
-                                              onClick={() => {
-                                                handleRomaneio(t.venda?.id, t.venda?.numeroRomaneio);
-                                              }}
-                                              className="
-      group/pdf
-
-      relative
-
-      inline-flex
-      items-center
-      gap-2
-
-      h-11
-
-      px-3
-
-      rounded-lg
-
-      border border-emerald-200
-
-      bg-gradient-to-b
-      from-emerald-50
-      to-white
-
-      text-[12px]
-      font-semibold
-
-      tracking-[0.04em]
-
-      text-emerald-700
-
-      shadow-[0_8px_22px_rgba(16,185,129,0.08)]
-
-      hover:border-emerald-300
-
-      hover:shadow-[0_14px_30px_rgba(16,185,129,0.14)]
-
-      transition-all duration-300
-
-      overflow-hidden
-    "
-                                            >
-                                              {/* LIGHT */}
-                                              <div
-                                                className="
-        absolute inset-x-0 top-0 h-[1px]
-
-        bg-gradient-to-r
-        from-transparent
-        via-white
-        to-transparent
-      "
-                                              />
-
-                                              {/* ICON */}
-                                              <div
-                                                className="
-        w-7 h-7
-
-        rounded-md
-
-        flex
-        items-center
-        justify-center
-
-        bg-emerald-200
-
-        text-[10.5px]
-
-        shrink-0
-      "
-                                              >
-                                                PDF
-                                              </div>
-
-                                              <span className="relative z-10">
-                                                Abrir Romaneio
-                                              </span>
-                                            </button>
-                                          </div>
-
-                                          <OperacaoHistoricoAcoes tipo="venda" id={t.venda.id} referencia={t.venda.numeroPedido??t.venda.id} cancelada={t.statusFinanceiro==='CANCELADO'}/>
-                                          {/* OBSERVAÇÕES */}
-                                          {t.venda.observacoes && (
-                                            <div
-                                              className="
-          pt-3
-          border-t border-emerald-100
-        "
-                                            >
-                                              <p className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)] mb-1">
-                                                Observações
-                                              </p>
-
-                                              <p className="text-[11px] leading-relaxed text-[color:var(--muted)]">
-                                                {t.venda.observacoes}
-                                              </p>
-                                            </div>
-                                          )}
                                         </div>
                                       )}
 

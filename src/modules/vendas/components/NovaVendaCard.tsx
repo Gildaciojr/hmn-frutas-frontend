@@ -3631,7 +3631,7 @@ export function NovaVendaCard({
                     text-[color:var(--muted-soft)]
                   "
                 >
-                  Frutas
+                  Frutas vendidas
                 </span>
 
                 {quantidadeFrutasNumber > 0 && (
@@ -3669,6 +3669,12 @@ export function NovaVendaCard({
                   </div>
                 )}
               </div>
+
+              {selectedOrigin && Number(selectedOrigin.quantidadeFrutas ?? 0) > 0 && (
+                <p className="text-[11px] leading-tight text-[color:var(--muted)]">
+                  Frutas na compra de origem: <strong className="tabular-nums">{Math.trunc(Number(selectedOrigin.quantidadeFrutas)).toLocaleString("pt-BR")}</strong>
+                </p>
+              )}
 
               {/* INPUT */}
               <div
@@ -3785,7 +3791,7 @@ export function NovaVendaCard({
                 <input
                   type="text"
                   inputMode="numeric"
-                  aria-label="Quantidade de frutas" aria-invalid={!!quantidadeFrutas && !Number.isFinite(quantidadeFrutasNumber)} value={displayInteger(quantidadeFrutas)}
+                  aria-label="Quantidade de frutas vendidas" aria-invalid={!!quantidadeFrutas && !Number.isFinite(quantidadeFrutasNumber)} value={displayInteger(quantidadeFrutas)}
                   onChange={(e) =>
                     handleMaskedChange(e, maskInteger, (next) => updateCommercialText(setQuantidadeFrutas, quantidadeFrutas, next), displayInteger(quantidadeFrutas))
                   }

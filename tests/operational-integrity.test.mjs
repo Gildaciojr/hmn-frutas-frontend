@@ -764,7 +764,7 @@ test("06IJ.1 sale payload matches fractional display and integer count", async (
   let tree = instance.render();
   for (const [label, value] of [
     ["Peso bruto", "14.552,6"],
-    ["Quantidade de frutas", "1.800"],
+    ["Quantidade de frutas vendidas", "1.800"],
   ]) {
     nodes(tree)
       .find((n) => n.type === "input" && n.props["aria-label"] === label)

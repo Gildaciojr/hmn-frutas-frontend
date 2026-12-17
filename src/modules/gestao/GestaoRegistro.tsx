@@ -29,7 +29,7 @@ export const entidadeCadastro = {
 } as const;
 const button =
   "inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-200 px-3 text-xs font-semibold text-emerald-900 disabled:opacity-50";
-function useAdmin() {
+export function useAdmin() {
   const token = useAuthStore((s) => s.token);
   try {
     if (!token) return false;
@@ -528,7 +528,7 @@ export function OperacaoGestao({
     <div className="flex flex-wrap gap-2">
       <HistoricoRegistro entidade={entidade} id={id} />
       {!cancelada && (tipo === "venda" || admin) && (
-        <button type="button" className={button} onClick={() => setOpen(true)}>
+        <button type="button" data-acao="cancelar" className={button} onClick={() => setOpen(true)}>
           Cancelar {tipo}
         </button>
       )}

@@ -111,3 +111,20 @@ test("06IJ.7: indicadores de Compras — ver mais, cards clicáveis e destinos e
   assert.match(card, /getPeriodPreset\(externalPeriod\.preset\)/);
   assert.doesNotMatch(page + kpi + card, /as any|: any\b/);
 });
+
+test("06IJ.8: histórico de vendas do cliente, menu Mais ações e frutas vendidas", () => {
+  const card = fs.readFileSync("src/modules/clientes/components/ClienteVendaCard.tsx", "utf8");
+  const modal = fs.readFileSync("src/modules/clientes/components/ClienteModal.tsx", "utf8");
+  const acoes = fs.readFileSync("src/modules/gestao/OperacaoHistoricoAcoes.tsx", "utf8");
+  const venda = fs.readFileSync("src/modules/vendas/components/NovaVendaCard.tsx", "utf8");
+  assert.match(modal, /<ClienteVendaCard/);
+  assert.match(card, /FileText/);
+  assert.match(card, /Wallet/);
+  assert.match(card, /valorRestante/);
+  assert.match(card, /onReceber/);
+  assert.match(acoes, /aria-expanded=\{menu\}/);
+  assert.match(acoes, /<OperacaoGestao/);
+  assert.match(venda, /Frutas na compra de origem/);
+  assert.match(venda, /aria-label="Quantidade de frutas vendidas"/);
+  assert.doesNotMatch(card + acoes, /as any|: any\b|@ts-ignore/);
+});
