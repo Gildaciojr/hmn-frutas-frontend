@@ -1,5 +1,7 @@
 "use client";
-import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
+import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
+import { ModalidadeVendaSelector } from "@/shared/components/ModalidadeVendaSelector";
+import { modalidadeOuPadrao, previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 import { getCarga } from '@/modules/cargas/cargas.service';
 import { CargaOrigemPicker } from './CargaOrigemPicker';
 import { acknowledgeResolvedCreation } from '@/shared/utils/durable-creation';
@@ -111,6 +113,7 @@ export function NovaVendaCard({
   const [motivoAlteracao,setMotivoAlteracao]=useState('');
   const [confirmacaoComercial, setConfirmacaoComercial] = useState<ConfirmacaoComercial | undefined>();
   const [valorNegociadoInput, setValorNegociadoInput] = useState("");
+  const [modalidade, setModalidade] = useState<ModalidadeVenda>("VENDA_COLOCADA");
   ////////////////////////////////////////////////////////////
   // CLIENTE
   ////////////////////////////////////////////////////////////
@@ -304,6 +307,7 @@ export function NovaVendaCard({
       String(Math.round(Number(venda.precoMelancia ?? 0) * 100)),
     );
 
+    setModalidade(modalidadeOuPadrao(venda.modalidadeVenda));
     setFreteTotalInput(String(Math.round(Number(venda.freteTotal ?? 0) * 100)));
     setIcmsInput(String(Math.round(Number(venda.icmsOutros ?? 0) * 100)));
     setVencimento("");
@@ -621,8 +625,9 @@ export function NovaVendaCard({
   // Venda antiga só passa a descontar o ICMS se o valor for informado de novo.
   const icmsDescontado = !isEditMode || venda?.icmsNoCalculo || icmsAlterado ? icms : 0;
 
+  const modalidadeAlterada = Boolean(isEditMode && venda && modalidade !== modalidadeOuPadrao(venda.modalidadeVenda));
   const baseComercialAlterada = Boolean(isEditMode && venda && (
-    icmsAlterado ||
+    icmsAlterado || modalidadeAlterada ||
     pesoBrutoNumber !== Number(venda.pesoBruto) || pesoDescontoNumber !== Number(venda.pesoDesconto ?? 0) ||
     precoMelancia !== Number(venda.precoMelancia) || freteTotal !== Number(venda.freteTotal ?? 0) ||
     quantidadeFrutasNumber !== Number(venda.quantidadeFrutas ?? 0)
@@ -675,14 +680,14 @@ export function NovaVendaCard({
 
   const valorTotal = useMemo(() => {
     if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal);
-    const calculado = previewMoneyDifference(valorMelancia, freteTotal, icmsDescontado);
+    const calculado = previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
 
     if (calculado <= 0) {
       return 0;
     }
 
     return calculado;
-  }, [valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
+  }, [modalidade, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
 
   ////////////////////////////////////////////////////////////
   // ESTOQUE
@@ -747,6 +752,10 @@ export function NovaVendaCard({
     if (submissionRef.current || creating || updating) return;
     if ((baseComercialAlterada || negotiating) && confirmacaoComercial === undefined) {
       setError("Selecione a confirmação comercial para os dados-base alterados.");
+      return;
+    }
+    if (modalidadeAlterada && confirmacaoComercial !== ConfirmacaoComercial.RECALCULAR && confirmacaoComercial !== ConfirmacaoComercial.NEGOCIAR) {
+      setError("Mudar a modalidade altera o total da venda: confirme com Recalcular ou Negociar.");
       return;
     }
     if (!Number.isFinite(pesoBrutoNumber) || !Number.isFinite(pesoDescontoNumber) ||
@@ -929,6 +938,8 @@ export function NovaVendaCard({
 
         freteTotal,
 
+        ...(!isEditMode || modalidadeAlterada ? { modalidadeVenda: modalidade } : {}),
+
         ...(isEditMode ? (icmsAlterado ? { icmsOutros: icms } : {}) : icms > 0 ? { icmsOutros: icms } : {}),
         ...(vencimento ? { vencimento } : {}),
 
@@ -1087,8 +1098,9 @@ export function NovaVendaCard({
     { label: "Preço da melancia (kg)", value: formatCurrency(precoMelancia) },
     { label: "Confirmação comercial", value: rotuloConfirmacao },
     { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
-    { label: "Frete", value: formatCurrency(freteTotal) },
-    { label: "ICMS / outros", value: formatCurrency(icms) },
+    { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada" },
+    { label: modalidade === "VENDA_MAIS_FRETE" ? "Frete (somado)" : "Frete (descontado)", value: formatCurrency(freteTotal) },
+    { label: "Adiantamento", value: formatCurrency(icms) },
     { label: "Vencimento", value: vencimento ? vencimento.split("-").reverse().join("/") : "—" },
     { label: "Observações", value: observacoes || "—" },
     { label: "Total", value: formatCurrency(valorTotal), strong: true },
@@ -4654,6 +4666,7 @@ export function NovaVendaCard({
                 )}
               </div>
             </div>
+            <ModalidadeVendaSelector value={modalidade} onChange={(value) => { setModalidade(value); if (isEditMode) setConfirmacaoComercial(undefined); }} />
             {/* TOTAL: apresentacao, nao editavel (valor derivado das formulas existentes) */}
             <dl className="min-w-0 space-y-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] px-3 py-2 text-sm">
               <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -4661,12 +4674,12 @@ export function NovaVendaCard({
                 <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(valorMelancia)}</dd>
               </div>
               <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <dt className="text-[color:var(--muted)]">Frete</dt>
-                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(freteTotal)}</dd>
+                <dt className="text-[color:var(--muted)]">{modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
               </div>
               {icmsDescontado > 0 && (
                 <div className="flex min-w-0 items-baseline justify-between gap-3">
-                  <dt className="text-[color:var(--muted)]">ICMS / outros</dt>
+                  <dt className="text-[color:var(--muted)]">Adiantamento</dt>
                   <dd className="min-w-0 break-words text-right font-semibold tabular-nums">− {formatCurrency(icmsDescontado)}</dd>
                 </div>
               )}

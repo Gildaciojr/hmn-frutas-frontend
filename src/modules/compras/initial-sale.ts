@@ -1,9 +1,10 @@
 import { parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
-import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
+import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
+import { previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 /**
  * Venda inicial dentro do assistente de carga. Repete apenas as contas que a
  * tela de venda já faz (líquido = bruto - desconto; mercadoria = líquido x
- * preço; total = mercadoria - frete - ICMS/outros). O servidor continua validando tudo.
+ * preço; total = mercadoria -/+ frete conforme a modalidade - ICMS/outros). O servidor continua validando tudo.
  */
 export interface InitialSaleDraft {
   ativa: boolean;
@@ -16,10 +17,11 @@ export interface InitialSaleDraft {
   frete: string;
   tipoFrete: "CIF" | "FOB";
   icms: string;
+  modalidade: ModalidadeVenda;
 }
 
 export const emptyInitialSale: InitialSaleDraft = {
-  ativa: false, clienteId: "", pesoBruto: "", quantidadeFrutas: "", pesoDesconto: "", preco: "", vencimento: "", frete: "", tipoFrete: "FOB", icms: "",
+  ativa: false, clienteId: "", pesoBruto: "", quantidadeFrutas: "", pesoDesconto: "", preco: "", vencimento: "", frete: "", tipoFrete: "FOB", icms: "", modalidade: "VENDA_COLOCADA",
 };
 
 /** Número digitado em pt-BR; vazio conta como zero, inválido vira NaN. */
@@ -38,7 +40,7 @@ export function initialSaleTotals(draft: InitialSaleDraft) {
   const icms = typedNumber(draft.icms);
   const pesoLiquido = pesoBruto - pesoDesconto > 0 ? pesoBruto - pesoDesconto : 0;
   const mercadoria = pesoLiquido && preco ? previewMoneyProduct(pesoLiquido, preco) : 0;
-  const calculated = previewMoneyDifference(mercadoria, frete, icms);
+  const calculated = previewTotalVenda(draft.modalidade, mercadoria, frete, icms);
   const total = calculated > 0 ? calculated : 0;
   return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total };
 }

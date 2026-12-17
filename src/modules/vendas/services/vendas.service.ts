@@ -67,6 +67,8 @@ export interface Venda {
 
   tipoFrete?: "CIF" | "FOB" | null;
 
+  modalidadeVenda?: import("@/shared/utils/venda-modalidade").ModalidadeVenda;
+
   //////////////////////////////////////////////////
   // ORIGEM DA CARGA
   //////////////////////////////////////////////////
@@ -276,6 +278,9 @@ export interface CreateVendaPayload {
   destino?: string;
 
   tipoFrete?: "CIF" | "FOB";
+
+  /** Ausente: criação = venda colocada; edição = preserva a modalidade persistida. */
+  modalidadeVenda?: import("@/shared/utils/venda-modalidade").ModalidadeVenda;
 
   //////////////////////////////////////////////////
   // ORIGEM DA CARGA

@@ -618,6 +618,7 @@ export function NovaCompraCard() {
             precoMelancia: vendaInicial.preco,
             freteTotal: vendaInicial.frete,
             tipoFrete: venda.tipoFrete,
+            modalidadeVenda: venda.modalidade,
             icmsOutros: vendaInicial.icms > 0 ? vendaInicial.icms : undefined,
           },
         });

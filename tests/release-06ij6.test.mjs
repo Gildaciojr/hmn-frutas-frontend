@@ -77,3 +77,20 @@ test("06IJ.7: edição de compra exige motivo visível junto ao botão e envia a
   assert.match(modal, /motivoAlteracao: motivo\.trim\(\) \|\| undefined/);
   assert.doesNotMatch(modal, /setMotivoAlteracao/);
 });
+
+test("06IJ.7: modalidade de venda — seletor, fórmulas e payload preservam o persistido", () => {
+  const util = fs.readFileSync("src/shared/utils/venda-modalidade.ts", "utf8");
+  const card = fs.readFileSync("src/modules/vendas/components/NovaVendaCard.tsx", "utf8");
+  const step = fs.readFileSync("src/modules/compras/components/VendaInicialStep.tsx", "utf8");
+  const sale = fs.readFileSync("src/modules/compras/initial-sale.ts", "utf8");
+  assert.match(util, /previewMoneyDifference\(mercadoria, -frete, adiantamento\)/);
+  assert.match(util, /Venda colocada/);
+  assert.match(util, /Venda \+ frete/);
+  assert.match(card, /modalidadeOuPadrao\(venda\.modalidadeVenda\)/);
+  assert.match(card, /!isEditMode \|\| modalidadeAlterada \? \{ modalidadeVenda: modalidade \}/);
+  assert.match(card, /Recalcular ou Negociar/);
+  assert.match(card, /<ModalidadeVendaSelector/);
+  assert.match(step, /<ModalidadeVendaSelector/);
+  assert.match(sale, /previewTotalVenda\(draft\.modalidade/);
+  assert.doesNotMatch(util + card, /\bany\b\s*[;,)=]|as any/);
+});
