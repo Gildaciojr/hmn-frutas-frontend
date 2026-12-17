@@ -25,6 +25,9 @@ interface Props {
   onSearch: (filters: SearchCompraParams) => void;
 
   onClear: () => void;
+
+  /** Aplica um período pronto e consulta (ex.: atalho "Comprado hoje"). Cada objeto novo dispara uma aplicação. */
+  externalPeriod?: { preset: PeriodPreset } | null;
 }
 
 export function ComprasFiltersCard({
@@ -32,6 +35,7 @@ export function ComprasFiltersCard({
   onSearch,
   onClear,
   central = false,
+  externalPeriod = null,
 }: Props) {
   const [fornecedor, setFornecedor] = useState<Fornecedor | null>(null);
 
@@ -52,6 +56,26 @@ export function ComprasFiltersCard({
   const [periodError, setPeriodError] = useState<string | null>(null);
 
   const [customVisible, setCustomVisible] = useState(false);
+
+  // Atalho externo: sincroniza os campos exibidos durante a renderização; a consulta é disparada pelo pai com o mesmo período.
+  const [periodoAplicado, setPeriodoAplicado] = useState(externalPeriod);
+  if (externalPeriod !== periodoAplicado) {
+    setPeriodoAplicado(externalPeriod);
+    const range = externalPeriod ? getPeriodPreset(externalPeriod.preset) : null;
+    if (externalPeriod && range) {
+      setFornecedor(null);
+      setFazenda(null);
+      setPlaca("");
+      setNumeroFolha("");
+      setStatus("");
+      setPeriodError(null);
+      setCustomVisible(false);
+      setPreset(externalPeriod.preset);
+      setDataInicio(range.inicio);
+      setDataFim(range.fim);
+    }
+  }
+
 
   function handleSearch() {
     if (dataInicio && dataFim && dataInicio > dataFim) {

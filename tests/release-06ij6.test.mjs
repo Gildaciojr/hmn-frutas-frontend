@@ -94,3 +94,20 @@ test("06IJ.7: modalidade de venda — seletor, fórmulas e payload preservam o p
   assert.match(sale, /previewTotalVenda\(draft\.modalidade/);
   assert.doesNotMatch(util + card, /\bany\b\s*[;,)=]|as any/);
 });
+
+test("06IJ.7: indicadores de Compras — ver mais, cards clicáveis e destinos existentes", () => {
+  const page = fs.readFileSync("app/dashboard/page.tsx", "utf8");
+  const kpi = fs.readFileSync("src/ui/dashboard/KpiCard.tsx", "utf8");
+  const card = fs.readFileSync("src/modules/compras-relatorios/components/ComprasFiltersCard.tsx", "utf8");
+  assert.match(kpi, /<button type="button" onClick=\{onClick\}/);
+  assert.match(page, /aria-expanded=\{indicadoresAbertos\}/);
+  assert.match(page, /inert=\{!indicadoresAbertos\}/);
+  assert.match(page, /irPara\("ESTOQUE"\)/);
+  assert.match(page, /irPara\("FORNECEDORES"\)/);
+  assert.match(page, /setPeriodoExterno\(\{ preset: "today" \}\)/);
+  assert.match(page, /setOperacoesAberto\(true\)/);
+  assert.match(page, /id="relatorio-compras"/);
+  assert.match(page, /\{dialogoNavegacao\}/);
+  assert.match(card, /getPeriodPreset\(externalPeriod\.preset\)/);
+  assert.doesNotMatch(page + kpi + card, /as any|: any\b/);
+});

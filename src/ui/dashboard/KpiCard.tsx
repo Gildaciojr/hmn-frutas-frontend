@@ -1,21 +1,26 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+
 interface Props {
   label: string;
   value: string;
   delta?: number;
   highlight?: boolean; // 🔥 NOVO
+  /** Quando informado, o card inteiro vira um botão de navegação. */
+  onClick?: () => void;
+  /** Texto de ação para leitores de tela (ex.: "Abrir compras de hoje"). */
+  actionLabel?: string;
 }
 
-export function KpiCard({ label, value, delta, highlight }: Props) {
+export function KpiCard({ label, value, delta, highlight, onClick, actionLabel }: Props) {
   const hasValue =
     value !== "0" && value !== "R$ 0,00" && value !== "0 kg" && value !== "0";
 
   const isPositive = typeof delta === "number" ? delta >= 0 : null;
 
-  return (
-    <div
-      className={`
+  const interactive = typeof onClick === "function";
+  const classes = `
         relative
         min-w-0
         overflow-hidden
@@ -34,8 +39,10 @@ export function KpiCard({ label, value, delta, highlight }: Props) {
         }
 
         shadow-[var(--shadow-soft)]
-      `}
-    >
+        ${interactive ? "w-full text-left cursor-pointer transition active:scale-[0.99] hover:border-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" : ""}
+      `;
+  const content = (
+    <>
       {/* Faixa de destaque (identidade, não depende só de cor: o rótulo informa) */}
       {highlight && (
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-[color:var(--brand)]" />
@@ -89,6 +96,19 @@ export function KpiCard({ label, value, delta, highlight }: Props) {
       >
         {value}
       </p>
-    </div>
+
+      {interactive && (
+        <ChevronRight size={14} aria-hidden="true" className="absolute bottom-2 right-2 text-[color:var(--muted)]" />
+      )}
+    </>
   );
+
+  if (interactive) {
+    return (
+      <button type="button" onClick={onClick} aria-label={`${label}: ${value}.${actionLabel ? ` ${actionLabel}` : ""}`} className={classes}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={classes}>{content}</div>;
 }

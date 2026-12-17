@@ -3,7 +3,9 @@
 import { DashboardDestination } from "@/ui/operational/DashboardDestination";
 import Link from "next/link";
 import { useState } from "react";
-import { Activity, ChevronDown } from "lucide-react";
+import { Activity, ChevronDown, LayoutGrid } from "lucide-react";
+import { useModuleNavigation } from "@/ui/layout/AppNavigation";
+import { getPeriodPreset, type PeriodPreset } from "@/shared/utils/report-period";
 import { UltimasComprasCard } from "@/modules/compras/components/UltimasComprasCard";
 
 
@@ -41,6 +43,21 @@ export default function Dashboard() {
   const [filters, setFilters] = useState<SearchCompraParams>({});
 
   const [operacoesAberto, setOperacoesAberto] = useState(false);
+  const [indicadoresAbertos, setIndicadoresAbertos] = useState(false);
+  const [periodoExterno, setPeriodoExterno] = useState<{ preset: PeriodPreset } | null>(null);
+  const { navigate: irPara, dialog: dialogoNavegacao } = useModuleNavigation();
+
+  // Rola até a seção respeitando cabeçalho fixo e navegação inferior (scroll-mt/scroll-mb nas seções).
+  function irParaSecao(id: string) {
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        const secao = document.getElementById(id);
+        if (!secao) return;
+        secao.scrollIntoView({ block: "start", behavior: "smooth" });
+        secao.focus({ preventScroll: true });
+      }, 80);
+    });
+  }
   const [searchFilters, setSearchFilters] = useState<SearchCompraParams | null>(
     null,
   );
@@ -81,6 +98,7 @@ export default function Dashboard() {
   return (
     <AppLayout>
       <DashboardDestination />
+      {dialogoNavegacao}
       <div
         className="
     space-y-4
@@ -118,26 +136,69 @@ export default function Dashboard() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-              <KpiCard
-                highlight
-                label="Comprado hoje"
-                value={`R$ ${Number(comprasDashboard?.comprasHoje ?? 0).toLocaleString("pt-BR", {
-                  minimumFractionDigits: 2,
-                })}`}
-              />
-              <KpiCard
-                label="Peso movimentado · total"
-                value={`${Number(comprasDashboard?.kgMovimentado ?? 0).toLocaleString("pt-BR")} kg`}
-              />
-              <KpiCard
-                label="Operações"
-                value={Number(comprasDashboard?.totalOperacoes ?? 0).toLocaleString("pt-BR")}
-              />
-              <KpiCard
-                label="Fornecedores ativos"
-                value={Number(comprasDashboard?.fornecedoresAtivos ?? 0).toLocaleString("pt-BR")}
-              />
+            <div className="flex items-stretch gap-2 sm:gap-3">
+              <div className="min-w-0 flex-1">
+                <KpiCard
+                  highlight
+                  label="Comprado hoje"
+                  value={`R$ ${Number(comprasDashboard?.comprasHoje ?? 0).toLocaleString("pt-BR", {
+                    minimumFractionDigits: 2,
+                  })}`}
+                  actionLabel="Ver as compras de hoje"
+                  onClick={() => {
+                    const hoje = getPeriodPreset("today");
+                    if (hoje) {
+                      const periodoHoje = { dataInicio: hoje.inicio, dataFim: hoje.fim };
+                      setFilters(periodoHoje);
+                      setSearchFilters({ ...periodoHoje, page: 1, pageSize: 25 });
+                    }
+                    setPeriodoExterno({ preset: "today" });
+                    irParaSecao("relatorio-compras");
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                aria-expanded={indicadoresAbertos}
+                aria-controls="indicadores-extras"
+                onClick={() => setIndicadoresAbertos((aberto) => !aberto)}
+                className="inline-flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] border border-[color:var(--border-soft)] bg-white px-3 text-[11px] font-semibold text-[color:var(--muted)] shadow-[var(--shadow-soft)] hover:border-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <LayoutGrid size={16} aria-hidden="true" className="text-[color:var(--brand)]" />
+                <span>{indicadoresAbertos ? "Ver menos" : "Ver mais"}</span>
+              </button>
+            </div>
+
+            <div
+              id="indicadores-extras"
+              inert={!indicadoresAbertos}
+              className={`grid transition-[grid-template-rows,opacity,visibility] duration-200 motion-reduce:transition-none ${indicadoresAbertos ? "visible grid-rows-[1fr] opacity-100" : "invisible grid-rows-[0fr] opacity-0"}`}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 pb-1 pt-0.5 sm:gap-3">
+                  <KpiCard
+                    label="Peso movimentado · total"
+                    value={`${Number(comprasDashboard?.kgMovimentado ?? 0).toLocaleString("pt-BR")} kg`}
+                    actionLabel="Abrir o estoque"
+                    onClick={() => irPara("ESTOQUE")}
+                  />
+                  <KpiCard
+                    label="Operações"
+                    value={Number(comprasDashboard?.totalOperacoes ?? 0).toLocaleString("pt-BR")}
+                    actionLabel="Abrir a seção Operações"
+                    onClick={() => {
+                      setOperacoesAberto(true);
+                      irParaSecao("operacoes");
+                    }}
+                  />
+                  <KpiCard
+                    label="Fornecedores ativos"
+                    value={Number(comprasDashboard?.fornecedoresAtivos ?? 0).toLocaleString("pt-BR")}
+                    actionLabel="Abrir os fornecedores"
+                    onClick={() => irPara("FORNECEDORES")}
+                  />
+                </div>
+              </div>
             </div>
           </section>
         )}
@@ -220,9 +281,10 @@ export default function Dashboard() {
             <ComprasPeriodoChart />
 
             {/* Relatório no mesmo padrão visual da Central de Relatórios */}
-            <section aria-label="Relatório de compras" className="hmn-reports min-w-0 space-y-4">
+            <section id="relatorio-compras" tabIndex={-1} aria-label="Relatório de compras" className="hmn-reports min-w-0 scroll-mt-24 space-y-4 focus:outline-none">
             <ComprasFiltersCard
               loading={relatorioLoading}
+              externalPeriod={periodoExterno}
               onSearch={(novoFiltro) => {
                 setFilters(novoFiltro);
 
@@ -265,7 +327,7 @@ export default function Dashboard() {
 
             {/* ================= COLUNA LATERAL ================= */}
             <div className="space-y-6">
-              <section aria-label="Operações" className="rounded-2xl border border-[color:var(--border-soft)] bg-white">
+              <section id="operacoes" tabIndex={-1} aria-label="Operações" className="scroll-mt-24 rounded-2xl focus:outline-none border border-[color:var(--border-soft)] bg-white">
                 <button
                   type="button"
                   aria-expanded={operacoesAberto}
