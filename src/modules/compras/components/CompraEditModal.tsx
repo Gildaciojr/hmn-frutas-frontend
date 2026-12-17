@@ -34,7 +34,6 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
   const { data: compra, isLoading } = useCompra(compraId ?? undefined);
 
   const { updateCompra, updating } = useCompras();
-  const [motivoAlteracao,setMotivoAlteracao]=useState('');
   const dialogRef = useModalFocus(open, () => { if (!updating) onClose(); });
 
   ////////////////////////////////////////////////////////////
@@ -187,7 +186,6 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
             <div className="p-6">
               {isLoading && <div>Carregando compra...</div>}
 
-              {compra && <label className="mb-3 block text-sm font-medium">Motivo da alteração comercial ou financeira<textarea value={motivoAlteracao} maxLength={2000} onChange={e=>setMotivoAlteracao(e.target.value)} className="mt-1 min-h-20 w-full rounded-xl border p-3"/><span className="text-xs text-slate-600">Obrigatório ao alterar valores, vencimento ou dados comerciais. Metadados simples não exigem motivo.</span></label>}
               {!isLoading && compra && initialValues && (
                 <CompraEditFormState
                   key={compra.id}
@@ -198,7 +196,7 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
                     try {
                       await updateCompra({
                         id: compra.id,
-                        payload: { ...payload, motivoAlteracao: motivoAlteracao.trim() || undefined },
+                        payload,
                       });
 
                       onClose();
@@ -265,6 +263,7 @@ function CompraEditFormState({
   const [conflict, setConflict] = useState(false);
   const [values, setValues] = useState<CompraFormValues>(initialValues);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
 
   const handleChange: CompraFormChangeHandler = (field, value) => {
     setValues((current) => {
@@ -276,7 +275,6 @@ function CompraEditFormState({
 
   return (
     <>
-    {submitError && <p role="alert" className="mb-3 text-sm text-red-700">{submitError}</p>}
     {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined })); }} />}
     <CompraForm
       mode="edit"
@@ -284,10 +282,13 @@ function CompraEditFormState({
       values={values}
       loading={updating}
       submitLabel="Salvar alterações"
+      motivo={motivo}
+      onMotivoChange={setMotivo}
+      errorMessage={submitError}
       onChange={handleChange}
       onSubmit={async (payload) => {
         setSubmitError(null);
-        try { await onSubmit({ ...payload, versaoEsperada: version }); }
+        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined }); }
         catch (error) {
           if (isVersionConflict(error)) setConflict(true);
           setSubmitError(operationalMessage(error)); }

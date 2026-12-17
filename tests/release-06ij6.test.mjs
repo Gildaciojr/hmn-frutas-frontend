@@ -66,3 +66,14 @@ test("pesquisa por placa normalizada, quitadas somente leitura e modos separados
   assert.match(page, /SmartSelect/);
   assert.match(page, /Há dados preenchidos/);
 });
+
+test("06IJ.7: edição de compra exige motivo visível junto ao botão e envia adiantamento zerado", () => {
+  const form = fs.readFileSync("src/modules/compras/components/CompraForm.tsx", "utf8");
+  const modal = fs.readFileSync("src/modules/compras/components/CompraEditModal.tsx", "utf8");
+  assert.match(form, /motivoObrigatorio/);
+  assert.match(form, /\(motivo\.trim\(\)\.length > 0\)|motivo\.trim\(\)\.length > 0/);
+  assert.match(form, /errorMessage && <p role="alert"/);
+  assert.match(form, /mode === "edit" && originalValues && parseMoneyInput\(originalValues\.icmsOutros\) > 0 \? 0/);
+  assert.match(modal, /motivoAlteracao: motivo\.trim\(\) \|\| undefined/);
+  assert.doesNotMatch(modal, /setMotivoAlteracao/);
+});

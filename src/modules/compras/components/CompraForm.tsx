@@ -121,6 +121,12 @@ interface CompraFormProps {
   onChange: CompraFormChangeHandler;
 
   onSubmit: (payload: CreateCompraPayload) => Promise<void>;
+
+  /** Edição: motivo da alteração (auditoria) exibido junto ao botão de salvar. */
+  motivo?: string;
+  onMotivoChange?: (value: string) => void;
+  /** Edição: erro do último salvamento, exibido junto ao botão de salvar. */
+  errorMessage?: string | null;
 }
 
 export function CompraForm({
@@ -131,6 +137,9 @@ export function CompraForm({
   submitLabel,
   onChange,
   onSubmit,
+  motivo = "",
+  onMotivoChange,
+  errorMessage,
 }: CompraFormProps) {
   const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
@@ -256,7 +265,20 @@ export function CompraForm({
 
   const baseComercialAlterada = originalValues !== undefined && purchaseCommercialRevision(values) !== purchaseCommercialRevision(originalValues);
 
+  // Espelha as regras do backend: data, vencimento, valores, vínculos e folha exigem motivo auditável.
+  const motivoObrigatorio = mode === "edit" && originalValues !== undefined && (
+    baseComercialAlterada ||
+    values.confirmacaoComercial !== undefined ||
+    values.dataCompra !== originalValues.dataCompra ||
+    values.vencimento !== originalValues.vencimento ||
+    values.fornecedorId !== originalValues.fornecedorId ||
+    values.fazendaFornecedorId !== originalValues.fazendaFornecedorId ||
+    (values.numeroFolha ?? "").trim() !== (originalValues.numeroFolha ?? "").trim() ||
+    values.valorTotalManual !== originalValues.valorTotalManual
+  );
+
   const isValid =
+    (!motivoObrigatorio || motivo.trim().length > 0) &&
     ((mode === "edit" && !baseComercialAlterada) || (Number.isFinite(calculo.kgLiquido) && calculo.kgLiquido > 0 &&
     Number.isFinite(calculo.descontoKgCalculado) && calculo.descontoKgCalculado >= 0)) &&
     values.fornecedorId.length > 0 &&
@@ -330,7 +352,9 @@ export function CompraForm({
 
       despesas: parsed.despesas,
 
-      icmsOutros: parsed.icmsOutros > 0 ? parsed.icmsOutros : undefined,
+      // Na edição, zerar o adiantamento precisa ser enviado como 0 (undefined significa "não alterar").
+      icmsOutros: parsed.icmsOutros > 0 ? parsed.icmsOutros
+        : mode === "edit" && originalValues && parseMoneyInput(originalValues.icmsOutros) > 0 ? 0 : undefined,
 
       caminhoes: parsed.caminhoes,
 
@@ -971,6 +995,24 @@ export function CompraForm({
       </div>
 
       {((values.kgBruto && !Number.isFinite(parsed.kgBruto)) || (values.quantidadeFrutas && !Number.isFinite(parsed.quantidadeFrutas)) || (values.descontoKgManual && !Number.isFinite(parsed.descontoKgManual))) && <p role="alert" className="text-sm text-red-700">Confira os pesos em pt-BR e a quantidade inteira de frutas. Entradas inválidas não podem ser confirmadas.</p>}
+
+      {mode === "edit" && onMotivoChange && (
+        <label className="block text-sm font-medium">
+          Motivo da alteração{motivoObrigatorio ? " (obrigatório)" : " (opcional)"}
+          <textarea
+            value={motivo}
+            maxLength={2000}
+            onChange={(e) => onMotivoChange(e.target.value)}
+            aria-invalid={motivoObrigatorio && motivo.trim().length === 0}
+            className="mt-1 min-h-16 w-full rounded-xl border p-3"
+          />
+          <span className="text-xs text-slate-600">
+            Data, vencimento, valores e adiantamento exigem motivo para ficar registrado no histórico. Observações simples não exigem.
+          </span>
+        </label>
+      )}
+
+      {errorMessage && <p role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="text-sm font-medium text-red-700">{errorMessage}</p>}
 
       <button
         type="button"
