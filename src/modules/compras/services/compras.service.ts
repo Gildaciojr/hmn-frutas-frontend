@@ -225,6 +225,7 @@ export interface Compra {
 
 export interface CreateCompraPayload {
   motivoAlteracao?: string;
+  confirmarComPagamentos?: boolean;
   versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
   confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   //////////////////////////////////////////////////////////

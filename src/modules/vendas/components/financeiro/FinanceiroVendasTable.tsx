@@ -10,7 +10,7 @@ import { VendaEditModal } from "@/modules/vendas/components/VendaEditModal";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import { FinanceiroDetalhesModal } from "./FinanceiroDetalhes";
 import { FinanceListState, FinanceToolbar, LoadMore } from "./FinanceToolbar";
-import { proximoVencimento, useFinanceList, type Situacao } from "./finance-list";
+import { proximoVencimento, situacoesDosTitulos, useFinanceList, type Situacao } from "./finance-list";
 
 function formatCurrency(value: number | string) {
   return `R$ ${Number(value).toLocaleString("pt-BR", {
@@ -55,7 +55,7 @@ function textosDaVenda(venda: VendaProcessada) {
 }
 
 function situacoesDaVenda(venda: VendaProcessada): Situacao[] {
-  if (venda.status === "CANCELADA") return ["CANCELADO"];
+  if (venda.status === "CANCELADA") return situacoesDosTitulos(venda.transacoes ?? [], true);
   return venda.atraso ? [venda.statusPagamento, "VENCIDO"] : [venda.statusPagamento];
 }
 

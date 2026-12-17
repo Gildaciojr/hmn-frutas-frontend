@@ -1,7 +1,7 @@
 export interface OperationalSnapshot {
   updatedAt: string;
   revisao?: number;
-  transacoes?: { id: string; updatedAt?: string; revisao?: number }[];
+  transacoes?: { id: string; updatedAt?: string; revisao?: number; valorPago?: string | number | null }[];
 }
 export interface ExpectedVersion {
   operacaoUpdatedAt: string;

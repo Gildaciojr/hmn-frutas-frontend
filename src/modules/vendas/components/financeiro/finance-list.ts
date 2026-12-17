@@ -8,7 +8,7 @@ import { getBusinessTodayYmd } from "@/shared/utils/report-period";
  * Trabalha somente sobre os registros já carregados; não calcula totais.
  */
 
-export type Situacao = "PENDENTE" | "PARCIAL" | "PAGO" | "VENCIDO" | "CANCELADO";
+export type Situacao = "PENDENTE" | "PARCIAL" | "PAGO" | "VENCIDO" | "CANCELADO" | "BAIXADO";
 
 export const SITUACOES: readonly { id: Situacao | "TODOS"; label: string }[] = [
   { id: "TODOS", label: "Todos" },
@@ -17,6 +17,7 @@ export const SITUACOES: readonly { id: Situacao | "TODOS"; label: string }[] = [
   { id: "VENCIDO", label: "Vencidos" },
   { id: "PAGO", label: "Pagos" },
   { id: "CANCELADO", label: "Cancelados" },
+  { id: "BAIXADO", label: "Saldo encerrado" },
 ];
 
 export const SITUACAO_META: Record<Situacao, { label: string; className: string }> = {
@@ -25,6 +26,7 @@ export const SITUACAO_META: Record<Situacao, { label: string; className: string 
   PAGO: { label: "Pago", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   VENCIDO: { label: "Vencido", className: "bg-red-100 text-red-800 border-red-300" },
   CANCELADO: { label: "Cancelado", className: "bg-slate-100 text-slate-600 border-slate-200" },
+  BAIXADO: { label: "Saldo encerrado", className: "bg-sky-50 text-sky-800 border-sky-200" },
 };
 
 export interface TituloFinanceiro {
@@ -48,10 +50,16 @@ function tituloVencido(titulo: TituloFinanceiro, hoje: string): boolean {
 
 /** Situação de uma compra a partir dos títulos retornados pela API. */
 export function situacoesDosTitulos(titulos: readonly TituloFinanceiro[], cancelada: boolean): Situacao[] {
-  if (cancelada) return ["CANCELADO"];
   const ativos = titulos.filter((titulo) => titulo.statusFinanceiro !== "CANCELADO");
+  if (cancelada) {
+    // Cancelamento comercial não apaga o financeiro: saldo mantido continua visível como em aberto; baixa aparece como saldo encerrado.
+    const emAberto = ativos.some((titulo) => (titulo.statusFinanceiro === "PENDENTE" || titulo.statusFinanceiro === "PARCIAL") && Number(titulo.valorRestante ?? 0) > 0);
+    if (emAberto) return ["CANCELADO", ativos.some((titulo) => titulo.statusFinanceiro === "PARCIAL") ? "PARCIAL" : "PENDENTE"];
+    return ativos.some((titulo) => titulo.statusFinanceiro === "BAIXADO") ? ["CANCELADO", "BAIXADO"] : ["CANCELADO"];
+  }
   if (ativos.length === 0) return [];
   const hoje = getBusinessTodayYmd();
+  if (ativos.every((titulo) => titulo.statusFinanceiro === "BAIXADO")) return ["BAIXADO"];
   const base: Situacao = ativos.every((titulo) => titulo.statusFinanceiro === "PAGO")
     ? "PAGO"
     : ativos.some((titulo) => titulo.statusFinanceiro === "PARCIAL" || titulo.statusFinanceiro === "PAGO")
@@ -63,7 +71,7 @@ export function situacoesDosTitulos(titulos: readonly TituloFinanceiro[], cancel
 /** Próximo vencimento ainda em aberto. */
 export function proximoVencimento(titulos: readonly TituloFinanceiro[]): string | null {
   const datas = titulos
-    .filter((titulo) => titulo.statusFinanceiro !== "CANCELADO" && titulo.statusFinanceiro !== "PAGO" && titulo.vencimento)
+    .filter((titulo) => titulo.statusFinanceiro !== "CANCELADO" && titulo.statusFinanceiro !== "PAGO" && titulo.statusFinanceiro !== "BAIXADO" && titulo.vencimento)
     .map((titulo) => String(titulo.vencimento))
     .sort();
   return datas[0] ?? null;

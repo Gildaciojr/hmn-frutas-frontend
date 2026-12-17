@@ -14,6 +14,7 @@ export interface SearchVendaParams {
   numeroRomaneio?: string;
   status?: StatusVendaRelatorio;
   statusPagamento?: StatusPagamentoRelatorio;
+  incluirSaldoEmAberto?: boolean;
   dataInicio?: string;
   dataFim?: string;
   page?: number;

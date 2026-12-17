@@ -15,7 +15,7 @@ import { StatusBadge } from "@/shared/components/StatusBadge";
 import { SkeletonRows } from "@/shared/components/Skeleton";
 export function VendasGlobais(){
  const [filters,setFilters]=useState<SearchVendaParams>({page:1,pageSize:20}),[draft,setDraft]=useState<SearchVendaParams>({}),[selected,setSelected]=useState<Venda|null>(null),[more,setMore]=useState(false),[editing,setEditing]=useState(false),[document,setDocument]=useState<Venda|null>(null),[error,setError]=useState('');
- const query=useQuery({queryKey:['financeiro-vendas-global',filters],queryFn:()=>searchVendas(filters)});
+ const query=useQuery({queryKey:['financeiro-vendas-global',filters],queryFn:()=>searchVendas({...filters,incluirSaldoEmAberto:true})});
  async function open(id:string,edit=false){try{setError('');const latest=await getVenda(id);setSelected(latest);setEditing(edit)}catch(e:unknown){setError(operationalMessage(e))}}
  const active=(['placa','numeroPedido','numeroRomaneio','dataInicio','dataFim','statusPagamento','status'] as const).filter(k=>filters[k]).length;
  const field=(label:string,key:'cliente'|'placa'|'numeroPedido'|'numeroRomaneio'|'dataInicio'|'dataFim',type='text')=><label className="min-w-0 text-xs font-medium" key={key}>{label}<input type={type} className={control+' mt-1'} value={draft[key]??''} onChange={e=>setDraft(d=>({...d,[key]:e.target.value||undefined}))}/></label>;

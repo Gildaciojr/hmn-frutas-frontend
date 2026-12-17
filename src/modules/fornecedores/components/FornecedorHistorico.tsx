@@ -382,10 +382,8 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                     </span>
                   </div>
 
-                  <OperacaoGestao tipo="compra" id={item.compraId} referencia={item.numeroFolha??item.compraId} cancelada={item.statusCompra==='CANCELADA'}/>
-                  {Number(item.valorPago ?? 0) === 0 &&
-                  item.pagamentos.length === 0 &&
-                  item.statusCompra === "FECHADA" ? (
+                  <OperacaoGestao tipo="compra" id={item.compraId} referencia={item.numeroFolha??item.compraId} cancelada={item.statusCompra==='CANCELADA'} onCorrigir={() => { setCompraSelecionadaId(item.compraId); setEditarCompraOpen(true); }}/>
+                  {item.statusCompra === "FECHADA" && (
                     <button
                       type="button"
                       onClick={() => {
@@ -396,8 +394,6 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                     >
                       Editar
                     </button>
-                  ) : (
-                    <span className="text-[11px] text-[color:var(--muted)]">Edição bloqueada</span>
                   )}
                 </div>
 
@@ -629,51 +625,12 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
                       </td>
 
                       <td className="px-4 py-4 text-center">
-                        {Number(item.valorPago ?? 0) === 0 &&
-                        item.pagamentos.length === 0 &&
-                        item.statusCompra === "FECHADA" ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCompraSelecionadaId(item.compraId);
-                              setEditarCompraOpen(true);
-                            }}
-                            className="
-        inline-flex
-        items-center
-        justify-center
-
-        px-3
-        py-2
-
-        rounded-xl
-
-        border
-        border-blue-200
-
-        bg-blue-50
-
-        text-blue-700
-        text-xs
-        font-semibold
-
-        hover:bg-blue-100
-
-        transition-all
-      "
-                          >
-                            Editar
-                          </button>
-                        ) : (
-                          <span
-                            className="
-        text-[11px]
-        text-slate-400
-      "
-                          >
-                            Bloqueado
-                          </span>
+                      <div className="flex flex-col items-center gap-1">
+                        <OperacaoGestao tipo="compra" id={item.compraId} referencia={item.numeroFolha??item.compraId} cancelada={item.statusCompra==='CANCELADA'} onCorrigir={() => { setCompraSelecionadaId(item.compraId); setEditarCompraOpen(true); }}/>
+                        {item.statusCompra === "FECHADA" && (
+                          <button type="button" onClick={() => { setCompraSelecionadaId(item.compraId); setEditarCompraOpen(true); }} className="inline-flex items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-all hover:bg-blue-100">Editar</button>
                         )}
+                      </div>
                       </td>
                     </tr>
 

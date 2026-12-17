@@ -72,7 +72,7 @@ export function OperacaoHistoricoAcoes({
               onClick={() => setMenu(false)}
               className="absolute bottom-full right-0 z-30 mb-1 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-[color:var(--border-soft)] bg-white p-1.5 shadow-lg [&>div]:flex-col [&>div]:flex-nowrap [&_button]:w-full [&_button]:justify-start [&_button]:border-transparent [&_[data-acao=cancelar]]:text-red-700 [&_[data-acao=cancelar]]:hover:bg-red-50"
             >
-              <OperacaoGestao tipo={tipo} id={id} referencia={referencia} cancelada={cancelada} />
+              <OperacaoGestao tipo={tipo} id={id} referencia={referencia} cancelada={cancelada} onCorrigir={() => setEdit(true)} />
             </div>
           </div>
         )}
@@ -97,6 +97,7 @@ export function OperacaoHistoricoAcoes({
         id={id}
         referencia={referencia}
         cancelada={cancelada}
+        onCorrigir={() => setEdit(true)}
       />
       {edit && (
         <OperacaoDialogs

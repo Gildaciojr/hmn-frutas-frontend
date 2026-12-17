@@ -6,10 +6,6 @@ import { api } from "@/core/http/api";
 import { useAuthStore } from "@/core/stores/useAuthStore";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import {
-  expectedVersion,
-  type OperationalSnapshot,
-} from "@/shared/utils/operational-version";
-import {
   acknowledgeRejectedCreation,
   acknowledgeResolvedCreation,
   durableCreation,
@@ -20,6 +16,7 @@ import {
   type GestaoIntentionResource,
 } from "@/shared/utils/durable-creation";
 import { operationalMessage } from "@/shared/utils/operational-message";
+import { GerenciarOperacao, type ResumoGestao } from "./GerenciarOperacao";
 export type TipoCadastro = "CLIENTE" | "FORNECEDOR" | "FAZENDA";
 export type SituacaoCadastro = "ATIVOS" | "INATIVOS" | "TODOS";
 export const entidadeCadastro = {
@@ -60,7 +57,7 @@ function Modal({
     if (!busy) onClose();
   });
   return createPortal(
-    <div className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/40 p-2 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[10010] flex items-end justify-center bg-black/40 p-2 sm:items-center sm:p-4">
       <section
         ref={ref}
         role="dialog"
@@ -505,55 +502,60 @@ export function OperacaoGestao({
   id,
   referencia,
   cancelada = false,
+  onCorrigir,
 }: {
   tipo: "compra" | "venda";
   id: string;
   referencia: string;
   cancelada?: boolean;
+  onCorrigir?: () => void;
 }) {
   const admin = useAdmin(),
     [open, setOpen] = useState(false),
     entidade = tipo === "compra" ? "Compra" : "Venda";
   const q = useQuery({
-    queryKey: ["gestao-operacao", tipo, id],
+    queryKey: ["gestao-resumo", tipo, id],
     enabled: open,
-    queryFn: async () =>
-      (
-        await api.get<{ data: OperationalSnapshot }>(
-          `/${tipo === "compra" ? "compras" : "vendas"}/${id}`,
+    gcTime: 0,
+    queryFn: async () => {
+      const resumo = (
+        await api.get<{ data: ResumoGestao }>(
+          `/gestao/${tipo === "compra" ? "compras" : "vendas"}/${id}/resumo`,
         )
-      ).data.data,
+      ).data.data;
+      return { ...resumo, versaoEsperada: {
+        operacaoUpdatedAt: resumo.versaoEsperada.operacaoUpdatedAt,
+        operacaoRevisao: resumo.versaoEsperada.operacaoRevisao,
+        titulos: resumo.versaoEsperada.titulos.map((t) => ({ id: t.id, updatedAt: t.updatedAt, revisao: t.revisao })),
+      } };
+    },
   });
   return (
     <div className="flex flex-wrap gap-2">
       <HistoricoRegistro entidade={entidade} id={id} />
-      {!cancelada && (tipo === "venda" || admin) && (
-        <button type="button" data-acao="cancelar" className={button} onClick={() => setOpen(true)}>
-          Cancelar {tipo}
+      {(admin || (!cancelada && tipo === "venda")) && (
+        <button type="button" data-acao="cancelar" data-gerenciar={tipo} className={button} onClick={() => setOpen(true)}>
+          Gerenciar {tipo}
         </button>
       )}
       {open &&
         (q.isPending ? (
-          <Modal titulo="Cancelar operação" onClose={() => setOpen(false)}>
+          <Modal titulo={`Gerenciar ${tipo}`} onClose={() => setOpen(false)}>
             <p>Consultando dados atuais…</p>
           </Modal>
         ) : q.error ? (
-          <Modal titulo="Cancelar operação" onClose={() => setOpen(false)}>
+          <Modal titulo={`Gerenciar ${tipo}`} onClose={() => setOpen(false)}>
             <p role="alert">{operationalMessage(q.error)}</p>
           </Modal>
         ) : (
           q.data && (
-            <ConfirmarGestao
-              titulo={`Cancelar ${tipo}`}
-              identificacao={`${entidade} ${referencia}`}
-              resource={
-                tipo === "compra"
-                  ? `/compras/${id}/cancelar`
-                  : `/vendas/${id}/cancelar`
-              }
-              payload={{ versaoEsperada: expectedVersion(q.data) }}
-              consequencia="O registro e sua numeração serão preservados. O estoque e os títulos serão atualizados na mesma transação. Pagamentos, acordos ou movimentações impeditivas bloquearão a ação; não há estorno nem cancelamento em cascata."
+            <GerenciarOperacao
+              tipo={tipo}
+              id={id}
+              referencia={referencia}
+              resumoInicial={q.data}
               onClose={() => setOpen(false)}
+              onCorrigir={onCorrigir}
             />
           )
         ))}

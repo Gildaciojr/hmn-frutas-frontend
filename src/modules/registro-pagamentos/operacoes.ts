@@ -4,7 +4,7 @@ import type { SmartOption } from "@/shared/components/SmartSelect";
 import { centavos } from "@/modules/acordos/acordos";
 import type { ModoRegistro, TituloFinanceiro } from "./registro-pagamentos.service";
 
-export type Bloqueio = "ACORDO" | "QUITADO" | "CANCELADO" | null;
+export type Bloqueio = "ACORDO" | "QUITADO" | "CANCELADO" | "BAIXADO" | null;
 
 export interface OperacaoView {
   key: string;
@@ -36,7 +36,9 @@ export function nomeParticipante(p: { nome: string; sobrenome?: string | null } 
 }
 
 export function bloqueioDoTitulo(t: TituloFinanceiro): Bloqueio {
-  if (t.statusFinanceiro === "CANCELADO" || t.venda?.status === "CANCELADA" || t.compra?.status === "CANCELADA") return "CANCELADO";
+  // Cancelamento comercial não bloqueia um saldo mantido: só o título cancelado ou baixado deixa de receber pagamento.
+  if (t.statusFinanceiro === "CANCELADO") return "CANCELADO";
+  if (t.statusFinanceiro === "BAIXADO") return "BAIXADO";
   if (t.substituidaPorAcordoId || t.acordoOrigemId) return "ACORDO";
   if (t.statusFinanceiro === "PAGO" || centavos(t.valorRestante) <= 0) return "QUITADO";
   return null;
@@ -67,13 +69,14 @@ export function paraOperacoes(
       : compra
         ? "Folha " + (compra.numeroFolha ?? "—")
         : t.descricao;
+    const operacaoCancelada = venda?.status === "CANCELADA" || compra?.status === "CANCELADA";
     return {
       key: t.id,
       titulo: t,
       kind: venda ? "VENDA" : compra ? "COMPRA" : "TITULO",
       participanteId: pessoa?.id ?? participanteFixo?.id ?? "",
       participante: nome,
-      identificador,
+      identificador: operacaoCancelada ? `${identificador} · Operação cancelada (saldo mantido)` : identificador,
       placa: venda?.placa ?? compra?.placa ?? "",
       motorista: venda?.motoristaNome ?? compra?.motoristaNome ?? "",
       // Data operacional é civil (AAAA-MM-DD); só o título avulso usa o instante de criação.

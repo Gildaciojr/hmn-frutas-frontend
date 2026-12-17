@@ -1,8 +1,8 @@
 import { api } from "@/core/http/api";
 export type AgreementIntentionResource = "/financeiro/acordos" | `/financeiro/acordos/${string}/pagamentos` | `/financeiro/acordos/${string}/reversao`;
 const agreementResource = (value: string): value is AgreementIntentionResource => value === "/financeiro/acordos" || /^\/financeiro\/acordos\/[0-9a-f-]{36}\/(pagamentos|reversao)$/i.test(value);
-export type GestaoIntentionResource = `/gestao/cadastros/${"CLIENTE" | "FORNECEDOR" | "FAZENDA"}/${string}/situacao` | `/compras/${string}/cancelar` | `/vendas/${string}/cancelar`;
-export const isGestaoResource = (value: string): value is GestaoIntentionResource => /^\/gestao\/cadastros\/(CLIENTE|FORNECEDOR|FAZENDA)\/[0-9a-f-]{36}\/situacao$/i.test(value) || /^\/(compras|vendas)\/[0-9a-f-]{36}\/cancelar$/i.test(value);
+export type GestaoIntentionResource = `/gestao/cadastros/${"CLIENTE" | "FORNECEDOR" | "FAZENDA"}/${string}/situacao` | `/compras/${string}/cancelar` | `/vendas/${string}/cancelar` | `/gestao/${"compras" | "vendas"}/${string}/encerrar-saldo`;
+export const isGestaoResource = (value: string): value is GestaoIntentionResource => /^\/gestao\/cadastros\/(CLIENTE|FORNECEDOR|FAZENDA)\/[0-9a-f-]{36}\/situacao$/i.test(value) || /^\/(compras|vendas)\/[0-9a-f-]{36}\/cancelar$/i.test(value) || /^\/gestao\/(compras|vendas)\/[0-9a-f-]{36}\/encerrar-saldo$/i.test(value);
 export type IntentionResource =
   | GestaoIntentionResource
   | AgreementIntentionResource
@@ -89,7 +89,7 @@ function read(stored: string, actor: string, resource: string): PendingIntent {
   };
 }
 function kind(resource: IntentionResource): string {
-  if (isGestaoResource(resource)) return resource.startsWith('/gestao/') ? 'CADASTRO_SITUACAO' : resource.startsWith('/compras/') ? 'COMPRA_CANCELAR' : 'VENDA_CANCELAR';
+  if (isGestaoResource(resource)) return resource.startsWith('/gestao/compras/') ? 'COMPRA_BAIXAR_SALDO' : resource.startsWith('/gestao/vendas/') ? 'VENDA_BAIXAR_SALDO' : resource.startsWith('/gestao/') ? 'CADASTRO_SITUACAO' : resource.startsWith('/compras/') ? 'COMPRA_CANCELAR' : 'VENDA_CANCELAR';
   if (agreementResource(resource)) return resource === "/financeiro/acordos" ? "ACORDO_CRIAR" : resource.endsWith("/pagamentos") ? "ACORDO_PAGAR" : "ACORDO_REVERTER";
   return resource === "/compras"
     ? "COMPRA_CRIAR"

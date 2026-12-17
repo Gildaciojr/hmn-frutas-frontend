@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   ENTREGUE: "Entregue",
   CANCELADA: "Cancelada",
   CANCELADO: "Cancelado",
+  BAIXADO: "Saldo encerrado",
   PENDENTE: "Pendente",
   PARCIAL: "Parcial",
   NEGOCIADO: "Negociado em acordo",

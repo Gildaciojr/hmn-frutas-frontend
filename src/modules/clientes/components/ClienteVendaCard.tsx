@@ -30,6 +30,7 @@ function kg(value: number | string | null | undefined): string {
 
 function badge(status: string, vencida: boolean): { label: string; className: string } {
   if (status === "CANCELADO") return { label: "Cancelada", className: "bg-slate-100 text-slate-600" };
+  if (status === "BAIXADO") return { label: "Saldo encerrado", className: "bg-sky-100 text-sky-800" };
   if (status === "PAGO") return { label: "Quitada", className: "bg-emerald-100 text-emerald-700" };
   if (vencida) return { label: "Vencida", className: "bg-red-100 text-red-700" };
   if (status === "PARCIAL") return { label: "Parcial", className: "bg-amber-100 text-amber-700" };
@@ -59,6 +60,10 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
   const valorRestante = parseDecimal(t.valorRestante);
   const valorPago = parseDecimal(t.valorPago);
   const cancelada = t.statusFinanceiro === "CANCELADO";
+  // Cancelamento comercial preserva valores, pagamentos e saldo: a venda segue visível, identificada.
+  const vendaCancelada = cancelada || venda.status === "CANCELADA";
+  const baixado = parseDecimal(t.valorBaixado);
+  const excedente = parseDecimal(t.valorExcedente);
   const vencimento = t.vencimento ? t.vencimento.slice(0, 10) : null;
   const vencida =
     !cancelada &&
@@ -66,7 +71,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
     valorRestante > 0 &&
     vencimento !== null &&
     vencimento < getBusinessTodayYmd();
-  const selo = badge(status, vencida);
+  const selo = vendaCancelada ? { label: "Cancelada", className: "bg-slate-100 text-slate-600" } : badge(status, vencida);
   const podeReceber = (status === "PENDENTE" || status === "PARCIAL") && valorRestante > 0;
 
   const numero = venda.numeroRomaneio?.trim() || venda.numeroPedido?.trim() || venda.id.slice(0, 8);
@@ -88,7 +93,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
     <article
       data-venda-card
       aria-label={`Venda ${numero}`}
-      className={`relative min-w-0 rounded-[14px] border border-[color:var(--border-soft)] bg-white p-3 shadow-[var(--shadow-soft)] ${cancelada ? "opacity-80" : ""}`}
+      className={`relative min-w-0 rounded-[14px] border border-[color:var(--border-soft)] bg-white p-3 shadow-[var(--shadow-soft)] ${vendaCancelada ? "opacity-90" : ""}`}
     >
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -101,9 +106,10 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
 
       <div className="mt-2.5 rounded-xl bg-[color:var(--surface-200,#f8fafc)] px-3 py-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">Valor da venda</p>
-        <p className={`text-[20px] font-semibold leading-tight tracking-tight tabular-nums ${cancelada ? "text-slate-500 line-through" : "text-emerald-700"}`}>
+        <p className={`text-[20px] font-semibold leading-tight tracking-tight tabular-nums ${vendaCancelada ? "text-slate-500 line-through" : "text-emerald-700"}`}>
           {dinheiro(t.valor)}
         </p>
+        {vendaCancelada && <p data-venda-cancelada className="text-[11px] font-semibold text-slate-600">Venda cancelada · valores e pagamentos preservados</p>}
         {!cancelada && (
           <p className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-[12px] tabular-nums">
             {valorPago > 0 && <span className="text-emerald-700">Recebido {dinheiro(valorPago)}</span>}
@@ -112,6 +118,8 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
             </span>
           </p>
         )}
+        {!cancelada && baixado > 0 && <p className="text-[12px] tabular-nums text-sky-800">Saldo encerrado sem caixa {dinheiro(baixado)}</p>}
+        {!cancelada && excedente > 0 && <p className="text-[12px] tabular-nums text-sky-800">Excedente {dinheiro(excedente)} (sem estorno automático)</p>}
       </div>
 
       <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-4 sm:gap-x-3">

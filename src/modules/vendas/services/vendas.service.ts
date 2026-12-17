@@ -186,7 +186,7 @@ export interface Venda {
 
     valorRestante?: string | number | null;
 
-    statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+    statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "BAIXADO";
     substituidaPorAcordoId?: string | null;
   acordoReferenciaId?: string | null;
   situacaoAcordo?: string | null;
@@ -239,6 +239,7 @@ export interface Venda {
 
 export interface CreateVendaPayload {
   motivoAlteracao?: string;
+  confirmarComPagamentos?: boolean;
   versaoEsperada?: import("@/shared/utils/operational-version").ExpectedVersion;
   confirmacaoComercial?: import("@/shared/types/commercial-confirmation").ConfirmacaoComercial;
   //////////////////////////////////////////////////

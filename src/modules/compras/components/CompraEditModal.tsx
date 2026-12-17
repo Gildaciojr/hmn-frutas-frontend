@@ -1,4 +1,5 @@
 "use client";
+import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
 import { useMemo, useState } from "react";
@@ -261,6 +262,8 @@ function CompraEditFormState({
   const [originalValues] = useState(initialValues);
   const [version, setVersion] = useState(() => expectedVersion(snapshot));
   const [conflict, setConflict] = useState(false);
+  const [confirmaPagamentos, setConfirmaPagamentos] = useState(false);
+  const pagoNaCompra = (snapshot.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0);
   const [values, setValues] = useState<CompraFormValues>(initialValues);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -276,6 +279,7 @@ function CompraEditFormState({
   return (
     <>
     {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined })); }} />}
+    <AvisoPagamentosEdicao tipo="compra" pago={pagoNaCompra} confirmado={confirmaPagamentos} onChange={setConfirmaPagamentos} />
     <CompraForm
       mode="edit"
       originalValues={originalValues}
@@ -288,7 +292,7 @@ function CompraEditFormState({
       onChange={handleChange}
       onSubmit={async (payload) => {
         setSubmitError(null);
-        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined }); }
+        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined, ...(pagoNaCompra > 0 && confirmaPagamentos ? { confirmarComPagamentos: true } : {}) }); }
         catch (error) {
           if (isVersionConflict(error)) setConflict(true);
           setSubmitError(operationalMessage(error)); }

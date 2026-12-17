@@ -10,6 +10,7 @@ const TONES: Record<string, string> = {
   VENCIDO: "border-red-300 bg-red-100 text-red-900",
   CANCELADA: "border-slate-200 bg-slate-100 text-slate-600",
   CANCELADO: "border-slate-200 bg-slate-100 text-slate-600",
+  BAIXADO: "border-sky-200 bg-sky-50 text-sky-800",
 };
 
 export function StatusBadge({ value, prefix }: { value: string; prefix?: string }) {

@@ -32,6 +32,7 @@ import { ClienteSelect } from "@/modules/clientes/components/ClienteSelect";
 import { useClienteStore } from "@/modules/clientes/store/useClienteStore";
 
 import { useVendaMutations } from "../hooks/useVendas";
+import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 
 import type { CreateVendaPayload, Venda } from "../services/vendas.service";
 
@@ -111,6 +112,8 @@ export function NovaVendaCard({
     document.getElementById(`${formRootId}-etapas`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
   const [motivoAlteracao,setMotivoAlteracao]=useState('');
+  const [confirmaPagamentos,setConfirmaPagamentos]=useState(false);
+  const pagoNaVenda = isEditMode ? (venda?.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0) : 0;
   const [confirmacaoComercial, setConfirmacaoComercial] = useState<ConfirmacaoComercial | undefined>();
   const [valorNegociadoInput, setValorNegociadoInput] = useState("");
   const [modalidade, setModalidade] = useState<ModalidadeVenda>("VENDA_COLOCADA");
@@ -958,7 +961,7 @@ export function NovaVendaCard({
       const vendaSalva = isEditMode
         ? await updateVenda({
             id: venda.id,
-            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined },
+            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true } : {}) },
           })
         : await createVenda(payload);
 
@@ -4702,6 +4705,7 @@ export function NovaVendaCard({
         {/* ============================================= */}
 
         <div data-step="4" className="col-span-full relative z-10 min-w-0 space-y-3 rounded-[16px] border border-[color:var(--border-soft)] bg-white p-3 sm:p-4">
+        {isEditMode && <AvisoPagamentosEdicao tipo="venda" pago={pagoNaVenda} confirmado={confirmaPagamentos} onChange={setConfirmaPagamentos} />}
         {isEditMode && <label className="block text-sm font-medium">Motivo da alteração comercial ou financeira<textarea value={motivoAlteracao} maxLength={2000} onChange={e=>setMotivoAlteracao(e.target.value)} className="mt-1 min-h-20 w-full rounded-xl border p-3"/><span className="text-xs text-slate-600">Obrigatório quando houver alteração comercial efetiva.</span></label>}
           <CommercialConfirmation
             value={confirmacaoComercial}

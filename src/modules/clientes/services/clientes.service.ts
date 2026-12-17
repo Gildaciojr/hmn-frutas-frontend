@@ -355,7 +355,9 @@ export interface ClienteResumo {
     // STATUS
     //////////////////////////////////////////////////////////
 
-    statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+    statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "BAIXADO";
+    valorBaixado?: string | number | null;
+    valorExcedente?: string | number | null;
     substituidaPorAcordoId?: string | null;
   acordoReferenciaId?: string | null;
   situacaoAcordo?: string | null;
@@ -489,6 +491,8 @@ export interface ClienteResumo {
       ////////////////////////////////////////////////////////
 
       id: string;
+
+      status?: string;
 
       ////////////////////////////////////////////////////////
       // DATAS
@@ -630,7 +634,9 @@ export interface ClienteResumo {
 
       valorRestante?: string | number | null;
 
-      statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO";
+      statusFinanceiro?: "PENDENTE" | "PARCIAL" | "PAGO" | "CANCELADO" | "BAIXADO";
+    valorBaixado?: string | number | null;
+    valorExcedente?: string | number | null;
       substituidaPorAcordoId?: string | null;
   acordoReferenciaId?: string | null;
   situacaoAcordo?: string | null;

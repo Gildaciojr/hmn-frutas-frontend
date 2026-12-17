@@ -245,7 +245,8 @@ export function PagamentoPanel({
             <Link href="/financeiro" className="inline-flex min-h-11 items-center rounded-xl border border-[color:var(--border-strong)] bg-white px-3 font-semibold">Abrir Financeiro › Acordos</Link>
           </>)}
           {bloqueio === "QUITADO" && <p className="font-semibold">Título quitado: não recebe nova baixa.</p>}
-          {bloqueio === "CANCELADO" && <p className="font-semibold">Operação cancelada: não recebe pagamento.</p>}
+          {bloqueio === "CANCELADO" && <p className="font-semibold">Título cancelado: não recebe pagamento.</p>}
+          {bloqueio === "BAIXADO" && <p className="font-semibold">Saldo encerrado: não há valor pendente a receber ou pagar.</p>}
         </div>
       ) : (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void revisar(); }}>

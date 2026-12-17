@@ -40,7 +40,7 @@ export function OperacaoBotoes({
         <FileText size={14} aria-hidden="true" />
         <span className="text-xs font-semibold">Romaneio</span>
       </button>
-      {tipo && id && <OperacaoGestao tipo={tipo} id={id} referencia={referencia} cancelada={cancelada}/>}
+      {tipo && id && <OperacaoGestao tipo={tipo} id={id} referencia={referencia} cancelada={cancelada} onCorrigir={() => onAcao("editar")}/>}
     </div>
   );
 }
