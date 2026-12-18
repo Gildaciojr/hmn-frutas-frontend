@@ -176,8 +176,10 @@ const CHAVES_FINANCEIRAS = [
   "pagamentos-transacao",
   "transacao-pagamentos",
   "titulo-context",
-  "gestao-operacao",
+  "gestao-resumo",
+  "gestao-cadastro",
   "acordos",
+  "acordo-elegiveis",
 ] as const;
 
 /** Invalida apenas as consultas financeiras relacionadas (sem limpar todo o cache). */

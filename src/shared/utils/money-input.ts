@@ -26,3 +26,20 @@ export function parseMoneyInput(value: string): number {
   const result = Number(digits) / 100;
   return Number.isFinite(result) ? result : Number.NaN;
 }
+
+/** Mesmo limite do servidor (Decimal 12,2). */
+export const VALOR_MAXIMO_CENTAVOS = 999_999_999_999;
+/** Valor em reais digitado livremente em pt-BR ("15000", "1.234,56"), com a mesma regra do servidor. */
+export function lerValorEmReais(texto: string): { valor: number } | { erro: string } {
+  const limpo = texto.replace(/^\s*R\$/i, '').replace(/\s/g, '');
+  if (!limpo) return { erro: 'Informe o valor.' };
+  if (limpo.startsWith('-')) return { erro: 'O valor deve ser maior que zero.' };
+  const partes = /^(\d+|\d{1,3}(?:\.\d{3})+)(?:,(\d+))?$/.exec(limpo);
+  if (!partes) return { erro: 'Valor inválido. Escreva como 1.234,56.' };
+  const centavos = partes[2] ?? '';
+  if (centavos.length > 2) return { erro: 'Use no máximo duas casas depois da vírgula.' };
+  const total = Number(partes[1].replace(/\./g, '') + centavos.padEnd(2, '0'));
+  if (total === 0) return { erro: 'O valor deve ser maior que zero.' };
+  if (total > VALOR_MAXIMO_CENTAVOS) return { erro: 'O valor máximo é R$ 9.999.999.999,99.' };
+  return { valor: total / 100 };
+}

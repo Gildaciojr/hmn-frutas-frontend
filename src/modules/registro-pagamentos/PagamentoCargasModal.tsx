@@ -396,7 +396,7 @@ export function PagamentoCargasModal({ modo, pessoaInicial, onClose }: { modo: M
                       <button type="button" onClick={() => abrirPessoa({ id: item.id, nome: item.nome })}
                         className="flex min-h-14 w-full min-w-0 items-center gap-2 rounded-xl border border-[color:var(--border-soft)] bg-white p-3 text-left">
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm font-semibold">{item.nome}{item.ativo ? "" : " · Inativo"}</span>
+                          <span className="block break-words text-sm font-semibold">{item.nome}{item.ativo ? "" : " · Cadastro excluído"}</span>
                           {item.complemento && <span className="block truncate text-xs text-[color:var(--muted)]">{item.complemento}</span>}
                         </span>
                         <span className="shrink-0 text-right text-xs text-[color:var(--muted)]">

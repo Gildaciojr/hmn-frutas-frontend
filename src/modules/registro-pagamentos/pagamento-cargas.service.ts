@@ -182,7 +182,11 @@ export function ehOperacao(v: unknown): v is OperacaoRegistrada {
   return objeto(v) && typeof v.id === "string" && typeof v.total === "string" && Array.isArray(v.itens);
 }
 
-async function transmitir(slot: string, pendente: PagamentoPendente): Promise<OperacaoRegistrada> {
+/**
+ * Uma recusa só prova que nada foi gravado quando responde ao primeiro envio. Na repetição, o envio
+ * anterior pode ter sido registrado: a identificação fica guardada até a conferência no servidor.
+ */
+async function transmitir(slot: string, pendente: PagamentoPendente, primeiroEnvio: boolean): Promise<OperacaoRegistrada> {
   if (enviando.has(slot)) throw new Error("Pagamento em envio. Aguarde a confirmação.");
   enviando.add(slot);
   window.localStorage.setItem(slot, JSON.stringify({ ...pendente, enviadoEm: Date.now() }));
@@ -197,7 +201,7 @@ async function transmitir(slot: string, pendente: PagamentoPendente): Promise<Op
     window.localStorage.removeItem(slot);
     return operacao;
   } catch (erro: unknown) {
-    if (recusaDefinitiva(erro)) window.localStorage.removeItem(slot);
+    if (primeiroEnvio && recusaDefinitiva(erro)) window.localStorage.removeItem(slot);
     throw erro;
   } finally {
     enviando.delete(slot);
@@ -212,7 +216,7 @@ export async function registrarPagamentoCargas(
   const slot = lugar();
   if (window.localStorage.getItem(slot))
     throw new Error("Há um pagamento aguardando conferência. Confira o resultado antes de registrar outro.");
-  return transmitir(slot, { chave: window.crypto.randomUUID(), corpo, ...resumo, enviadoEm: Date.now() });
+  return transmitir(slot, { chave: window.crypto.randomUUID(), corpo, ...resumo, enviadoEm: Date.now() }, true);
 }
 
 /** Somente leitura: pergunta ao servidor se a operação foi registrada. */
@@ -235,7 +239,7 @@ export async function reenviarPagamentoCargas(): Promise<OperacaoRegistrada> {
   const slot = lugar();
   const pendente = lerPendencia(window.localStorage.getItem(slot) ?? "");
   if (!pendente) throw new Error("Não há pagamento pendente neste aparelho.");
-  return transmitir(slot, pendente);
+  return transmitir(slot, pendente, false);
 }
 
 /** Só depois de conferir que o servidor não registrou e de passado o prazo em que ainda poderia registrar. */

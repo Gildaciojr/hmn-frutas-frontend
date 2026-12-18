@@ -17,7 +17,7 @@ export function operationalMessage(error: unknown): string {
       if (r.status === 428)
         return "É necessário conferir a versão ou os dados da operação. O rascunho foi preservado.";
       if (typeof r.status === "number" && r.status >= 500)
-        return "Não foi possível confirmar o resultado. Use Consultar resultado antes de registrar novamente.";
+        return "Não foi possível confirmar o resultado. Confira o resultado antes de registrar novamente.";
     }
     if (
       "data" in r &&

@@ -1,698 +1,303 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, LoaderCircle, X } from "lucide-react";
 
 import { useFinanceiroModalStore } from "@/core/stores/useFinanceiroModalStore";
+import { atualizarAposPagamento } from "@/modules/registro-pagamentos/registro-pagamentos.service";
 import { useFluxoFinanceiro } from "@/modules/vendas/hooks/useFinanceiro";
-import { api } from "@/core/http/api";
+import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import { lerValorEmReais } from "@/shared/utils/money-input";
+import { operationalMessage } from "@/shared/utils/operational-message";
+import {
+  ESPERA_DESCARTE_LANCAMENTO_MS,
+  assinarLancamento,
+  conferirLancamento,
+  descartarLancamento,
+  lancamentoPendenteSnapshot,
+  lerLancamentoPendente,
+  reenviarLancamento,
+  registrarLancamento,
+  type LancamentoPendente,
+  type LancamentoRegistrado,
+} from "../services/lancamento-manual.service";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+const LIMITE_DESCRICAO = 500;
+const POR_VEZ = 30;
+const reais = (valor: number) => valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const campo =
+  "w-full min-w-0 rounded-xl border bg-white px-3 text-base outline-none focus:border-[color:var(--brand)] focus:ring-2 focus:ring-emerald-700/20 disabled:opacity-60";
+const primario =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[color:var(--brand)] px-5 text-sm font-semibold text-white disabled:opacity-50";
+const secundario =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[color:var(--border-soft)] bg-white px-4 text-sm font-semibold disabled:opacity-50";
 
-function formatCurrency(value: number) {
-  return `R$ ${value.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-  })}`;
+/** A validação de campo do servidor é técnica: o usuário recebe a orientação do que revisar. */
+function mensagemDaFalha(erro: unknown): string {
+  const ler = (alvo: unknown, chave: string): unknown => (typeof alvo === "object" && alvo !== null ? Reflect.get(alvo, chave) : undefined);
+  return Array.isArray(ler(ler(ler(erro, "response"), "data"), "message"))
+    ? "O lançamento não foi aceito. Revise o valor e a descrição. Nada foi registrado."
+    : operationalMessage(erro);
+}
+
+/** Altura realmente visível: o teclado do celular não cobre os botões. */
+function useAreaVisivel() {
+  const [area, setArea] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const visor = window.visualViewport;
+    if (!visor) return;
+    const medir = () => setArea(visor.scale === 1 ? { top: visor.offsetTop, height: visor.height } : null);
+    medir();
+    visor.addEventListener("resize", medir);
+    visor.addEventListener("scroll", medir);
+    return () => {
+      visor.removeEventListener("resize", medir);
+      visor.removeEventListener("scroll", medir);
+    };
+  }, []);
+  return area;
 }
 
 export function FinanceiroModal() {
-  const { open, closeModal, tipo } =
-    useFinanceiroModalStore();
+  const { open, closeModal, tipo } = useFinanceiroModalStore();
+  // Sair da tela encerra o modal: ele não reaparece sozinho em outra visita.
+  useEffect(() => () => useFinanceiroModalStore.getState().closeModal(), []);
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(<Conteudo key={tipo ?? "geral"} tipo={tipo} onClose={closeModal} />, document.body);
+}
 
-  const { fluxo } = useFluxoFinanceiro();
+type Executar = (acao: () => Promise<LancamentoRegistrado | null>, semRegistro?: () => void) => Promise<void>;
 
+function Conteudo({ tipo, onClose }: { tipo: "entrada" | "saida" | null; onClose: () => void }) {
+  const entrada = tipo === "entrada";
+  const { fluxo, loading, error, refetch } = useFluxoFinanceiro();
   const queryClient = useQueryClient();
-
+  const snapshot = useSyncExternalStore(assinarLancamento, lancamentoPendenteSnapshot, () => "");
+  const pendente = lerLancamentoPendente(snapshot);
+  const area = useAreaVisivel();
+  const id = useId();
+  const travado = useRef(false);
+  const corpoRef = useRef<HTMLDivElement>(null);
   const [valor, setValor] = useState("");
-
   const [descricao, setDescricao] = useState("");
-
-  const isEntrada = tipo === "entrada";
-
-  const isSaida = tipo === "saida";
-
-  const isGeral = !tipo;
-
-  // =========================================================
-  // MUTATION
-  // =========================================================
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      const numericValue = Number(
-        valor.replace(",", "."),
-      );
-
-      return api.post("/financeiro", {
-        tipo: isEntrada ? "ENTRADA" : "SAIDA",
-
-        valor: numericValue,
-
-        descricao,
-      });
-    },
-
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["financeiro-resumo"],
-        }),
-
-        queryClient.invalidateQueries({
-          queryKey: ["financeiro-fluxo"],
-        }),
-      ]);
-
-      setValor("");
-
-      setDescricao("");
-
-      closeModal();
-    },
+  const [tentou, setTentou] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [falha, setFalha] = useState("");
+  const [registrado, setRegistrado] = useState<LancamentoRegistrado | null>(null);
+  const [quantidade, setQuantidade] = useState(POR_VEZ);
+  const dialogRef = useModalFocus(true, () => {
+    if (!ocupado) onClose();
   });
 
-  // =========================================================
-  // FILTRO
-  // =========================================================
-  const dataFiltrada = useMemo(() => {
-    return fluxo?.filter((t) => {
-      if (isEntrada) return t.tipo === "ENTRADA";
-
-      if (isSaida) return t.tipo === "SAIDA";
-
-      return true;
-    });
-  }, [fluxo, isEntrada, isSaida]);
-
-  // =========================================================
-  // ESC
-  // =========================================================
   useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        closeModal();
-      }
-    }
-
-    if (open) {
-      window.addEventListener("keydown", handleKey);
-
-      document.body.style.overflow = "hidden";
-    }
-
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", handleKey);
-
-      document.body.style.overflow = "auto";
+      document.body.style.overflow = anterior;
     };
-  }, [open, closeModal]);
+  }, []);
 
-  // =========================================================
-  // SUBMIT
-  // =========================================================
-  async function handleSubmit() {
-    const numericValue = Number(
-      valor.replace(",", "."),
-    );
+  const lido = lerValorEmReais(valor);
+  const erroValor = "erro" in lido && (tentou || valor !== "") ? lido.erro : "";
+  const tamanho = descricao.trim().length;
+  const erroDescricao = tamanho > LIMITE_DESCRICAO ? `A descrição tem ${tamanho} caracteres. O limite é ${LIMITE_DESCRICAO}.` : "";
+  const movimentos = useMemo(
+    () => fluxo.filter((item) => !tipo || item.tipo === (entrada ? "ENTRADA" : "SAIDA")),
+    [fluxo, tipo, entrada],
+  );
 
-    if (!numericValue || numericValue <= 0) {
-      return;
+  const executar: Executar = async (acao, semRegistro) => {
+    if (travado.current) return;
+    travado.current = true;
+    setOcupado(true);
+    setFalha("");
+    try {
+      const resultado = await acao();
+      if (resultado) {
+        setRegistrado(resultado);
+        setValor("");
+        setDescricao("");
+        setTentou(false);
+        void atualizarAposPagamento(queryClient);
+      } else semRegistro?.();
+    } catch (erro: unknown) {
+      setFalha(mensagemDaFalha(erro));
+    } finally {
+      corpoRef.current?.scrollTo({ top: 0 });
+      travado.current = false;
+      setOcupado(false);
     }
+  };
 
-    await createMutation.mutateAsync();
+  function salvar(event: FormEvent) {
+    event.preventDefault();
+    setTentou(true);
+    if ("erro" in lido || erroDescricao || snapshot) return;
+    const texto = descricao.trim();
+    void executar(() => registrarLancamento({ tipo: entrada ? "ENTRADA" : "SAIDA", valor: lido.valor, ...(texto ? { descricao: texto } : {}) }));
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* ===================================================== */}
-          {/* BACKDROP */}
-          {/* ===================================================== */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={closeModal}
-            className="
-              fixed inset-0 z-[90]
+    <div style={area ? { top: area.top, height: area.height } : undefined}
+      className="fixed inset-x-0 top-0 z-[10000] flex h-[100dvh] items-end justify-center bg-black/50 sm:items-center sm:p-4">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
+        className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-[color:var(--surface-200)] outline-none sm:h-auto sm:max-h-full sm:rounded-2xl sm:shadow-xl">
+        <header className="flex shrink-0 items-center gap-2 border-b border-[color:var(--border-soft)] bg-white px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="min-w-0 flex-1">
+            <h2 id={id} className="text-base font-semibold leading-tight">
+              {tipo ? (entrada ? "Novo título a receber" : "Novo título a pagar") : "Movimentações de caixa"}
+            </h2>
+            <p className="text-xs text-[color:var(--muted)]">
+              {tipo ? `Cria um título pendente. Não registra ${entrada ? "recebimento" : "pagamento"} de dinheiro.` : "Entradas e saídas de dinheiro realizadas"}
+            </p>
+          </div>
+          <button type="button" aria-label="Fechar" disabled={ocupado} onClick={onClose}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-black/5 disabled:opacity-50">
+            <X size={20} aria-hidden="true" />
+          </button>
+        </header>
 
-              bg-black/45
+        <div ref={corpoRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
+          {pendente && !registrado && <Pendencia key={pendente.chave} pendente={pendente} ocupado={ocupado} executar={executar} />}
+          {falha && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 [overflow-wrap:anywhere]">{falha}</p>}
 
-            "
-          />
-
-          {/* ===================================================== */}
-          {/* MODAL */}
-          {/* ===================================================== */}
-          <motion.div
-            initial={{
-              opacity: 0,
-              y: 24,
-              scale: 0.98,
-            }}
-            animate={{
-              opacity: 1,
-              y: 0,
-              scale: 1,
-            }}
-            exit={{
-              opacity: 0,
-              y: 16,
-              scale: 0.98,
-            }}
-            transition={{
-              duration: 0.22,
-            }}
-            className="
-              fixed
-              z-[100]
-
-              left-1/2
-              top-1/2
-
-              -translate-x-1/2
-              -translate-y-1/2
-
-              w-[98%]
-
-              sm:w-[96%]
-
-              max-w-[980px]
-
-              max-h[95vh]
-
-              overflow-hidden
-
-              rounded-[20px]
-
-              sm:rounded-[26px]
-
-              border border-white/20
-
-              bg-[color:var(--surface-100)]
-
-              shadow-xl
-            "
-          >
-            {/* ================================================= */}
-            {/* BACKGROUND FX */}
-            {/* ================================================= */}
-            <div className="absolute inset-0 pointer-events-none">
-              {/* textura */}
-              <div className="absolute inset-0 opacity-[0.025] bg-[radial-gradient(circle,rgba(0,0,0,0.45)_1px,transparent_1px)] bg-[size:24px_24px]" />
-
-              {/* glow */}
-              <div
-                className={`
-                  absolute inset-0
-
-                  ${
-                    isEntrada
-                      ? "bg-[radial-gradient(circle_at_90%_0%,rgba(16,185,129,0.14),transparent_45%)]"
-                      : isSaida
-                        ? "bg-[radial-gradient(circle_at_90%_0%,rgba(239,68,68,0.14),transparent_45%)]"
-                        : "bg-[radial-gradient(circle_at_90%_0%,rgba(4,120,87,0.12),transparent_45%)]"
-                  }
-                `}
-              />
-            </div>
-
-            {/* ================================================= */}
-            {/* HEADER */}
-            {/* ================================================= */}
-            <div
-              className="
-                relative z-10
-
-                flex
-
-                flex-col
-
-                sm:flex-row
-
-                sm:items-start
-
-                justify-between
-
-                px-4
-
-                sm:px-5
-
-                py-4
-
-                gap-4
-
-                border-b border-[color:var(--border-soft)]
-              "
-            >
-              {/* LEFT */}
-              <div className="space-y-2">
-                {/* TOP */}
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`
-                      w-1 h-5 rounded-full
-
-                      ${
-                        isEntrada
-                          ? "bg-emerald-500"
-                          : isSaida
-                            ? "bg-red-500"
-                            : "bg-[color:var(--brand)]"
-                      }
-                    `}
-                  />
-
-                  <span className="text-[11px] uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">
-                    Financeiro
-                  </span>
-                </div>
-
-                {/* TITLE */}
-                <div className="space-y-1">
-                  <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[color:var(--foreground)]">
-                    {isEntrada && "Novo título a receber"}
-
-                    {isSaida && "Novo título a pagar"}
-
-                    {isGeral && "Painel financeiro"}
-                  </h2>
-
-                  <p className="text-[11px] text-[color:var(--muted)]">
-                    {isEntrada &&
-                      "Título pendente: não registra recebimento de dinheiro"}
-
-                    {isSaida &&
-                      "Título pendente: não registra pagamento de dinheiro"}
-
-                    {isGeral &&
-                      "Eventos de caixa realizados"}
+          {registrado ? (
+            <section role="status" className="space-y-1 rounded-2xl bg-white p-4 text-center">
+              <CheckCircle2 size={40} aria-hidden="true" className="mx-auto text-emerald-700" />
+              <p className="text-lg font-semibold">Título a {registrado.tipo === "ENTRADA" ? "receber" : "pagar"} registrado</p>
+              <p className="text-2xl font-bold tabular-nums">{reais(Number(registrado.valor))}</p>
+              {registrado.descricao && <p className="text-sm text-[color:var(--muted)] [overflow-wrap:anywhere]">{registrado.descricao}</p>}
+              <p className="text-sm text-[color:var(--muted)]">Está pendente nas contas a {registrado.tipo === "ENTRADA" ? "receber" : "pagar"}. O caixa não mudou.</p>
+            </section>
+          ) : (
+            tipo && (
+              <form id={`${id}-form`} noValidate onSubmit={salvar} className="space-y-3 rounded-2xl bg-white p-3 sm:p-4">
+                <div>
+                  <label htmlFor={`${id}-v`} className="block text-sm font-medium">Valor</label>
+                  <div className="relative mt-1">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[color:var(--muted)]">R$</span>
+                    <input id={`${id}-v`} inputMode="decimal" autoComplete="off" value={valor} disabled={ocupado} placeholder="0,00"
+                      aria-invalid={erroValor !== ""} aria-describedby={`${id}-va`} onChange={(e) => setValor(e.target.value)}
+                      className={`${campo} h-12 pl-10 tabular-nums ${erroValor ? "border-red-500" : "border-[color:var(--border-soft)]"}`} />
+                  </div>
+                  <p id={`${id}-va`} aria-live="polite" className={`mt-1 min-h-5 text-sm ${erroValor ? "text-red-700" : "text-[color:var(--muted)]"}`}>
+                    {erroValor || ("valor" in lido ? `Será registrado ${reais(lido.valor)}` : "Exemplo: 1.234,56")}
                   </p>
                 </div>
-              </div>
+                <div>
+                  <label htmlFor={`${id}-d`} className="block text-sm font-medium">Descrição</label>
+                  <textarea id={`${id}-d`} rows={2} value={descricao} disabled={ocupado} placeholder="Ex.: frete, ajuste, receita avulsa"
+                    aria-invalid={erroDescricao !== ""} aria-describedby={`${id}-da`} onChange={(e) => setDescricao(e.target.value)}
+                    className={`${campo} mt-1 py-2 ${erroDescricao ? "border-red-500" : "border-[color:var(--border-soft)]"}`} />
+                  <p id={`${id}-da`} aria-live="polite" className={`text-sm ${erroDescricao ? "text-red-700" : "text-[color:var(--muted)]"}`}>
+                    {erroDescricao || `${tamanho} de ${LIMITE_DESCRICAO} caracteres`}
+                  </p>
+                </div>
+              </form>
+            )
+          )}
 
-              {/* CLOSE */}
-              <button
-                onClick={closeModal}
-                className="
-                  flex items-center justify-center
-
-                  w-9 h-9
-                  rounded-xl
-
-                  border border-[color:var(--border-soft)]
-
-                  bg-[color:var(--surface-200)]
-
-                  text-[18px]
-                  text-[color:var(--muted)]
-
-                  transition-all duration-200
-
-                  hover:border-[color:var(--border-strong)]
-                  hover:bg-white
-                  hover:text-[color:var(--foreground)]
-                  hover:rotate-90
-                "
-              >
-                ✕
+          <section aria-label="Movimentações" className="rounded-2xl bg-white p-3 sm:p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-sm font-semibold">{tipo ? (entrada ? "Recebimentos realizados" : "Pagamentos realizados") : "Todas as movimentações"}</h3>
+              <span className="shrink-0 text-xs text-[color:var(--muted)]">{movimentos.length} {movimentos.length === 1 ? "registro" : "registros"}</span>
+            </div>
+            {loading && <p role="status" className="py-4 text-sm text-[color:var(--muted)]">Carregando movimentações…</p>}
+            {error && (
+              <p role="alert" className="py-2 text-sm text-red-800">
+                Não foi possível carregar as movimentações. <button type="button" className="min-h-11 font-semibold underline" onClick={() => void refetch()}>Tentar novamente</button>
+              </p>
+            )}
+            {!loading && !error && movimentos.length === 0 && <p className="py-4 text-center text-sm text-[color:var(--muted)]">Nenhuma movimentação encontrada.</p>}
+            <ul className="mt-1 divide-y divide-[color:var(--border-soft)]">
+              {movimentos.slice(0, quantidade).map((item) => {
+                const recebido = item.tipo === "ENTRADA";
+                const Icone = recebido ? ArrowDownLeft : ArrowUpRight;
+                return (
+                  <li key={item.id} className="flex min-w-0 items-center gap-3 py-2">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${recebido ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+                      <Icone size={18} aria-label={recebido ? "Entrada" : "Saída"} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium [overflow-wrap:anywhere]">{item.descricao || "Movimentação financeira"}</span>
+                      <span className="block text-xs text-[color:var(--muted)]">{new Date(item.pagoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span>
+                    </span>
+                    <strong className={`shrink-0 text-sm tabular-nums ${recebido ? "text-emerald-800" : "text-red-700"}`}>{reais(Number(item.valor))}</strong>
+                  </li>
+                );
+              })}
+            </ul>
+            {movimentos.length > quantidade && (
+              <button type="button" className={`${secundario} mt-2 w-full`} onClick={() => setQuantidade(quantidade + POR_VEZ)}>
+                Mostrar mais ({movimentos.length - quantidade} restantes)
               </button>
-            </div>
-
-            {/* ================================================= */}
-            {/* BODY */}
-            {/* ================================================= */}
-            <div className="relative z-10 p-4 sm:p-6 xl:p-7 space-y-5">
-              {/* ============================================= */}
-              {/* FORM */}
-              {/* ============================================= */}
-              {(isEntrada || isSaida) && (
-                <div
-                  className="
-                    grid 
-                    grid-cols-1
-                    xl:grid-cols-[1fr_1fr_auto]
-                    gap-4
-                  "
-                >
-                  {/* VALOR */}
-                  <div className="space-y-2">
-                    <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
-                      Valor
-                    </span>
-
-                    <div className="relative group">
-                      <span className="absolute left-4 top-[13px] text-[12px] text-[color:var(--muted)]">
-                        R$
-                      </span>
-
-                      <input
-                        value={valor}
-                        onChange={(e) =>
-                          setValor(e.target.value)
-                        }
-                        placeholder="0,00"
-                        className="
-                          w-full
-
-                          h-[48px]
-
-                          pl-10
-                          pr-4
-
-                          rounded-2xl
-
-                          border border-[color:var(--border-soft)]
-
-                          bg-[linear-gradient(135deg,#ffffff,#f8fafc)]
-
-                          text-[16px]
-                          md:text-[14px]
-
-                          text-[color:var(--foreground)]
-
-                          outline-none
-
-                          transition-all duration-200
-
-                          hover:border-[color:var(--border-strong)]
-                          hover:shadow-[0_6px_14px_rgba(0,0,0,0.04)]
-
-                          focus:border-[color:var(--brand)]
-                          focus:ring-4
-                          focus:ring-[rgba(4,120,87,0.12)]
-                        "
-                      />
-
-                      {/* glow */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition pointer-events-none">
-                        <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_85%_15%,rgba(4,120,87,0.10),transparent_60%)]" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* DESCRIÇÃO */}
-                  <div className="space-y-2">
-                    <span className="text-[11px] uppercase tracking-[0.18em] text-[color:var(--muted-soft)]">
-                      Descrição
-                    </span>
-
-                    <input
-                      value={descricao}
-                      onChange={(e) =>
-                        setDescricao(e.target.value)
-                      }
-                      placeholder="Ex: Frete, ajuste, receita..."
-                      className="
-                        w-full
-
-                        h-[42px]
-
-                        px-4
-
-                        rounded-[14px]
-
-                        border border-[color:var(--border-soft)]
-
-                        bg-[linear-gradient(135deg,#ffffff,#f8fafc)]
-
-                        text-[16px]
-
-                        md:text-[14px]
-
-                        outline-none
-
-                        transition-all duration-200
-
-                        hover:border-[color:var(--border-strong)]
-                        hover:shadow-[0_6px_14px_rgba(0,0,0,0.04)]
-
-                        focus:border-[color:var(--brand)]
-                        focus:ring-4
-                        focus:ring-[rgba(4,120,87,0.12)]
-                      "
-                    />
-                  </div>
-
-                  {/* BUTTON */}
-                  <div className="flex items-end">
-                    <button
-                      onClick={handleSubmit}
-                      disabled={
-                        createMutation.isPending
-                      }
-                      className={`
-                        w-full
-
-                        xl:w-auto
-
-                        h-[46px]
-
-                        xl:h-[42px]
-
-                        px-5
-
-                        rounded-[14px]
-
-                        text-[13px]
-                        font-medium
-                        text-white
-
-                        transition-all duration-200
-
-                        disabled:opacity-60
-                        disabled:cursor-not-allowed
-
-                        ${
-                          isEntrada
-                            ? `
-                              bg-emerald-600
-
-                              hover:bg-emerald-500
-
-                              shadow-[0_14px_28px_rgba(16,185,129,0.22)]
-                            `
-                            : `
-                              bg-red-500
-
-                              hover:bg-red-400
-
-                              shadow-[0_14px_28px_rgba(239,68,68,0.22)]
-                            `
-                        }
-                      `}
-                    >
-                      {createMutation.isPending
-                        ? "Salvando..."
-                        : "Salvar"}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* ============================================= */}
-              {/* LISTA */}
-              {/* ============================================= */}
-              <div className="space-y-3">
-                {/* HEADER */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="space-y-1">
-                    <h3 className="text-[15px] font-semibold tracking-tight">
-                      Movimentações
-                    </h3>
-
-                    <p className="text-[12px] text-[color:var(--muted)]">
-                      Histórico financeiro recente
-                    </p>
-                  </div>
-
-                  <div className="text-[11px] text-[color:var(--muted-soft)]">
-                    {dataFiltrada?.length ?? 0} registros
-                  </div>
-                </div>
-
-                {/* LIST */}
-                <div
-                  className="
-                    max-h-[300px]
-
-                    sm:max-h-[380px]
-                    
-                    overflow-auto
-
-                    space-y-2
-
-                    pr-1
-                  "
-                >
-                  {dataFiltrada?.map((item) => {
-                    const isItemEntrada =
-                      item.tipo === "ENTRADA";
-
-                    return (
-                      <motion.div
-                        key={item.id}
-                        whileHover={{ y: -1 }}
-                        className="
-                          group/item
-
-                          relative
-
-                          flex
-
-                          flex-col
-
-                          sm:flex-row
-
-                          sm:items-center
-
-                          justify-between
-
-                          px-4
-                          py-3
-
-                          gap-3
-
-                          rounded-2xl
-
-                          border border-[color:var(--border-soft)]
-
-                          bg-[linear-gradient(135deg,#ffffff,#f8fafc)]
-
-                          transition-all duration-200
-
-                          hover:border-[color:var(--border-strong)]
-                          hover:shadow-[0_10px_24px_rgba(0,0,0,0.06)]
-                        "
-                      >
-                        {/* glow */}
-                        <div className="absolute inset-0 opacity-0 group-hover/item:opacity-100 transition pointer-events-none">
-                          <div
-                            className={`
-                              absolute inset-0 rounded-2xl
-
-                              ${
-                                isItemEntrada
-                                  ? "bg-[radial-gradient(circle_at_85%_15%,rgba(16,185,129,0.10),transparent_60%)]"
-                                  : "bg-[radial-gradient(circle_at_85%_15%,rgba(239,68,68,0.10),transparent_60%)]"
-                              }
-                            `}
-                          />
-                        </div>
-
-                        {/* LEFT */}
-                        <div className="relative z-10 flex items-center gap-3">
-                          {/* ICON */}
-                          <div
-                            className={`
-                              flex items-center justify-center
-
-                              w-10 h-10
-                              rounded-2xl
-
-                              ${
-                                isItemEntrada
-                                  ? `
-                                    bg-emerald-100
-                                    text-emerald-600
-                                  `
-                                  : `
-                                    bg-red-100
-                                    text-red-500
-                                  `
-                              }
-                            `}
-                          >
-                            {isItemEntrada ? "↓" : "↑"}
-                          </div>
-
-                          {/* INFO */}
-                          <div className="space-y-0.5">
-                            <p className="text-[13px] font-medium text-[color:var(--foreground)]">
-                              {item.descricao ||
-                                "Movimentação financeira"}
-                            </p>
-
-                            <span className="text-[11px] text-[color:var(--muted-soft)]">
-                              {new Date(
-                                item.pagoEm,
-                              ).toLocaleString("pt-BR")}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* VALUE */}
-                        <div
-                          className={`
-                            relative z-10
-
-                            text-[16px]
-
-                            sm:text-[14px]
-
-                            font-semibold
-                            tracking-tight
-
-                            ${
-                              isItemEntrada
-                                ? "text-emerald-600"
-                                : "text-red-500"
-                            }
-                          `}
-                        >
-                          {formatCurrency(
-                            Number(item.valor),
-                          )}
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-
-                  {/* EMPTY */}
-                  {!dataFiltrada?.length && (
-                    <div
-                      className="
-                        flex flex-col items-center justify-center
-
-                        py-14
-
-                        text-center
-                        space-y-2
-                      "
-                    >
-                      <div
-                        className="
-                          flex items-center justify-center
-
-                          w-12 h-12
-                          rounded-2xl
-
-                          bg-[color:var(--surface-200)]
-
-                          text-[18px]
-                          text-[color:var(--muted-soft)]
-                        "
-                      >
-                        —
-                      </div>
-
-                      <div className="space-y-1">
-                        <p className="text-[13px] font-medium text-[color:var(--foreground)]">
-                          Nenhuma movimentação encontrada
-                        </p>
-
-                        <p className="text-[11px] text-[color:var(--muted)]">
-                          As movimentações financeiras aparecerão aqui
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            )}
+          </section>
+        </div>
+
+        {tipo && (
+          <footer className="grid shrink-0 grid-cols-2 gap-2 border-t border-[color:var(--border-soft)] bg-white px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end sm:px-4">
+            {registrado ? (
+              <>
+                <button type="button" className={secundario} onClick={() => setRegistrado(null)}>Novo lançamento</button>
+                <button type="button" className={primario} onClick={onClose}>Concluir</button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={secundario} disabled={ocupado} onClick={onClose}>Cancelar</button>
+                <button type="submit" form={`${id}-form`} className={primario} disabled={ocupado || snapshot !== ""}>
+                  {ocupado && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
+                  {ocupado ? "Aguarde…" : "Salvar título"}
+                </button>
+              </>
+            )}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Pendencia({ pendente, ocupado, executar }: { pendente: LancamentoPendente; ocupado: boolean; executar: Executar }) {
+  const { corpo, enviadoEm } = pendente;
+  const [naoLocalizado, setNaoLocalizado] = useState(false);
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const falta = Math.max(enviadoEm + ESPERA_DESCARTE_LANCAMENTO_MS - Date.now(), 0);
+    const relogio = window.setTimeout(() => setAgora(Date.now()), falta + 100);
+    return () => window.clearTimeout(relogio);
+  }, [enviadoEm]);
+  const podeDescartar = naoLocalizado && agora - enviadoEm >= ESPERA_DESCARTE_LANCAMENTO_MS;
+  const botao = "inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold disabled:opacity-50";
+  return (
+    <aside role="alert" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+      <p className="font-semibold">Lançamento com resultado não confirmado</p>
+      <p className="[overflow-wrap:anywhere]">
+        Título a {corpo.tipo === "ENTRADA" ? "receber" : "pagar"} · <strong className="tabular-nums">{reais(corpo.valor)}</strong>
+        {corpo.descricao ? ` · ${corpo.descricao}` : ""}
+      </p>
+      <p>
+        {naoLocalizado
+          ? "O servidor ainda não tem este lançamento. Enviar de novo é seguro: ele nunca é criado duas vezes."
+          : "A resposta não chegou. Confira o resultado antes de registrar outro."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={ocupado} className={`${botao} bg-amber-900 text-white`} onClick={() => void executar(conferirLancamento, () => setNaoLocalizado(true))}>
+          Conferir resultado
+        </button>
+        {naoLocalizado && (
+          <button type="button" disabled={ocupado} className={`${botao} border border-amber-300 bg-white`} onClick={() => void executar(reenviarLancamento)}>
+            Enviar o mesmo lançamento
+          </button>
+        )}
+        {podeDescartar && (
+          <button type="button" disabled={ocupado} className={`${botao} border border-amber-300 bg-white`} onClick={() => void executar(descartarLancamento)}>
+            Descartar envio
+          </button>
+        )}
+      </div>
+    </aside>
   );
 }
