@@ -70,6 +70,8 @@ export interface ItemEstorno {
   compraId: string | null;
   vendaId: string | null;
   documento: string;
+  pessoaId: string | null;
+  pessoaNome: string | null;
   valor: string;
   formaPagamento: string;
   pagoEm: string;
@@ -77,6 +79,7 @@ export interface ItemEstorno {
   pagoDepois: string;
   saldoAntes: string;
   saldoDepois: string;
+  saldoEncerrado: string;
   statusAntes: string;
   statusDepois: string;
 }

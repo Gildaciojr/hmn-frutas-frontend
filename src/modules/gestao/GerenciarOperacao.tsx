@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, PackageCheck, PackageX, PencilLine, Scale, Wallet } from "lucide-react";
 import { api } from "@/core/http/api";
+import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { operationalMessage } from "@/shared/utils/operational-message";
 import type { ExpectedVersion } from "@/shared/utils/operational-version";
@@ -318,7 +319,7 @@ export function GerenciarOperacao({
           {acao === "cancelar" && <li>{venda ? "A venda" : "A compra"} será cancelada e continuará no histórico, com numeração e valores originais preservados.</li>}
           <li>{efeitoEstoque}</li>
           <li>{efeitoSaldo}</li>
-          {recebido > 0 && <li>{brl(recebido)} já {venda ? "recebidos" : "pagos"} permanecem no caixa. Nenhum estorno, reembolso ou devolução é gerado.</li>}
+          {recebido > 0 && <li>{brl(recebido)} já {venda ? "recebidos" : "pagos"} permanecem registrados. Nenhum estorno, reembolso ou devolução é gerado; para desfazer um lançamento errado, use Cancelar {venda ? "recebimento" : "pagamento"} no histórico.</li>}
           <li className="break-words text-slate-600">Motivo: {motivo}</li>
         </ul>
         {erro && (
@@ -358,6 +359,18 @@ export function GerenciarOperacao({
         </p>
       )}
       {painelFinanceiro}
+      {permissoes.admin && (
+        <SecaoCancelamento
+          rotulo={venda ? "Recebimentos desta venda: cancelar um lançamento errado" : "Pagamentos desta compra: cancelar um lançamento errado"}
+          tipo={venda ? "ENTRADA" : "SAIDA"}
+          {...(venda ? { vendaId: id } : { compraId: id })}
+          semFiltros
+          aoFechar={() => void recarregar().then(setResumo, () => undefined)}
+        />
+      )}
+      <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+        <strong>Cancelar {venda ? "recebimento" : "pagamento"}</strong> desfaz um lançamento de dinheiro registrado errado. <strong>Cancelar {tipo}</strong> encerra a operação comercial e mantém {venda ? "os recebimentos" : "os pagamentos"}. <strong>Encerrar saldo</strong> dispensa o que falta, sem criar {venda ? "recebimento" : "pagamento"}.
+      </p>
       <fieldset className="space-y-2" disabled={busy}>
         <legend className="mb-1 text-sm font-semibold">O que você quer fazer?</legend>
         {onCorrigir && permissoes.corrigir && !cancelada && (

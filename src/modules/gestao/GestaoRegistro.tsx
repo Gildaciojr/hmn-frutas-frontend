@@ -439,17 +439,16 @@ export function OperacaoGestao({
   tipo,
   id,
   referencia,
-  cancelada = false,
   onCorrigir,
 }: {
   tipo: "compra" | "venda";
   id: string;
   referencia: string;
+  /** Mantido por compatibilidade com os chamadores; o resumo do servidor é a fonte da situação. */
   cancelada?: boolean;
   onCorrigir?: () => void;
 }) {
-  const admin = useAdmin(),
-    [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(false),
     entidade = tipo === "compra" ? "Compra" : "Venda";
   const q = useQuery({
     queryKey: ["gestao-resumo", tipo, id],
@@ -471,11 +470,9 @@ export function OperacaoGestao({
   return (
     <div className="flex flex-wrap gap-2">
       <HistoricoRegistro entidade={entidade} id={id} />
-      {(admin || (!cancelada && tipo === "venda")) && (
-        <button type="button" data-acao="cancelar" data-gerenciar={tipo} className={button} onClick={() => setOpen(true)}>
-          Gerenciar {tipo}
-        </button>
-      )}
+      <button type="button" data-acao="cancelar" data-gerenciar={tipo} className={button} onClick={() => setOpen(true)}>
+        Gerenciar {tipo}
+      </button>
       {open &&
         (q.isPending ? (
           <Modal titulo={`Gerenciar ${tipo}`} onClose={() => setOpen(false)}>

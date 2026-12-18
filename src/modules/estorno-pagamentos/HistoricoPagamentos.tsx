@@ -52,6 +52,8 @@ interface Props {
   /** Sem busca, período e situação (listas curtas, por título ou carga). */
   semFiltros?: boolean;
   titulo?: string;
+  /** Chamado ao fechar a confirmação de um cancelamento (para telas que mostram saldos próprios). */
+  aoFechar?: () => void;
 }
 
 function Linha({
@@ -194,7 +196,7 @@ export function HistoricoPagamentos(props: Props) {
   const selecionados = itens.filter((item) => selecao.includes(item.id) && !item.estorno && !item.impedimento);
   const primeiroSelecionado = selecionados[0];
   const incompativel = (item: PagamentoHistorico) =>
-    primeiroSelecionado !== undefined && (item.tipo !== primeiroSelecionado.tipo || item.contraparte?.id !== primeiroSelecionado.contraparte?.id);
+    primeiroSelecionado !== undefined && item.tipo !== primeiroSelecionado.tipo;
   const alternar = (id: string) => setSelecao((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
   const totalSelecionado = selecionados.reduce((soma, item) => soma + item.valor, 0);
   const totalPaginas = dados.data ? Math.max(1, Math.ceil(dados.data.total / dados.data.limite)) : 1;
@@ -364,6 +366,7 @@ export function HistoricoPagamentos(props: Props) {
           onClose={() => {
             setAlvo(null);
             setSelecao([]);
+            props.aoFechar?.();
           }}
         />
       )}

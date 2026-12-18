@@ -45,7 +45,7 @@ function Itens({ resumo, tipo }: { resumo: ResumoEstorno; tipo: TipoPagamento })
       {resumo.itens.map((item) => (
         <li key={item.pagamentoId} className="rounded-xl border border-[color:var(--border-soft)] p-3">
           <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">
-            <span className="break-words">{item.documento}</span>
+            <span className="break-words">{item.pessoaNome && resumo.itens.some((outro) => outro.pessoaId !== item.pessoaId) ? `${item.pessoaNome} · ` : ""}{item.documento}</span>
             <span className="tabular-nums">{reais(item.valor)}</span>
           </p>
           <dl className="mt-1 divide-y divide-[color:var(--border-soft)]">
@@ -53,6 +53,11 @@ function Itens({ resumo, tipo }: { resumo: ResumoEstorno; tipo: TipoPagamento })
             <Mudanca rotulo="Saldo pendente" antes={reais(item.saldoAntes)} depois={reais(item.saldoDepois)} />
             <Mudanca rotulo="Situação" antes={situacao(item.statusAntes)} depois={situacao(item.statusDepois)} />
           </dl>
+          {Number(item.saldoEncerrado) > 0 && (
+            <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+              Esta operação teve {reais(item.saldoEncerrado)} de saldo encerrado sem caixa. Esse valor continua encerrado; só o que {recebimento ? "foi recebido" : "foi pago"} neste lançamento volta a ficar em aberto.
+            </p>
+          )}
         </li>
       ))}
     </ul>
