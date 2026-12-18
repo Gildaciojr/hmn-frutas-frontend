@@ -17,6 +17,8 @@ export interface SearchCompraParams {
 
   status?: string;
 
+  visao?: import("@/modules/arquivo-operacao/arquivo-operacao.service").VisaoOperacao;
+
   dataInicio?: string;
 
   dataFim?: string;

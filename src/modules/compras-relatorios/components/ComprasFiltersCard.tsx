@@ -2,6 +2,7 @@
 
 import ui from "@/ui/operational/operational.module.css";
 import { ReportPeriod } from "@/ui/operational/ReportPeriod";
+import { OPCOES_VISAO, rotuloVisao, type VisaoOperacao } from "@/modules/arquivo-operacao/arquivo-operacao.service";
 import { useState } from "react";
 import {
   getPeriodPreset,
@@ -46,6 +47,7 @@ export function ComprasFiltersCard({
   const [numeroFolha, setNumeroFolha] = useState<string>("");
 
   const [status, setStatus] = useState<string>("");
+  const [visao, setVisao] = useState<VisaoOperacao | undefined>(undefined);
 
   const [dataInicio, setDataInicio] = useState<string>("");
 
@@ -68,6 +70,7 @@ export function ComprasFiltersCard({
       setPlaca("");
       setNumeroFolha("");
       setStatus("");
+      setVisao(undefined);
       setPeriodError(null);
       setCustomVisible(false);
       setPreset(externalPeriod.preset);
@@ -96,6 +99,8 @@ export function ComprasFiltersCard({
 
       status: status || undefined,
 
+      ...(visao ? { visao } : {}),
+
       dataInicio: dataInicio || undefined,
 
       dataFim: dataFim || undefined,
@@ -116,6 +121,8 @@ export function ComprasFiltersCard({
 
     setStatus("");
 
+    setVisao(undefined);
+
     setDataInicio("");
 
     setDataFim("");
@@ -131,6 +138,7 @@ export function ComprasFiltersCard({
     placa && "Placa: " + placa,
     numeroFolha && "Folha: " + numeroFolha,
     status && "Status: " + status,
+    visao && "Exibir: " + rotuloVisao(visao),
     dataInicio && "De: " + dataInicio.split("-").reverse().join("/"),
     dataFim && "Até: " + dataFim.split("-").reverse().join("/"),
   ].filter(Boolean);
@@ -321,6 +329,24 @@ export function ComprasFiltersCard({
           </div>
         </div>
       )}
+      <div className="max-w-xs min-w-0">
+        <label htmlFor="compras-report-visao" className="label-base">
+          Exibir operações
+        </label>
+        <select
+          id="compras-report-visao"
+          className={"input-base w-full min-w-0 text-[16px] md:text-[13px]"}
+          value={visao ?? ""}
+          onChange={(e) => setVisao((e.target.value || undefined) as VisaoOperacao | undefined)}
+        >
+          <option value="">Ativas (padrão)</option>
+          {OPCOES_VISAO.filter((o) => o.valor !== "ATIVAS").map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.rotulo}
+            </option>
+          ))}
+        </select>
+      </div>
     </section>
   );
 }

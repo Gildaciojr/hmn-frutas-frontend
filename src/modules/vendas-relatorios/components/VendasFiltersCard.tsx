@@ -1,5 +1,6 @@
 "use client";
 import ui from "@/ui/operational/operational.module.css";
+import { OPCOES_VISAO, rotuloVisao, type VisaoOperacao } from "@/modules/arquivo-operacao/arquivo-operacao.service";
 import { ReportPeriod } from "@/ui/operational/ReportPeriod";
 import { useState } from "react";
 import {
@@ -155,6 +156,7 @@ export function VendasFiltersCard({
             filters.numeroPedido && "Pedido: " + filters.numeroPedido,
             filters.numeroRomaneio && "Romaneio: " + filters.numeroRomaneio,
             filters.status && "Status: " + filters.status,
+            filters.visao && "Exibir: " + rotuloVisao(filters.visao),
             filters.statusPagamento && "Pagamento: " + filters.statusPagamento,
             filters.dataInicio &&
               "De: " + filters.dataInicio.split("-").reverse().join("/"),
@@ -165,6 +167,24 @@ export function VendasFiltersCard({
             .join(" · ")}
         </p>
       )}
+      <div className="max-w-xs min-w-0">
+        <label htmlFor="vendas-report-visao" className="label-base">
+          Exibir operações
+        </label>
+        <select
+          id="vendas-report-visao"
+          className={inputClass}
+          value={filters.visao ?? ""}
+          onChange={(e) => setFilters((current) => ({ ...current, visao: (e.target.value || undefined) as VisaoOperacao | undefined }))}
+        >
+          <option value="">Ativas (padrão)</option>
+          {OPCOES_VISAO.filter((o) => o.valor !== "ATIVAS").map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.rotulo}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className={ui.filterActions}>
         <button
           type="button"

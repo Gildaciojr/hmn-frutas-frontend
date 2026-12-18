@@ -13,6 +13,7 @@ export interface SearchVendaParams {
   numeroPedido?: string;
   numeroRomaneio?: string;
   status?: StatusVendaRelatorio;
+  visao?: import("@/modules/arquivo-operacao/arquivo-operacao.service").VisaoOperacao;
   statusPagamento?: StatusPagamentoRelatorio;
   incluirSaldoEmAberto?: boolean;
   dataInicio?: string;
