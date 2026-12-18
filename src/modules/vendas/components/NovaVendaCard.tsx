@@ -34,7 +34,9 @@ import { useClienteStore } from "@/modules/clientes/store/useClienteStore";
 import { useVendaMutations } from "../hooks/useVendas";
 import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 
-import type { CreateVendaPayload, Venda } from "../services/vendas.service";
+import { getVenda, type CreateVendaPayload, type Venda } from "../services/vendas.service";
+import { reconciliar, type ConflitoCampo } from "@/shared/utils/reconcile";
+import { ConflitoCampos, formatarConflito } from "@/shared/components/ConflitoCampos";
 
 const VENDA_STEPS = [
   { label: "Cliente" },
@@ -82,6 +84,13 @@ interface ApiResponse<T> {
   success: boolean;
   data: T;
 }
+
+const ROTULOS_VENDA = {
+  numeroPedido: "Nº do pedido", numeroRomaneio: "Nº do romaneio", dataVenda: "Data da venda", localEntrega: "Local de entrega", cidade: "Cidade",
+  produto: "Produto", qualidade: "Qualidade", motoristaNome: "Motorista", motoristaTelefone: "Telefone do motorista", telefone: "Telefone",
+  placa: "Placa", modeloCaminhao: "Modelo do caminhão", pesoBruto: "Peso bruto", pesoDesconto: "Peso descontado", quantidadeFrutas: "Quantidade de frutas",
+  precoMelanciaInput: "Preço por kg", modalidade: "Modalidade", freteTotalInput: "Frete", icmsInput: "ICMS/Outros", observacoes: "Observações",
+};
 
 interface NovaVendaCardProps {
   mode?: "create" | "edit";
@@ -253,6 +262,55 @@ export function NovaVendaCard({
 
   const buscaOrigemRequestRef = useRef(0);
 
+  type CamposVenda = {
+    numeroPedido: string; numeroRomaneio: string; dataVenda: string; localEntrega: string; cidade: string; produto: string; qualidade: string;
+    motoristaNome: string; motoristaTelefone: string; telefone: string; placa: string; modeloCaminhao: typeof modeloCaminhao;
+    pesoBruto: string; pesoDesconto: string; quantidadeFrutas: string; precoMelanciaInput: string; modalidade: ModalidadeVenda;
+    freteTotalInput: string; icmsInput: string; observacoes: string;
+  };
+  const camposDaVenda = (v: Venda): CamposVenda => ({
+    numeroPedido: v.numeroPedido ?? "", numeroRomaneio: v.numeroRomaneio ?? "",
+    dataVenda: v.dataVenda ? v.dataVenda.slice(0, 10) : getBusinessTodayYmd(),
+    localEntrega: v.localEntrega ?? "", cidade: v.cidade ?? "", produto: v.produto ?? "MELANCIA", qualidade: v.qualidade ?? "MANCHESTER",
+    motoristaNome: v.motoristaNome ?? "", motoristaTelefone: v.motoristaTelefone ?? "", telefone: v.telefone ?? "",
+    placa: v.placa ? normalizarPlaca(v.placa) : "", modeloCaminhao: v.modeloCaminhao ?? "",
+    pesoBruto: apiDecimalToInput(v.pesoBruto), pesoDesconto: apiDecimalToInput(v.pesoDesconto),
+    quantidadeFrutas: String(Math.trunc(Number(v.quantidadeFrutas ?? 0))),
+    precoMelanciaInput: String(Math.round(Number(v.precoMelancia ?? 0) * 100)), modalidade: modalidadeOuPadrao(v.modalidadeVenda),
+    freteTotalInput: String(Math.round(Number(v.freteTotal ?? 0) * 100)), icmsInput: String(Math.round(Number(v.icmsOutros ?? 0) * 100)),
+    observacoes: v.observacoes ?? "",
+  });
+  const camposLocais = (): CamposVenda => ({
+    numeroPedido, numeroRomaneio, dataVenda, localEntrega, cidade, produto, qualidade, motoristaNome, motoristaTelefone, telefone, placa,
+    modeloCaminhao, pesoBruto, pesoDesconto, quantidadeFrutas, precoMelanciaInput, modalidade, freteTotalInput, icmsInput, observacoes,
+  });
+  const aplicarCampo = <K extends keyof CamposVenda>(campo: K, valor: CamposVenda[K]) => {
+    const setters: { [C in keyof CamposVenda]: (v: CamposVenda[C]) => void } = {
+      numeroPedido: setNumeroPedido, numeroRomaneio: setNumeroRomaneio, dataVenda: setDataVenda, localEntrega: setLocalEntrega, cidade: setCidade,
+      produto: setProduto, qualidade: setQualidade, motoristaNome: setMotoristaNome, motoristaTelefone: setMotoristaTelefone, telefone: setTelefone,
+      placa: setPlaca, modeloCaminhao: setModeloCaminhao, pesoBruto: setPesoBruto, pesoDesconto: setPesoDesconto, quantidadeFrutas: setQuantidadeFrutas,
+      precoMelanciaInput: setPrecoMelanciaInput, modalidade: setModalidade, freteTotalInput: setFreteTotalInput, icmsInput: setIcmsInput, observacoes: setObservacoes,
+    };
+    setters[campo](valor);
+  };
+  const baseVendaRef = useRef<CamposVenda | null>(null);
+  const atualVendaRef = useRef<CamposVenda | null>(null);
+  const [conflitosVenda, setConflitosVenda] = useState<ConflitoCampo<CamposVenda>[]>([]);
+  const reconciliarComRegistroAtual = async () => {
+    if (!venda || !baseVendaRef.current) return;
+    try {
+      const registro = await getVenda(venda.id);
+      const fresh = camposDaVenda(registro);
+      const resultado = reconciliar(baseVendaRef.current, camposLocais(), fresh);
+      (Object.keys(resultado.mesclado) as (keyof CamposVenda)[]).forEach((campo) => aplicarCampo(campo, resultado.mesclado[campo]));
+      atualVendaRef.current = fresh;
+      baseVendaRef.current = fresh;
+      setConflitosVenda(resultado.conflitos);
+    } catch {
+      setError("Não foi possível atualizar o formulário com os dados atuais. Feche e reabra a edição para recarregar.");
+    }
+  };
+
   useEffect(() => {
     if (!isEditMode || !venda) {
       hydratedVendaIdRef.current = null;
@@ -264,6 +322,7 @@ export function NovaVendaCard({
     }
 
     hydratedVendaIdRef.current = venda.id;
+    baseVendaRef.current = camposDaVenda(venda);
     setVersion(expectedVersion(venda));
     setConfirmacaoComercial(undefined);
     setValorNegociadoInput("");
@@ -1178,7 +1237,9 @@ export function NovaVendaCard({
         {!isEditMode && <PendingCreation resource="/vendas" />}
         {originLoading && <p role="status" className="text-sm text-emerald-800">Conferindo carga e disponibilidade…</p>}
         {selectedOrigin && <div className="my-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950"><p className="font-semibold">Origem: folha {selectedOrigin.numeroFolha ?? 'sem número'} · {selectedOrigin.placa}</p><p className="mt-1 break-words text-xs">Saldo nominal: {formatWeightBR(selectedOrigin.saldoNominalExatoKg ?? '0')} kg · Estoque global: {formatWeightBR(selectedOrigin.estoqueGlobalDisponivelExatoKg ?? '0')} kg · Máximo consultado: {formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg ?? '0')} kg</p><p className="mt-1 text-xs">Informe o peso desta venda parcial. O saldo consultado não é uma reserva.</p></div>}
-        {conflict && venda && <OperationReview resource={`/vendas/${venda.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setConfirmacaoComercial(undefined); }} />}
+        {conflict && venda && <OperationReview resource={`/vendas/${venda.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setConfirmacaoComercial(undefined); void reconciliarComRegistroAtual(); }} />}
+        <ConflitoCampos<CamposVenda> conflitos={conflitosVenda} rotulos={ROTULOS_VENDA} formatar={(campo, valor) => formatarConflito(campo, valor, ["precoMelanciaInput", "freteTotalInput", "icmsInput"])}
+          onResolver={(campo, escolha) => { if (escolha === "servidor" && atualVendaRef.current) { aplicarCampo(campo, atualVendaRef.current[campo]); setConfirmacaoComercial(undefined); } setConflitosVenda((lista) => lista.filter((c) => c.campo !== campo)); }} />
       </div>
       {/* ================================================= */}
       {/* CAMADA VISUAL */}
@@ -5034,6 +5095,7 @@ export function NovaVendaCard({
             }}
             disabled={
               saving ||
+              conflitosVenda.length > 0 ||
               !cliente ||
               !pesoBrutoNumber ||
               !precoMelancia ||
@@ -5391,6 +5453,7 @@ export function NovaVendaCard({
               void handleSubmit("NORMAL");
             }} disabled={
               saving ||
+              conflitosVenda.length > 0 ||
               !cliente ||
               !pesoBrutoNumber ||
               !precoMelancia ||

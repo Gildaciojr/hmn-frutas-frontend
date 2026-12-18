@@ -2,12 +2,14 @@
 import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { expectedVersion, type OperationalSnapshot } from "@/shared/utils/operational-version";
 import { OperationReview } from "@/shared/components/OperationReview";
 import { apiDecimalToInput } from "@/shared/utils/decimal-input";
 import { purchaseCommercialRevision } from "@/shared/utils/commercial-revision";
 import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
+import { reconciliar, type ConflitoCampo } from "@/shared/utils/reconcile";
+import { ConflitoCampos, formatarConflito } from "@/shared/components/ConflitoCampos";
 
 import { isResultUncertain, isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
 import { AnimatePresence, motion } from "framer-motion";
@@ -89,19 +91,14 @@ function toFormValues(compra: Compra): CompraFormValues {
     };
 }
 
-function assignValue<K extends keyof CompraFormValues>(target: CompraFormValues, key: K, value: CompraFormValues[K]): void {
-  target[key] = value;
-}
+const CAMPOS_CENTAVOS_COMPRA: readonly string[] = ["precoKg", "despesas", "icmsOutros", "valorTotalManual"];
 
-/** Mantém o que o operador editou; o restante acompanha o registro atual. */
-function mergeUntouched(current: CompraFormValues, original: CompraFormValues, fresh: CompraFormValues): CompraFormValues {
-  const next: CompraFormValues = { ...current };
-  (Object.keys(fresh) as (keyof CompraFormValues)[]).forEach((key) => {
-    if (current[key] === original[key]) assignValue(next, key, fresh[key]);
-  });
-  next.confirmacaoComercial = undefined;
-  return next;
-}
+const ROTULOS_CONFLITO: Partial<Record<keyof CompraFormValues, string>> = {
+  fornecedorId: "Fornecedor", fazendaFornecedorId: "Fazenda", dataCompra: "Data da compra", vencimento: "Vencimento", numeroFolha: "Nº da folha",
+  placa: "Placa", motoristaNome: "Motorista", kgBruto: "KG bruto", quantidadeFrutas: "Quantidade de frutas", tipoDesconto: "Tipo de desconto",
+  descontoPercentualAplicado: "Desconto %", descontoKgManual: "Desconto KG", precoKg: "Preço por kg", despesas: "Despesas",
+  icmsOutros: "ICMS/Outros", observacoes: "Observações", modeloCaminhao: "Modelo do caminhão", qualidadeFruta: "Qualidade",
+};
 
 export function CompraEditModal({ compraId, open, onClose }: Props) {
   ////////////////////////////////////////////////////////////
@@ -284,9 +281,13 @@ function CompraEditFormState({
   const queryClient = useQueryClient();
   const [version, setVersion] = useState(() => expectedVersion(snapshot));
   const [conflict, setConflict] = useState(false);
+  const [conflitos, setConflitos] = useState<ConflitoCampo<CompraFormValues>[]>([]);
+  const [atual, setAtual] = useState<CompraFormValues | null>(null);
   const [confirmaPagamentos, setConfirmaPagamentos] = useState(false);
   const pagoNaCompra = (snapshot.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0);
   const [values, setValues] = useState<CompraFormValues>(initialValues);
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
 
@@ -302,19 +303,24 @@ function CompraEditFormState({
     <>
     {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => {
       setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined }));
-      // Mescla: campos que o operador não editou passam a refletir o registro atual (nada de outro operador é sobrescrito).
-      void queryClient.fetchQuery({ queryKey: ["compra", snapshot.id], queryFn: () => getCompra(snapshot.id), staleTime: 0 }).then((atual) => {
-        const fresh = toFormValues(atual);
-        setValues((current) => mergeUntouched(current, originalValues, fresh));
+      // Mescla de três estados (base, rascunho, registro atual); conflitos são decididos pelo operador.
+      void queryClient.fetchQuery({ queryKey: ["compra", snapshot.id], queryFn: () => getCompra(snapshot.id), staleTime: 0 }).then((registro) => {
+        const fresh = toFormValues(registro);
+        const resultado = reconciliar(originalValues, valuesRef.current, fresh);
+        setValues({ ...resultado.mesclado, confirmacaoComercial: undefined });
+        setConflitos(resultado.conflitos);
+        setAtual(fresh);
         setOriginalValues(fresh);
       }).catch(() => setSubmitError("Não foi possível atualizar o formulário com os dados atuais. Feche e reabra a edição para recarregar."));
     }} />}
+    <ConflitoCampos<CompraFormValues> conflitos={conflitos} rotulos={ROTULOS_CONFLITO} formatar={(campo, valor) => formatarConflito(campo, valor, CAMPOS_CENTAVOS_COMPRA)}
+      onResolver={(campo, escolha) => { if (escolha === "servidor" && atual) setValues((current) => ({ ...current, [campo]: atual[campo], confirmacaoComercial: undefined })); setConflitos((lista) => lista.filter((c) => c.campo !== campo)); }} />
     <AvisoPagamentosEdicao tipo="compra" pago={pagoNaCompra} confirmado={confirmaPagamentos} onChange={setConfirmaPagamentos} />
     <CompraForm
       mode="edit"
       originalValues={originalValues}
       values={values}
-      loading={updating}
+      loading={updating || conflitos.length > 0}
       submitLabel="Salvar alterações"
       motivo={motivo}
       onMotivoChange={setMotivo}
