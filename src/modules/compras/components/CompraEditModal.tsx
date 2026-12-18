@@ -4,7 +4,7 @@ import type { OperacaoComRomaneio } from "@/shared/components/RomaneioDaOperacao
 import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { expectedVersion, type OperationalSnapshot } from "@/shared/utils/operational-version";
 import { OperationReview } from "@/shared/components/OperationReview";
 import { apiDecimalToInput } from "@/shared/utils/decimal-input";
@@ -321,7 +321,9 @@ function CompraEditFormState({
   const pagoNaCompra = (snapshot.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0);
   const [values, setValues] = useState<CompraFormValues>(initialValues);
   const valuesRef = useRef(values);
-  valuesRef.current = values;
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
 
