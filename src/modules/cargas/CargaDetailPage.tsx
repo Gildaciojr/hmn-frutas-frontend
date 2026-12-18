@@ -28,6 +28,7 @@ import { SkeletonRows } from "@/shared/components/Skeleton";
 import { PerdaModal } from "./PerdaModal";
 import { saleBlockReason } from "./CargasCompactList";
 import { PerdasList } from "./PerdasList";
+import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 export function CargaDetailPage() {
   const { compraId } = useParams<{ compraId: string }>(),
     token = useAuthStore((s) => s.token),
@@ -349,13 +350,14 @@ export function CargaDetailPage() {
                   <h2 className="text-lg font-semibold">
                     Pagamentos registrados
                   </h2>
+                  <SecaoCancelamento rotulo="Cancelar pagamentos e recebimentos desta carga" cargaId={compraId} semFiltros />
                   {d.pagamentos.items.map((p) => (
                     <article
                       key={p.id}
                       className="rounded-xl border border-[color:var(--border-soft)] bg-white p-4"
                     >
                       <p className="font-semibold tabular-nums">
-                        {money(p.valor)} · {enumLabel(p.formaPagamento)}
+                        {money(p.valor)} · {Number(p.valor) < 0 ? "Estorno" : enumLabel(p.formaPagamento)}
                       </p>
                       <p className="mt-1 text-xs text-[color:var(--muted)]">
                         {new Date(p.pagoEm).toLocaleString("pt-BR")}

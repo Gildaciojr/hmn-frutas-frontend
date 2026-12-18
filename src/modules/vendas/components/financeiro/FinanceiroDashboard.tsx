@@ -1,6 +1,6 @@
 "use client";
 
-import { ShoppingCart,Truck,ArrowLeftRight,FileText,Wallet,type LucideIcon } from "lucide-react";
+import { ShoppingCart,Truck,ArrowLeftRight,FileText,History,Wallet,type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState } from "react";
 
@@ -14,15 +14,19 @@ import { CaixaPeriodoChart } from "./CaixaPeriodoChart";
 import { FinanceiroComprasTable } from "./FinanceiroComprasTable";
 import { RelatorioProducao } from "./RelatorioProducao";
 import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
+import { useAdmin } from "@/modules/gestao/gestao-base";
+import { HistoricoPagamentos } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 
-type FinanceiroTab = "vendas" | "compras" | "fluxo" | "producao";
+type FinanceiroTab = "vendas" | "compras" | "fluxo" | "pagamentos" | "producao";
 
-const FINANCEIRO_TABS:readonly {id:FinanceiroTab;label:string;icon:LucideIcon}[]=[{id:"vendas",label:"A receber",icon:ShoppingCart},{id:"compras",label:"A pagar",icon:Truck},{id:"fluxo",label:"Caixa realizado",icon:ArrowLeftRight},{id:"producao",label:"Produção",icon:FileText}];
+const FINANCEIRO_TABS:readonly {id:FinanceiroTab;label:string;icon:LucideIcon}[]=[{id:"vendas",label:"A receber",icon:ShoppingCart},{id:"compras",label:"A pagar",icon:Truck},{id:"fluxo",label:"Caixa realizado",icon:ArrowLeftRight},{id:"pagamentos",label:"Histórico de pagamentos",icon:History},{id:"producao",label:"Produção",icon:FileText}];
 
 export function FinanceiroDashboard() {
   const [tab, setTab] = useState<FinanceiroTab>("vendas");
 
   const { openModal } = useFinanceiroModalStore();
+  const admin = useAdmin();
+  const abas = FINANCEIRO_TABS.filter((item) => item.id !== "pagamentos" || admin);
 
   return (
     <>
@@ -91,7 +95,7 @@ export function FinanceiroDashboard() {
           {/* ================= TABS ================= */}
           <div className="px-3 py-2">
             <div className="flex items-center gap-1 relative overflow-x-auto overscroll-x-contain snap-x rounded-[var(--radius-md)] bg-[color:var(--surface-200)] p-1">
-              {FINANCEIRO_TABS.map((item) => {
+              {abas.map((item) => {
                 const active = tab === item.id;
 
                 return (
@@ -144,6 +148,7 @@ export function FinanceiroDashboard() {
                   {tab === "vendas" && "Contas a receber"}
                   {tab === "compras" && "Contas a pagar"}
                   {tab === "fluxo" && "Caixa realizado"}
+                  {tab === "pagamentos" && "Histórico de pagamentos"}
                   {tab === "producao" && "Relatório de Produção"}
                 </h3>
 
@@ -151,6 +156,7 @@ export function FinanceiroDashboard() {
                   {tab === "vendas" && "Vendas e recebimentos"}
                   {tab === "compras" && "Compras e pagamentos"}
                   {tab === "fluxo" && "Recebimentos e pagamentos realizados"}
+                  {tab === "pagamentos" && "Localize um pagamento ou recebimento e cancele o que foi lançado por engano"}
                   {tab === "producao" && "Produção operacional por usuário"}
                 </p>
               </div>
@@ -189,6 +195,16 @@ export function FinanceiroDashboard() {
                     <CaixaPeriodoChart />
                     <AdminOperacoesResumo />
                   </div>
+                </motion.div>
+              )}
+
+              {tab === "pagamentos" && admin && (
+                <motion.div
+                  key="pagamentos"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  <HistoricoPagamentos alternarTipo />
                 </motion.div>
               )}
 

@@ -12,6 +12,9 @@ import { reais } from "@/modules/acordos/acordos";
 import { getClientesHistoricos } from "@/modules/clientes/services/clientes.service";
 import { getFornecedoresHistoricos } from "@/modules/fornecedores/services/fornecedores.service";
 import { AcoesPagamento } from "./PagamentoCargasModal";
+import { useAdmin } from "@/modules/gestao/gestao-base";
+import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
+
 import { PagamentoPanel } from "./PagamentoPanel";
 import {
   FILTROS_VAZIOS,
@@ -41,6 +44,7 @@ export function RegistroPagamentosPage() {
   const [dirty, setDirty] = useState(false);
   const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
   const receber = modo === "RECEBER";
+  const admin = useAdmin();
 
   const abertos = useQuery({
     queryKey: ["registro-pagamentos", "abertos", modo],
@@ -218,6 +222,16 @@ export function RegistroPagamentosPage() {
             </div>
           )}
         </div>
+
+        {admin && (
+          <div className="mt-4">
+            <SecaoCancelamento
+              key={modo}
+              rotulo={receber ? "Cancelar um recebimento já registrado" : "Cancelar um pagamento já registrado"}
+              tipo={receber ? "ENTRADA" : "SAIDA"}
+            />
+          </div>
+        )}
       </div>
     </AppLayout>
   );

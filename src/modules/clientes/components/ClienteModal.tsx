@@ -21,6 +21,7 @@ import { ClienteFinanceiroModal } from "./ClienteFinanceiroModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 import { DocumentError } from "@/shared/services/document.service";
 import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
+import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import {
   getClienteHistorico,
@@ -447,6 +448,7 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                             {cliente && totalPendentes > 0 && (
                               <AcoesPagamento modos={["RECEBER"]} pessoa={cliente} rotulo="Escolher cargas para receber" />
                             )}
+                            {cliente && <SecaoCancelamento rotulo="Cancelar recebimentos registrados" tipo="ENTRADA" contraparteId={cliente.id} />}
                             {/* ================================================= */}
                             {/* KPI SUPERIOR */}
                             {/* ================================================= */}
@@ -1180,7 +1182,7 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                                                 >
                                                   <div className="space-y-0.5">
                                                     <p className="text-[11px] font-medium text-emerald-700">
-                                                      {enumLabel(pagamento.formaPagamento)}
+                                                      {parseDecimal(pagamento.valor) < 0 ? "Estorno" : enumLabel(pagamento.formaPagamento)}
                                                     </p>
 
                                                     <p className="text-[11px] text-[color:var(--muted-soft)]">

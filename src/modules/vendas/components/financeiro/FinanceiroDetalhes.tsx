@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { getPagamentosTransacao } from "../../services/financeiro.service";
+import { useAdmin } from "@/modules/gestao/gestao-base";
+import { HistoricoPagamentos } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { SITUACAO_META, type Situacao, type TituloFinanceiro } from "./finance-list";
 
 /** Somente exibição: valores, saldos e pagamentos exatamente como a API retorna. */
@@ -30,7 +32,10 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
 }
 
 function Pagamentos({ transacaoId }: { transacaoId: string }) {
-  const consulta = useQuery({ queryKey: ["transacao-pagamentos", transacaoId], queryFn: () => getPagamentosTransacao(transacaoId), staleTime: 0 });
+  const admin = useAdmin();
+  const consulta = useQuery({ queryKey: ["transacao-pagamentos", transacaoId], queryFn: () => getPagamentosTransacao(transacaoId), staleTime: 0, enabled: !admin });
+  // O proprietário vê o mesmo histórico com o cancelamento; os demais usuários mantêm a lista de leitura.
+  if (admin) return <HistoricoPagamentos transacaoId={transacaoId} semFiltros compacto />;
   if (consulta.isLoading) return <p className="text-[12px] text-[color:var(--muted)]">Carregando pagamentos…</p>;
   if (consulta.isError) {
     return (
@@ -49,7 +54,7 @@ function Pagamentos({ transacaoId }: { transacaoId: string }) {
       {pagamentos.map((pagamento) => (
         <li key={pagamento.id} className="flex items-baseline justify-between gap-3 py-1.5">
           <span>
-            {data(pagamento.pagoEm ?? pagamento.createdAt)} · {enumLabel(pagamento.formaPagamento)}
+            {data(pagamento.pagoEm ?? pagamento.createdAt)} · {Number(pagamento.valor) < 0 ? "Estorno" : enumLabel(pagamento.formaPagamento)}
           </span>
           <span className="font-semibold tabular">{moeda(pagamento.valor)}</span>
         </li>

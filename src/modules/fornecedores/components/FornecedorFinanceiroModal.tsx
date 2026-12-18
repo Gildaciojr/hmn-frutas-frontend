@@ -13,6 +13,8 @@ import { CircleDollarSign, CreditCard, Landmark, Percent, X, type LucideIcon } f
 import { useFornecedorFinanceiroCompleto } from "../hooks/useFornecedorFinanceiro";
 
 import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
+import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
+
 
 ////////////////////////////////////////////////////////////
 // TYPES
@@ -182,6 +184,8 @@ export function FornecedorFinanceiroModal({
                 ))}
               </section>
 
+              <SecaoCancelamento rotulo="Cancelar pagamentos registrados" tipo="SAIDA" contraparteId={fornecedorId} />
+
               <section aria-label="Histórico de pagamentos" className="space-y-2">
                 <h3 className="text-[15px] font-semibold">Histórico de pagamentos</h3>
                 {!pagamentosLoading &&
@@ -190,7 +194,7 @@ export function FornecedorFinanceiroModal({
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold tabular-nums">{currency(pagamento.valor)}</p>
                         <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[color:var(--muted)]">
-                          {enumLabel(pagamento.formaPagamento)}
+                          {Number(pagamento.valor) < 0 ? "Estorno" : enumLabel(pagamento.formaPagamento)}
                         </p>
                       </div>
                       <p className="shrink-0 text-[12px] text-[color:var(--muted)]">{dateBR(pagamento.pagoEm)}</p>
