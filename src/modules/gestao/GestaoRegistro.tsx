@@ -1,14 +1,11 @@
 "use client";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { api } from "@/core/http/api";
-import { useAuthStore } from "@/core/stores/useAuthStore";
-import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import {
   acknowledgeRejectedCreation,
   acknowledgeResolvedCreation,
-  durableCreation,
   intentionSnapshot,
   pendingGestaoResources,
   resolvePendingCreation,
@@ -16,73 +13,24 @@ import {
   type GestaoIntentionResource,
 } from "@/shared/utils/durable-creation";
 import { operationalMessage } from "@/shared/utils/operational-message";
+import { ExcluirCadastro } from "./ExcluirCadastro";
+import {
+  Modal,
+  button,
+  consultarCadastro,
+  useAdmin,
+  useEnvioGestao,
+  type TipoCadastro,
+} from "./gestao-base";
 import { GerenciarOperacao, type ResumoGestao } from "./GerenciarOperacao";
-export type TipoCadastro = "CLIENTE" | "FORNECEDOR" | "FAZENDA";
+export type { TipoCadastro };
+export { useAdmin };
 export type SituacaoCadastro = "ATIVOS" | "INATIVOS" | "TODOS";
 export const entidadeCadastro = {
   CLIENTE: "Cliente",
   FORNECEDOR: "Fornecedor",
   FAZENDA: "FazendaFornecedor",
 } as const;
-const button =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-200 px-3 text-xs font-semibold text-emerald-900 disabled:opacity-50";
-export function useAdmin() {
-  const token = useAuthStore((s) => s.token);
-  try {
-    if (!token) return false;
-    const claims: unknown = JSON.parse(
-      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-    );
-    return (
-      !!claims &&
-      typeof claims === "object" &&
-      Reflect.get(claims, "role") === "ADMIN"
-    );
-  } catch {
-    return false;
-  }
-}
-function Modal({
-  titulo,
-  onClose,
-  children,
-  busy = false,
-}: {
-  titulo: string;
-  onClose: () => void;
-  children: ReactNode;
-  busy?: boolean;
-}) {
-  const ref = useModalFocus(true, () => {
-    if (!busy) onClose();
-  });
-  return createPortal(
-    <div className="fixed inset-0 z-[10010] flex items-end justify-center bg-black/40 p-2 sm:items-center sm:p-4">
-      <section
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
-        tabIndex={-1}
-        className="max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{titulo}</h2>
-          <button
-            type="button"
-            className={button}
-            disabled={busy}
-            onClick={onClose}
-          >
-            Voltar
-          </button>
-        </div>
-        {children}
-      </section>
-    </div>,
-    document.body,
-  );
-}
 interface AuditEvent {
   id: string;
   operadorNome: string;
@@ -133,6 +81,10 @@ const actions: Record<string, string> = {
   CANCELAR: "Cancelamento",
   REVERTER: "Reversão",
   PAGAMENTO: "Pagamento real",
+};
+const acoesPessoa: Record<string, string> = {
+  INATIVAR: "Exclusão (histórico preservado)",
+  REATIVAR: "Restauração",
 };
 const display = (value: unknown): string =>
   value === null || value === undefined
@@ -197,7 +149,12 @@ export function HistoricoRegistro({
                   {event.entidade} · {event.entidadeId}
                 </p>
                 <p className="font-semibold">
-                  {actions[event.acao] ?? event.acao} · {event.operadorNome}
+                  {(event.entidade === "Cliente" || event.entidade === "Fornecedor"
+                    ? acoesPessoa[event.acao]
+                    : undefined) ??
+                    actions[event.acao] ??
+                    event.acao}{" "}
+                  · {event.operadorNome}
                 </p>
                 <p className="text-xs text-slate-600">
                   {new Date(event.createdAt).toLocaleString("pt-BR", {
@@ -270,10 +227,12 @@ export function FiltroSituacaoCadastro({
   value,
   onChange,
   label,
+  inativos = "Inativos",
 }: {
   value: SituacaoCadastro;
   onChange: (value: SituacaoCadastro) => void;
   label: string;
+  inativos?: string;
 }) {
   return (
     <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -288,17 +247,11 @@ export function FiltroSituacaoCadastro({
         }}
       >
         <option value="ATIVOS">Ativos</option>
-        <option value="INATIVOS">Inativos</option>
+        <option value="INATIVOS">{inativos}</option>
         <option value="TODOS">Todos</option>
       </select>
     </label>
   );
-}
-interface CadastroSnapshot {
-  id: string;
-  nome: string;
-  ativo: boolean;
-  updatedAt: string;
 }
 export function CadastroAcoes({
   tipo,
@@ -316,12 +269,7 @@ export function CadastroAcoes({
   const q = useQuery({
     queryKey: ["gestao-cadastro", tipo, id],
     enabled: open,
-    queryFn: async () =>
-      (
-        await api.get<{ data: CadastroSnapshot }>(
-          `/gestao/cadastros/${tipo}/${id}`,
-        )
-      ).data.data,
+    queryFn: () => consultarCadastro(tipo, id),
   });
   const value = q.data?.ativo ?? ativo;
   return (
@@ -329,15 +277,33 @@ export function CadastroAcoes({
       <span
         className={`rounded-full px-2 py-1 text-xs ${value ? "bg-emerald-50 text-emerald-900" : "bg-slate-100 text-slate-700"}`}
       >
-        {value ? "Ativo" : "Inativo"}
+        {value ? "Ativo" : tipo === "FAZENDA" ? "Inativo" : "Excluído"}
       </span>
-      {admin && (
-        <button type="button" className={button} onClick={() => setOpen(true)}>
-          {value ? "Inativar cadastro" : "Reativar cadastro"}
+      {tipo !== "FAZENDA" ? (
+        <button
+          type="button"
+          className={`${button} gap-1.5 ${value ? "!border-red-200 !text-red-700" : ""}`}
+          onClick={() => setOpen(true)}
+        >
+          {value ? (
+            <Trash2 size={15} aria-hidden="true" />
+          ) : (
+            <RotateCcw size={15} aria-hidden="true" />
+          )}
+          {value ? "Excluir" : "Restaurar"}
         </button>
+      ) : (
+        admin && (
+          <button type="button" className={button} onClick={() => setOpen(true)}>
+            {value ? "Inativar cadastro" : "Reativar cadastro"}
+          </button>
+        )
       )}
       <HistoricoRegistro entidade={entidadeCadastro[tipo]} id={id} />
-      {open && (
+      {open && tipo !== "FAZENDA" && (
+        <ExcluirCadastro tipo={tipo} id={id} nome={nome} onClose={() => setOpen(false)} />
+      )}
+      {open && tipo === "FAZENDA" && (
         <>
           {q.isPending ? (
             <Modal titulo="Consultar cadastro" onClose={() => setOpen(false)}>
@@ -388,44 +354,13 @@ function ConfirmarGestao({
   consequencia: string;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient(),
-    [motivo, setMotivo] = useState(""),
+  const [motivo, setMotivo] = useState(""),
     [checked, setChecked] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
     [success, setSuccess] = useState(false),
-    sending = useRef(false);
-  const state = useSyncExternalStore(
-    subscribeIntentions,
-    () => intentionSnapshot(resource),
-    () => "",
-  );
-  const uncertain = state === "PENDENTE" || state === "ENVIANDO";
+    { busy, error, uncertain, enviar } = useEnvioGestao(resource);
   async function submit(recover = false) {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      if (recover) await resolvePendingCreation(resource);
-      else
-        await durableCreation(resource, {
-          ...payload,
-          motivo: motivo.trim(),
-          confirmacao: true,
-        });
-      acknowledgeResolvedCreation(resource);
-      await queryClient.invalidateQueries();
+    if (await enviar({ ...payload, motivo: motivo.trim() }, recover))
       setSuccess(true);
-    } catch (cause: unknown) {
-      if (intentionSnapshot(resource) === "REJEITADA")
-        acknowledgeRejectedCreation(resource);
-      setError(operationalMessage(cause));
-      await queryClient.invalidateQueries();
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
   }
   return (
     <Modal titulo={titulo} onClose={onClose} busy={busy}>

@@ -2,6 +2,7 @@
 import ui from "@/ui/operational/operational.module.css";
 import { NovoFornecedorCard } from "./NovoFornecedorCard";
 import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
+import { CadastroBotoes, ExcluirCadastro } from "@/modules/gestao/ExcluirCadastro";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -22,6 +23,10 @@ import { matchesSearch } from "@/shared/utils/search-match";
 // HELPERS
 ////////////////////////////////////////////////////////////
 
+function nomeCompleto(fornecedor: Fornecedor) {
+  return [fornecedor.nome, fornecedor.sobrenome].filter(Boolean).join(" ");
+}
+
 function currency(value: string | number | null | undefined) {
   return Number(value ?? 0).toLocaleString("pt-BR", {
     style: "currency",
@@ -37,12 +42,20 @@ function FornecedorRow({
   fornecedor,
   onOpenFornecedor,
   onOpenFinanceiro,
+
+  onEditar,
+
+  onSituacao,
 }: {
   fornecedor: Fornecedor;
 
   onOpenFornecedor: (fornecedor: Fornecedor) => void;
 
   onOpenFinanceiro: (fornecedor: Fornecedor) => void;
+
+  onEditar: (fornecedor: Fornecedor) => void;
+
+  onSituacao: (fornecedor: Fornecedor) => void;
 }) {
   ////////////////////////////////////////////////////////////
   // MODAIS
@@ -195,6 +208,13 @@ hover:bg-emerald-50/20
             <Landmark size={14} />
             Financeiro
           </button>
+
+          <CadastroBotoes
+            nome={nomeCompleto(fornecedor)}
+            ativo={fornecedor.ativo}
+            onEditar={() => onEditar(fornecedor)}
+            onSituacao={() => onSituacao(fornecedor)}
+          />
         </div>
       </td>
     </tr>
@@ -224,6 +244,16 @@ export function FornecedoresTable() {
     useState<Fornecedor | null>(null);
 
   const [fornecedorModalOpen, setFornecedorModalOpen] = useState(false);
+
+  const [editar, setEditar] = useState(false);
+
+  const [situacaoDe, setSituacaoDe] = useState<Fornecedor | null>(null);
+
+  function abrirEdicao(item: Fornecedor) {
+    setEditar(true);
+    setFornecedorSelecionado(item);
+    setFornecedorModalOpen(true);
+  }
 
   const [financeiroFornecedor, setFinanceiroFornecedor] =
     useState<Fornecedor | null>(null);
@@ -273,9 +303,9 @@ export function FornecedoresTable() {
   return (
     <div className={ui.registry}>
       <div><div className={ui.registryHeader}><h2>Fornecedores <small>{filtered.length.toLocaleString("pt-BR")} registros</small></h2><NovoFornecedorCard compact/></div>
-      <div className={ui.searchRow}><div className={ui.searchBox}><Search size={16} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar fornecedor..." aria-label="Buscar fornecedor"/></div><FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos fornecedores"/></div></div>
+      <div className={ui.searchRow}><div className={ui.searchBox}><Search size={16} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar fornecedor..." aria-label="Buscar fornecedor"/></div><FiltroSituacaoCadastro value={situacaoCadastro} onChange={setSituacaoCadastro} label="Situação dos fornecedores" inativos="Excluídos"/></div></div>
       <ul className={`${ui.supplierMobileList} lg:hidden`}>
-        {filtered.map(fornecedor=><li key={fornecedor.id} className={ui.supplierMobileRow}><div><strong>{fornecedor.nome} {fornecedor.sobrenome}</strong>{fornecedor.ativo === false && <span className={ui.inactive}> · Inativo</span>}<p>{fornecedor.telefone || "Sem telefone"} · {fornecedor.estado || "UF não informada"}</p></div><div className={ui.supplierActions}><button type="button" onClick={()=>{setFornecedorSelecionado(fornecedor);setFornecedorModalOpen(true);}}><Building2 size={15} aria-hidden="true"/>Detalhes</button><button type="button" onClick={()=>setFinanceiroFornecedor(fornecedor)}><Landmark size={15} aria-hidden="true"/>Financeiro</button></div></li>)}
+        {filtered.map(fornecedor=><li key={fornecedor.id} className={ui.supplierMobileRow}><div><strong>{fornecedor.nome} {fornecedor.sobrenome}</strong>{fornecedor.ativo === false && <span className={ui.inactive}> · Excluído</span>}<p>{fornecedor.telefone || "Sem telefone"} · {fornecedor.estado || "UF não informada"}</p></div><div className={ui.supplierActions}><button type="button" onClick={()=>{setFornecedorSelecionado(fornecedor);setFornecedorModalOpen(true);}}><Building2 size={15} aria-hidden="true"/>Detalhes</button><button type="button" onClick={()=>setFinanceiroFornecedor(fornecedor)}><Landmark size={15} aria-hidden="true"/>Financeiro</button><CadastroBotoes nome={nomeCompleto(fornecedor)} ativo={fornecedor.ativo} onEditar={()=>abrirEdicao(fornecedor)} onSituacao={()=>setSituacaoDe(fornecedor)}/></div></li>)}
         {filtered.length === 0 && <li className="py-6 text-center text-sm text-[color:var(--muted)]">Nenhum fornecedor encontrado. Ajuste a busca ou a situação.</li>}
       </ul>
       {/* TABLE */}
@@ -437,6 +467,8 @@ export function FornecedoresTable() {
                 onOpenFinanceiro={(item) => {
                   setFinanceiroFornecedor(item);
                 }}
+                onEditar={abrirEdicao}
+                onSituacao={setSituacaoDe}
               />
             ))}
 
@@ -459,10 +491,16 @@ export function FornecedoresTable() {
           </tbody>
         </table>
       </div>
+      {situacaoDe && (
+        <ExcluirCadastro tipo="FORNECEDOR" id={situacaoDe.id} nome={nomeCompleto(situacaoDe)} onClose={() => setSituacaoDe(null)} />
+      )}
       <FornecedorModal
+        key={editar ? "editar" : "detalhes"}
+        iniciarEditando={editar}
         open={fornecedorModalOpen}
         fornecedor={fornecedorSelecionado}
         onClose={() => {
+          setEditar(false);
           setFornecedorModalOpen(false);
           setFornecedorSelecionado(null);
         }}

@@ -41,6 +41,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   cliente?: Cliente | null;
+  /** Abre direto no formulário de edição. */
+  iniciarEditando?: boolean;
 }
 
 // ================= HELPERS =================
@@ -53,12 +55,12 @@ function formatCurrency(value: number | string | null | undefined): string {
 }
 
 // ================= COMPONENT =================
-export function ClienteModal({ open, onClose, cliente }: Props) {
+export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }: Props) {
   const dialogRef = useModalFocus(open, onClose);
   const isViewMode = !!cliente;
 
   const { download } = useDocumentActions();
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(iniciarEditando);
   const [showReport, setShowReport] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -305,7 +307,7 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
               font-medium
             "
                         >
-                          {cliente?.ativo === false ? "Inativo" : "Ativo"}
+                          {cliente?.ativo === false ? "Excluído" : "Ativo"}
                         </span>
                       )}
                     </div>

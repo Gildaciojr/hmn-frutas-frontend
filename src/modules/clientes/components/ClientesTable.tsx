@@ -5,6 +5,7 @@ import {
   FiltroSituacaoCadastro,
   type SituacaoCadastro,
 } from "@/modules/gestao/GestaoRegistro";
+import { CadastroBotoes, ExcluirCadastro } from "@/modules/gestao/ExcluirCadastro";
 
 import { useState, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -44,6 +45,14 @@ export function ClientesTable() {
   const [selectedCliente, setSelectedCliente] =
     useState<ClienteResumoItem | null>(null);
 
+  const [editar, setEditar] = useState(false);
+  const [situacaoDe, setSituacaoDe] = useState<ClienteResumoItem | null>(null);
+  // A situação acompanha a lista: excluir ou restaurar no detalhe reflete na hora.
+  const ativoAtual = todosClientes.find((c) => c.id === selectedCliente?.id)?.ativo;
+  const clienteAberto = useMemo(
+    () => selectedCliente && { ...selectedCliente, ativo: ativoAtual ?? selectedCliente.ativo },
+    [selectedCliente, ativoAtual],
+  );
   const [createMode, setCreateMode] = useState(false);
 
   const createModalOpen = useClienteStore((state) => state.createModalOpen);
@@ -148,6 +157,7 @@ export function ClientesTable() {
             value={situacaoCadastro}
             onChange={setSituacaoCadastro}
             label="Situação dos clientes"
+            inativos="Excluídos"
           />
         </div>
       </div>
@@ -162,7 +172,7 @@ export function ClientesTable() {
 
     relative
 
-    grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]
+    grid-cols-[minmax(0,1.7fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,2.1fr)]
 
     items-center
 
@@ -368,7 +378,7 @@ export function ClientesTable() {
                       {cliente.nome}
                     </button>
                     {cliente.ativo === false && (
-                      <span className={ui.inactive}>Inativo</span>
+                      <span className={ui.inactive}>Excluído</span>
                     )}
                     <span className="block text-xs text-[color:var(--muted)]">
                       {cliente.telefone || "Sem telefone"}
@@ -416,6 +426,16 @@ export function ClientesTable() {
                     >
                       Detalhes / Financeiro
                     </button>
+                    <CadastroBotoes
+                      nome={cliente.nome}
+                      ativo={cliente.ativo}
+                      onEditar={() => {
+                        setEditar(true);
+                        setSelectedCliente(cliente);
+                        setCreateMode(false);
+                      }}
+                      onSituacao={() => setSituacaoDe(cliente)}
+                    />
                   </div>
                   <details className={ui.clientSecondary}>
                     <summary>Recebimentos e peso</summary>
@@ -497,8 +517,10 @@ export function ClientesTable() {
       {(selectedCliente || createMode || createModalOpen) && (
         <ClienteModal
           open={true}
-          cliente={createMode || createModalOpen ? null : selectedCliente}
+          iniciarEditando={editar}
+          cliente={createMode || createModalOpen ? null : clienteAberto}
           onClose={() => {
+            setEditar(false);
             setSelectedCliente(null);
 
             setCreateMode(false);
@@ -506,6 +528,10 @@ export function ClientesTable() {
             closeCreateModal();
           }}
         />
+      )}
+
+      {situacaoDe && (
+        <ExcluirCadastro tipo="CLIENTE" id={situacaoDe.id} nome={situacaoDe.nome} onClose={() => setSituacaoDe(null)} />
       )}
     </div>
   );

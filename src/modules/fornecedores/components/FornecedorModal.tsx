@@ -51,6 +51,9 @@ interface Props {
   fornecedor: Fornecedor | null;
 
   onClose: () => void;
+
+  /** Abre direto no formulário de edição. */
+  iniciarEditando?: boolean;
 }
 
 type Tab = "dados" | "fazendas" | "resumo" | "historico";
@@ -59,7 +62,7 @@ type Tab = "dados" | "fazendas" | "resumo" | "historico";
 // COMPONENT
 ////////////////////////////////////////////////////////////
 
-export function FornecedorModal({ open, fornecedor: fornecedorOriginal, onClose }: Props) {
+export function FornecedorModal({ open, fornecedor: fornecedorOriginal, onClose, iniciarEditando = false }: Props) {
   ////////////////////////////////////////////////////////////
   // STATE
   ////////////////////////////////////////////////////////////
@@ -67,7 +70,7 @@ export function FornecedorModal({ open, fornecedor: fornecedorOriginal, onClose 
   const dialogRef = useModalFocus(open, onClose);
   const [tab, setTab] = useState<Tab>("dados");
 
-  const [editingFornecedor, setEditingFornecedor] = useState(false);
+  const [editingFornecedor, setEditingFornecedor] = useState(iniciarEditando);
 
   const [creatingFazenda, setCreatingFazenda] = useState(false);
   const [editingFazenda, setEditingFazenda] = useState<FazendaFornecedor | null>(null);
@@ -235,7 +238,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
             </h2>
             <span className={`mt-1 inline-flex items-center gap-1.5 text-[12px] font-medium ${fornecedor.ativo === false ? "text-[color:var(--muted)]" : "text-emerald-800"}`}>
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${fornecedor.ativo === false ? "bg-slate-400" : "bg-emerald-500"}`} />
-              {fornecedor.ativo === false ? "Inativo" : "Ativo"}
+              {fornecedor.ativo === false ? "Excluído" : "Ativo"}
             </span>
           </div>
           <button
