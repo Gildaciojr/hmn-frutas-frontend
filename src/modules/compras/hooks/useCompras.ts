@@ -413,8 +413,9 @@ export function useCompras() {
       payload: UpdateCompraPayload;
     }) => updateCompra(id, payload),
 
-    onSuccess: async (_, variables) => {
-      await Promise.all([
+    // A gravação já está confirmada: as listas atualizam ao fundo, sem prender a tela em "salvando".
+    onSuccess: (_, variables) => {
+      void Promise.all([
         queryClient.invalidateQueries({ queryKey: ['relatorio-producao'] }),
         queryClient.refetchQueries({ queryKey: ["compras"] }),
         queryClient.refetchQueries({ queryKey: ["compras-dashboard"] }),
@@ -443,7 +444,7 @@ export function useCompras() {
         queryClient.invalidateQueries({
           queryKey: ["compra", variables.id],
         }),
-        ...["painel", "alertas", "financeiro", "vendas", "vendas-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "relatorios-parceiros"].map((key) =>
+        ...["carga", "cargas", "registro-pagamentos", "financeiro-vendas-global", "fornecedor-pagamentos", "painel", "alertas", "financeiro", "vendas", "vendas-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "relatorios-parceiros"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ]);

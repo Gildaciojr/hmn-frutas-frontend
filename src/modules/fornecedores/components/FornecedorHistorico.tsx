@@ -84,7 +84,8 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
   // ERROR
   ////////////////////////////////////////////////////////////
 
-  if (error || !data) {
+  // Falha ao atualizar em segundo plano não derruba o histórico nem a edição aberta sobre ele.
+  if (!data) {
     return (
       <div
         className="
@@ -116,6 +117,11 @@ export function FornecedorHistorico({ fornecedorId }: Props) {
 
   return (
     <div className={`${ui.history} space-y-4`}>
+      {error && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          Erro ao carregar a atualização do histórico. Os valores abaixo podem estar desatualizados; abra novamente para conferir.
+        </p>
+      )}
       {/* RESUMO */}
       <div className="grid grid-cols-3 gap-2">
         <ResumoCard icon={<TrendingUp size={14} />} title="Comprado" value={formatCurrency(resumo.totalComprado)} />

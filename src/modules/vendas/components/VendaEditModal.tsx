@@ -13,7 +13,9 @@ import { useClienteStore } from "@/modules/clientes/store/useClienteStore";
 
 import type { Cliente } from "@/modules/clientes/services/clientes.service";
 
-import type { Venda } from "../services/vendas.service";
+import { getVenda, type Venda } from "../services/vendas.service";
+import { OperacaoSalva } from "@/shared/components/OperacaoSalva";
+import type { OperacaoComRomaneio } from "@/shared/components/RomaneioDaOperacao";
 
 interface Props {
   venda: Venda | null;
@@ -24,10 +26,16 @@ interface Props {
 }
 
 export const VendaEditModal = memo(function VendaEditModal({
-  venda,
+  venda: vendaInicial,
   open,
   onClose,
 }: Props) {
+  const [salva, setSalva] = useState<OperacaoComRomaneio | null>(null);
+  const [relida, setRelida] = useState<Venda | null>(null);
+  const [edicao, setEdicao] = useState(0);
+  /** Muda ao fechar: respostas de uma edição encerrada não alteram a próxima. */
+  const sessaoRef = useRef(0);
+  const venda = relida && relida.id === vendaInicial?.id ? relida : vendaInicial;
   const [saving, setSaving] = useState(false);
   const dialogRef = useModalFocus(open, () => { if (!saving) closeModal(); });
   const [ready, setReady] = useState(false);
@@ -110,8 +118,40 @@ export const VendaEditModal = memo(function VendaEditModal({
 
   function handleClose() { if (!saving) closeModal(); }
 
-  function closeModal() {
+  async function mostrarResultado(gravada: Venda) {
     setSaving(false);
+    const resultado = (registro: Venda): OperacaoComRomaneio => ({
+      tipo: "VENDA",
+      id: registro.id,
+      versao: registro.updatedAt ?? Date.now(),
+      numero: registro.numeroRomaneio,
+      nome: registro.cliente?.nome ?? registro.clienteNomeSnapshot,
+      telefone: registro.telefone?.trim() || registro.cliente?.telefone,
+      semDocumento: registro.clienteId === null ? "Vincule um cliente à venda para gerar o romaneio." : undefined,
+    });
+    setSalva(resultado(gravada));
+    // Identificação relida do servidor; se a leitura falhar, a gravação já está confirmada.
+    const atual = await getVenda(gravada.id).catch(() => null);
+    if (atual) setSalva((painel) => (painel?.id === atual.id ? resultado(atual) : painel));
+  }
+
+  /** Nova edição sempre parte do registro persistido, com a revisão atual. */
+  async function editarNovamente() {
+    if (!venda) return;
+    const sessao = sessaoRef.current;
+    const registro = await getVenda(venda.id);
+    if (sessao !== sessaoRef.current) return;
+    setRelida(registro);
+    setClientePreparado(false);
+    setEdicao((atual) => atual + 1);
+    setSalva(null);
+  }
+
+  function closeModal() {
+    sessaoRef.current += 1;
+    setSaving(false);
+    setSalva(null);
+    setRelida(null);
     if (previousClienteCapturedRef.current) {
       selecionarCliente(previousClienteRef.current);
     }
@@ -251,11 +291,14 @@ export const VendaEditModal = memo(function VendaEditModal({
                 sm:py-5
               "
             >
-              {ready && clientePreparado ? (
+              {salva ? (
+                <OperacaoSalva operacao={salva} onEditar={editarNovamente} onFechar={closeModal} />
+              ) : ready && clientePreparado ? (
                 <NovaVendaCard
+                  key={`${venda.id}-${edicao}`}
                   mode="edit"
                   venda={venda}
-                  onSuccess={closeModal}
+                  onSuccess={(gravada) => void mostrarResultado(gravada)}
                   onSavingChange={setSaving}
                 />
               ) : (

@@ -28,6 +28,7 @@ export interface VendaRef {
   dataVenda: string;
   numeroPedido?: string | null;
   numeroRomaneio?: string | null;
+  compraOrigemId?: string | null;
   compraOrigemNumeroFolha?: string | null;
   placa?: string | null;
   modeloCaminhao?: string | null;
@@ -40,6 +41,7 @@ export interface VendaRef {
 
 export interface CompraRef {
   id: string;
+  fazendaFornecedor?: { nome: string } | null;
   dataCompra: string;
   numeroFolha?: string | null;
   placa?: string | null;
@@ -65,6 +67,8 @@ export interface TituloFinanceiro {
   descricao: string;
   acordoOrigemId?: string | null;
   substituidaPorAcordoId?: string | null;
+  acordoReferenciaId?: string | null;
+  situacaoAcordo?: string | null;
   cliente?: ParticipanteRef | null;
   fornecedor?: ParticipanteRef | null;
   venda?: VendaRef | null;
@@ -78,6 +82,8 @@ export interface PagamentoHistorico {
   formaPagamento: string;
   pagoEm?: string | null;
   observacoes?: string | null;
+  operador?: string | null;
+  operacaoId?: string | null;
 }
 
 export interface TituloDetalhe {
@@ -142,6 +148,7 @@ const CHAVES_FINANCEIRAS = [
   "registro-pagamentos",
   "financeiro-resumo",
   "financeiro-fluxo",
+  "financeiro-vendas-global",
   "admin-dashboard",
   "compras-dashboard",
   "painel",

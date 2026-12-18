@@ -3,7 +3,7 @@ import ui from "@/ui/operational/operational.module.css";
 import { NovoFornecedorCard } from "./NovoFornecedorCard";
 import { FiltroSituacaoCadastro, type SituacaoCadastro } from "@/modules/gestao/GestaoRegistro";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Building2, Landmark, Search } from "lucide-react";
 
@@ -52,7 +52,18 @@ function FornecedorRow({
   // RESUMO
   ////////////////////////////////////////////////////////////
 
-  const { data } = useFornecedorResumo(fornecedor.id);
+  // Uma consulta por linha: só as linhas visíveis buscam, para a lista não congestionar as demais leituras.
+  const linhaRef = useRef<HTMLTableRowElement>(null);
+  const [visivel, setVisivel] = useState(false);
+  useEffect(() => {
+    const linha = linhaRef.current;
+    if (!linha) return;
+    const observador = new IntersectionObserver(([entrada]) => setVisivel(entrada.isIntersecting), { rootMargin: "200px" });
+    observador.observe(linha);
+    return () => observador.disconnect();
+  }, []);
+
+  const { data } = useFornecedorResumo(fornecedor.id, visivel);
 
   const resumo = data?.resumo;
 
@@ -68,6 +79,7 @@ function FornecedorRow({
 
   return (
     <tr
+      ref={linhaRef}
       className="
           border-b border-[color:rgba(15,23,42,0.04)]
 

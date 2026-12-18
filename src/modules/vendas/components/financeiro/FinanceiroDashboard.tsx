@@ -13,6 +13,7 @@ import { FinanceiroVendasTable } from "./FinanceiroVendasTable";
 import { CaixaPeriodoChart } from "./CaixaPeriodoChart";
 import { FinanceiroComprasTable } from "./FinanceiroComprasTable";
 import { RelatorioProducao } from "./RelatorioProducao";
+import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
 
 type FinanceiroTab = "vendas" | "compras" | "fluxo" | "producao";
 
@@ -62,6 +63,7 @@ export function FinanceiroDashboard() {
               </h2>
             </div>
           </div>
+          <AcoesPagamento />
         </div>
 
         {/* ================= CARD PRINCIPAL ================= */}

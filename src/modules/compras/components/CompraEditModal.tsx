@@ -1,4 +1,6 @@
 "use client";
+import { OperacaoSalva } from "@/shared/components/OperacaoSalva";
+import type { OperacaoComRomaneio } from "@/shared/components/RomaneioDaOperacao";
 import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
@@ -109,7 +111,22 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
 
   const { updateCompra, updating } = useCompras();
   const queryClient = useQueryClient();
-  const dialogRef = useModalFocus(open, () => { if (!updating) onClose(); });
+  const [salva, setSalva] = useState<OperacaoComRomaneio | null>(null);
+  const [edicao, setEdicao] = useState(0);
+  const dialogRef = useModalFocus(open, () => { if (!updating) fechar(); });
+
+  function fechar() {
+    setSalva(null);
+    onClose();
+  }
+
+  /** Nova edição sempre parte do registro persistido, com a revisão atual. */
+  async function editarNovamente() {
+    if (!compraId) return;
+    await queryClient.fetchQuery({ queryKey: ["compra", compraId], queryFn: () => getCompra(compraId), staleTime: 0 });
+    setEdicao((atual) => atual + 1);
+    setSalva(null);
+  }
 
   ////////////////////////////////////////////////////////////
   // FORM
@@ -130,7 +147,7 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
           exit={{ opacity: 0 }}
           onClick={() => {
             if (!updating) {
-              onClose();
+              fechar();
             }
           }}
           className="
@@ -197,22 +214,39 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
             </div>
 
             <div className="p-6">
-              {isLoading && <div>Carregando compra...</div>}
+              {salva && <OperacaoSalva operacao={salva} onEditar={editarNovamente} onFechar={fechar} />}
 
-              {!isLoading && compra && initialValues && (
+              {!salva && isLoading && <div>Carregando compra...</div>}
+
+              {!salva && !isLoading && compra && initialValues && (
                 <CompraEditFormState
-                  key={compra.id}
+                  key={`${compra.id}-${edicao}`}
                   initialValues={initialValues}
                   snapshot={compra}
                   updating={updating}
                   onSubmit={async (payload) => {
                     try {
-                      await updateCompra({
+                      const gravada = await updateCompra({
                         id: compra.id,
                         payload,
                       });
 
-                      onClose();
+                      const resultado = (registro: Compra): OperacaoComRomaneio => {
+                        const fornecedor = registro.fornecedor ?? compra.fornecedor;
+                        return {
+                          tipo: "COMPRA",
+                          id: compra.id,
+                          versao: registro.updatedAt ?? Date.now(),
+                          numero: registro.numeroFolha,
+                          nome: fornecedor?.nome ?? "Fornecedor",
+                          telefone: fornecedor?.telefone,
+                        };
+                      };
+                      setSalva(resultado(gravada));
+                      // Identificação relida do servidor; se a leitura falhar, a gravação já está confirmada.
+                      void getCompra(compra.id)
+                        .then((atual) => setSalva((painel) => (painel?.id === atual.id ? resultado(atual) : painel)))
+                        .catch(() => undefined);
                     } catch (error) {
                       console.error(error);
                       // Resposta perdida: a gravação pode ter ocorrido; atualiza as telas ao fundo.
@@ -242,7 +276,7 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
                 type="button"
                 onClick={() => {
                   if (!updating) {
-                    onClose();
+                    fechar();
                   }
                 }}
                 disabled={updating}

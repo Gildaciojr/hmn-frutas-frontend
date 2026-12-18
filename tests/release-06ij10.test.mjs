@@ -28,7 +28,7 @@ test("consentimento de titularidade só é enviado quando o titular realmente mu
   const m = src("modules/compras/components/CompraEditModal.tsx");
   assert.match(m, /payload\.fornecedorId !== originalValues\.fornecedorId \? \{ confirmarTitularidade: true \}/);
   const v = src("modules/vendas/components/NovaVendaCard.tsx");
-  assert.match(v, /payload\.clienteId !== venda\.clienteId \? \{ confirmarTitularidade: true \}/);
+  assert.match(v, /\(payload\.clienteId \?\? \"\"\) !== \(baseVendaRef\.current\?\.clienteId \?\? venda\.clienteId \?\? \"\"\) \? \{ confirmarTitularidade: true \}/);
 });
 
 test("recuperação de conflito mescla o registro atual sem sobrescrever dados de outro operador", () => {

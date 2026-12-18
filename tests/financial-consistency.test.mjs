@@ -135,14 +135,14 @@ test("client payment preserves a real timestamp, notes and invalidates synchroni
   assert.match(text(view.render()),/Título cancelado/);
   props.transacao={...props.transacao,statusFinanceiro:"CANCELADO",valorRestante:0};assert.equal(button(view.render(),"Registrar pagamento").props.disabled,true);
 });
-test("supplier finance uses paid/open/due fields and shows mutation errors", async () => {
-  let calls=0;supplierResult={financeiro:{resumo:{totalComprado:150,totalPago:45,totalAPagar:105,totalVencido:20,percentualLimite:10},transacoes:[]},financeiroLoading:false,pagamentos:{pagamentos:[]},pagamentosLoading:false,registrandoPagamento:false,registrarPagamentoFornecedor:async()=>{calls++;throw Error("offline");},registrarPagamentoError:{response:{data:{message:"Pagamento excede o total em aberto"}}}};
+test("supplier finance uses paid/open/due fields, shows errors and only pays chosen loads", async () => {
+  supplierResult={financeiro:{resumo:{totalComprado:150,totalPago:45,totalAPagar:105,totalVencido:20,percentualLimite:10},transacoes:[]},financeiroLoading:false,pagamentos:{pagamentos:[]},pagamentosLoading:false,financeiroError:{response:{data:{message:"Pagamento excede o total em aberto"}}}};
   const { FornecedorFinanceiroModal }=load("src/modules/fornecedores/components/FornecedorFinanceiroModal.tsx");
   const view=mount(FornecedorFinanceiroModal,{open:true,onClose:()=>{},fornecedorId:"supplier",fornecedorNome:"Fornecedor"});let tree=view.render();
   const open=nodes(tree).find(node=>node.props?.title==="A pagar");assert.ok(open);assert.match(open.props.value,/105,00/);
   assert.match(text(tree),/Vencido:.*20,00/);assert.match(text(tree),/Pagamento excede/);
-  nodes(tree).find(node=>node.type==="input").props.onChange({target:{value:"10"}});
-  await button(view.render(),"Registrar pagamento").props.onClick();assert.equal(calls,1);
+  assert.ok(!nodes(tree).some(node=>node.type==="input"));
+  const pay=nodes(tree).find(node=>node.props?.modos?.[0]==="PAGAR");assert.equal(pay.props.pessoa.id,"supplier");
 });
 test("payment time/error helpers preserve instants and typed backend feedback", () => {
   const {localPaymentDateTime,paymentErrorMessage}=load("src/shared/utils/payment-time.ts");

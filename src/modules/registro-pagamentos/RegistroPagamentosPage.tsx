@@ -11,6 +11,7 @@ import { statusDoTitulo } from "@/shared/utils/enum-label";
 import { reais } from "@/modules/acordos/acordos";
 import { getClientesHistoricos } from "@/modules/clientes/services/clientes.service";
 import { getFornecedoresHistoricos } from "@/modules/fornecedores/services/fornecedores.service";
+import { AcoesPagamento } from "./PagamentoCargasModal";
 import { PagamentoPanel } from "./PagamentoPanel";
 import {
   FILTROS_VAZIOS,
@@ -122,6 +123,10 @@ export function RegistroPagamentosPage() {
               {rotulo}
             </button>
           ))}
+        </div>
+
+        <div className="mb-3">
+          <AcoesPagamento key={modo} modos={[modo]} rotulo={receber ? "Receber várias cargas" : "Pagar várias cargas"} />
         </div>
 
         {acaoPendente && (

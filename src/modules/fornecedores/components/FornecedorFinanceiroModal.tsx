@@ -4,7 +4,7 @@ import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { paymentErrorMessage } from "@/shared/utils/payment-time";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 
@@ -12,7 +12,7 @@ import { CircleDollarSign, CreditCard, Landmark, Percent, X, type LucideIcon } f
 
 import { useFornecedorFinanceiroCompleto } from "../hooks/useFornecedorFinanceiro";
 
-import type { RegistrarPagamentoFornecedorPayload } from "../services/financeiro-fornecedor.service";
+import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
 
 ////////////////////////////////////////////////////////////
 // TYPES
@@ -57,17 +57,6 @@ export function FornecedorFinanceiroModal({
   fornecedorNome,
   onClose,
 }: Props) {
-  ////////////////////////////////////////////////////////////
-  // STATE
-  ////////////////////////////////////////////////////////////
-
-  const [valor, setValor] = useState("");
-
-  const [formaPagamento, setFormaPagamento] =
-    useState<RegistrarPagamentoFornecedorPayload["formaPagamento"]>("PIX");
-
-  const [observacoes, setObservacoes] = useState("");
-  const [valorInvalido, setValorInvalido] = useState(false);
   const dialogRef = useModalFocus(open, onClose);
 
   useEffect(() => {
@@ -90,10 +79,6 @@ export function FornecedorFinanceiroModal({
     pagamentos,
     pagamentosLoading,
 
-    registrarPagamentoFornecedor,
-
-    registrandoPagamento,
-    registrarPagamentoError,
     financeiroError,
     pagamentosError,
   } = useFornecedorFinanceiroCompleto(fornecedorId);
@@ -107,43 +92,10 @@ export function FornecedorFinanceiroModal({
   }
 
   ////////////////////////////////////////////////////////////
-  // SUBMIT
-  ////////////////////////////////////////////////////////////
-
-  async function handlePagamento() {
-    const valorNumerico = Number(valor.replace(",", "."));
-
-    if (Number.isNaN(valorNumerico) || valorNumerico <= 0) {
-      setValorInvalido(true);
-      return;
-    }
-
-    setValorInvalido(false);
-
-    try {
-    await registrarPagamentoFornecedor({
-      valor: valorNumerico,
-
-      formaPagamento,
-
-      observacoes: observacoes.trim() || undefined,
-    });
-
-    setValor("");
-
-    setObservacoes("");
-    } catch {
-      // The mutation error stays visible so the operator can retry.
-    }
-  }
-
-  ////////////////////////////////////////////////////////////
   // RENDER
   ////////////////////////////////////////////////////////////
 
   const vencido = Number(financeiro?.resumo.totalVencido ?? 0);
-  const inputClass =
-    "w-full min-h-11 rounded-xl border border-[color:var(--border-soft)] bg-white px-3 text-[16px] outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 sm:text-[14px]";
   const tituloFinanceiroId = "fornecedor-financeiro-titulo";
 
   const dialog = (
@@ -189,70 +141,13 @@ export function FornecedorFinanceiroModal({
           )}
 
           <AcordosDaPessoa tipo="SAIDA" pessoaId={fornecedorId} />
-          {(registrarPagamentoError || financeiroError || pagamentosError) && <p role="alert" className="text-sm text-red-600">{paymentErrorMessage(registrarPagamentoError ?? financeiroError ?? pagamentosError)}</p>}
+          {(financeiroError || pagamentosError) && <p role="alert" className="text-sm text-red-600">{paymentErrorMessage(financeiroError ?? pagamentosError)}</p>}
 
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[340px_1fr]">
             <section aria-label="Registrar pagamento" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] p-3 sm:p-4">
               <h3 className="text-[15px] font-semibold">Registrar pagamento</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
-                  Valor
-                  <input
-                    value={valor}
-                    inputMode="decimal"
-                    onChange={(e) => {
-                      setValor(e.target.value);
-                      setValorInvalido(false);
-                    }}
-                    placeholder="0,00"
-                    aria-invalid={valorInvalido}
-                    className={inputClass}
-                  />
-                </label>
-                <label className="space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
-                  Forma
-                  <select
-                    value={formaPagamento}
-                    onChange={(e) =>
-                      setFormaPagamento(
-                        e.target.value as RegistrarPagamentoFornecedorPayload["formaPagamento"],
-                      )
-                    }
-                    className={inputClass}
-                  >
-                    <option value="PIX">PIX</option>
-                    <option value="DINHEIRO">Dinheiro</option>
-                    <option value="TRANSFERENCIA">Transferência</option>
-                    <option value="BOLETO">Boleto</option>
-                    <option value="CHEQUE">Cheque</option>
-                    <option value="PROMISSORIA">Promissória</option>
-                    <option value="OUTRO">Outro</option>
-                  </select>
-                </label>
-              </div>
-              {valorInvalido && (
-                <p role="alert" className="text-[12px] text-red-600">
-                  Informe um valor maior que zero.
-                </p>
-              )}
-              <label className="block space-y-1 text-[12px] font-medium text-[color:var(--muted)]">
-                Observações
-                <textarea
-                  rows={2}
-                  value={observacoes}
-                  onChange={(e) => setObservacoes(e.target.value)}
-                  placeholder="Opcional"
-                  className={`${inputClass} resize-none py-2`}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={handlePagamento}
-                disabled={registrandoPagamento}
-                className="min-h-11 w-full rounded-xl bg-[color:var(--brand)] px-4 text-[14px] font-semibold text-white transition-colors hover:opacity-95 disabled:opacity-60"
-              >
-                {registrandoPagamento ? "Registrando..." : "Registrar pagamento"}
-              </button>
+              <p className="text-[13px] text-[color:var(--muted)]">Escolha as cargas e quanto pagar em cada uma. Só as cargas marcadas recebem o pagamento.</p>
+              <AcoesPagamento modos={["PAGAR"]} pessoa={{ id: fornecedorId, nome: fornecedorNome }} rotulo="Escolher cargas para pagar" />
             </section>
 
             <div className="min-w-0 space-y-4">

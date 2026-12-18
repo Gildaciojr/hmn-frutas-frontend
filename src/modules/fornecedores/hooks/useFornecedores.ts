@@ -125,7 +125,7 @@ export function useFornecedores(incluirInativos = false) {
 // RESUMO
 ////////////////////////////////////////////////////////////
 
-export function useFornecedorResumo(fornecedorId?: string) {
+export function useFornecedorResumo(fornecedorId?: string, visivel = true) {
   return useQuery<FornecedorResumoResponse>({
     queryKey: ["fornecedor-resumo", fornecedorId],
 
@@ -137,7 +137,7 @@ export function useFornecedorResumo(fornecedorId?: string) {
       return getFornecedorResumo(fornecedorId);
     },
 
-    enabled: !!fornecedorId,
+    enabled: !!fornecedorId && visivel,
 
     staleTime: 1000 * 15,
 

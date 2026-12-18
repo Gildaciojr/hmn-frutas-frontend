@@ -23,6 +23,19 @@ interface HistoryRow {
 }
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
+/** O servidor respondeu recusando: a transação foi desfeita e nada foi gravado. */
+export function recusaDefinitiva(erro: unknown): boolean {
+  if (!object(erro) || !object(erro.response)) return false;
+  const { status, data } = erro.response;
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    ![408, 425, 429].includes(status) &&
+    object(data) &&
+    "message" in data
+  );
+}
 const eventName = "hmn:payment-change",
   sending = new Set<string>();
 const publish = () => {
@@ -184,11 +197,18 @@ export async function guardedPayment(
     };
     window.sessionStorage.setItem(c.slot, JSON.stringify(pending));
     publish();
-    const result = await api.post<{ success: boolean; data: unknown }>(
-      route,
-      pending.body,
-      { headers },
-    );
+    let result;
+    try {
+      result = await api.post<{ success: boolean; data: unknown }>(
+        route,
+        pending.body,
+        { headers },
+      );
+    } catch (erro: unknown) {
+      // Recusa confirmada não deixa pendência: manter o registro bloqueava todos os próximos pagamentos.
+      if (recusaDefinitiva(erro)) window.sessionStorage.removeItem(c.slot);
+      throw erro;
+    }
     if (!same())
       throw new Error(
         "A sessão mudou durante o pagamento. O operador original deverá conferir o histórico.",

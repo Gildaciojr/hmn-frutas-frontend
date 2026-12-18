@@ -70,7 +70,7 @@ export function RomaneioModal(
 
   return createPortal(
     <div
-      className="hmn-select-backdrop fixed inset-0 z-[320] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="hmn-select-backdrop fixed inset-0 z-[10010] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -116,6 +116,7 @@ export function RomaneioModal(
           {estado.fase === "erro" && (
             <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
               <p className="text-sm text-red-700">{estado.mensagem}</p>
+              <p className="text-sm text-[color:var(--muted)]">Os dados da operação estão salvos. Só o documento precisa ser gerado de novo.</p>
               <button
                 type="button"
                 onClick={() => {

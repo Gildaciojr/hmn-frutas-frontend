@@ -5,6 +5,7 @@ import { AppHeader } from "./AppHeader";
 import { useDraftTracking } from "./AppNavigation";
 
 import { AlertRealtimeToast } from "@/ui/notifications/AlertRealtimeToast";
+import { PagamentoCargasPendencia } from "@/modules/registro-pagamentos/PagamentoCargasPendencia";
 import { PaymentRecovery } from "@/shared/components/PaymentRecovery";
 
 export function AppLayout({
@@ -85,6 +86,7 @@ export function AppLayout({
           "
         >
           <PaymentRecovery />
+          <PagamentoCargasPendencia />
           <GestaoPendencias />
           {children}
         </main>

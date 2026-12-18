@@ -37,7 +37,7 @@ function useInvalidateVendas() {
       queryClient.invalidateQueries({
         queryKey: ["estoque-resumo"],
       }),
-      ...["vendas-relatorio", "compras-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "clientes-resumo", "relatorios-parceiros", "fornecedor-historico", "fornecedor-resumo", "fornecedor-financeiro", "vendas-dashboard"].map((key) =>
+      ...["carga", "cargas", "compra", "painel", "registro-pagamentos", "financeiro-vendas-global", "vendas-relatorio", "compras-relatorio", "cliente-historico", "cliente-resumo", "cliente-financeiro", "cliente-relatorio", "clientes-resumo", "relatorios-parceiros", "fornecedor-historico", "fornecedor-resumo", "fornecedor-financeiro", "vendas-dashboard"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key] }),
       ),
     ]);
@@ -76,7 +76,8 @@ export function useVendas() {
     mutationFn: ({ id, payload }: UpdateVendaVariables) =>
       updateVenda(id, payload),
 
-    onSuccess: invalidateVendas,
+    // A gravação já está confirmada: as listas atualizam ao fundo.
+    onSuccess: () => void invalidateVendas(),
   });
 
   ////////////////////////////////////////////////////////////
@@ -120,7 +121,8 @@ export function useVendaMutations() {
     mutationFn: ({ id, payload }: UpdateVendaVariables) =>
       updateVenda(id, payload),
 
-    onSuccess: invalidateVendas,
+    // A gravação já está confirmada: as listas atualizam ao fundo.
+    onSuccess: () => void invalidateVendas(),
   });
 
   ////////////////////////////////////////////////////////////

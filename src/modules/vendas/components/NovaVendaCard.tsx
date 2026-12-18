@@ -36,6 +36,7 @@ import { AvisoPagamentosEdicao } from "@/modules/gestao/AvisoPagamentosEdicao";
 
 import { getVenda, type CreateVendaPayload, type Venda } from "../services/vendas.service";
 import { reconciliar, type ConflitoCampo } from "@/shared/utils/reconcile";
+import { getClientesHistoricos, type Cliente } from "@/modules/clientes/services/clientes.service";
 import { ConflitoCampos, formatarConflito } from "@/shared/components/ConflitoCampos";
 
 const VENDA_STEPS = [
@@ -86,6 +87,7 @@ interface ApiResponse<T> {
 }
 
 const ROTULOS_VENDA = {
+  clienteId: "Cliente",
   numeroPedido: "Nº do pedido", numeroRomaneio: "Nº do romaneio", dataVenda: "Data da venda", localEntrega: "Local de entrega", cidade: "Cidade",
   produto: "Produto", qualidade: "Qualidade", motoristaNome: "Motorista", motoristaTelefone: "Telefone do motorista", telefone: "Telefone",
   placa: "Placa", modeloCaminhao: "Modelo do caminhão", pesoBruto: "Peso bruto", pesoDesconto: "Peso descontado", quantidadeFrutas: "Quantidade de frutas",
@@ -95,7 +97,7 @@ const ROTULOS_VENDA = {
 interface NovaVendaCardProps {
   mode?: "create" | "edit";
   venda?: Venda | null;
-  onSuccess?: () => void;
+  onSuccess?: (vendaSalva: Venda) => void;
   onSavingChange?: (saving: boolean) => void;
 }
 
@@ -122,7 +124,9 @@ export function NovaVendaCard({
   }
   const [motivoAlteracao,setMotivoAlteracao]=useState('');
   const [confirmaPagamentos,setConfirmaPagamentos]=useState(false);
-  const pagoNaVenda = isEditMode ? (venda?.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0) : 0;
+  // Pagamento registrado por outro operador durante a edição também precisa da confirmação explícita.
+  const [titulosAtuais, setTitulosAtuais] = useState<Venda["transacoes"]>(undefined);
+  const pagoNaVenda = isEditMode ? (titulosAtuais ?? venda?.transacoes ?? []).reduce((soma, titulo) => soma + Number(titulo.valorPago ?? 0), 0) : 0;
   const [confirmacaoComercial, setConfirmacaoComercial] = useState<ConfirmacaoComercial | undefined>();
   const [valorNegociadoInput, setValorNegociadoInput] = useState("");
   const [modalidade, setModalidade] = useState<ModalidadeVenda>("VENDA_COLOCADA");
@@ -262,14 +266,17 @@ export function NovaVendaCard({
 
   const buscaOrigemRequestRef = useRef(0);
 
+  const clientesAtuaisRef = useRef<Cliente[]>([]);
+
   type CamposVenda = {
+    clienteId: string;
     numeroPedido: string; numeroRomaneio: string; dataVenda: string; localEntrega: string; cidade: string; produto: string; qualidade: string;
     motoristaNome: string; motoristaTelefone: string; telefone: string; placa: string; modeloCaminhao: typeof modeloCaminhao;
     pesoBruto: string; pesoDesconto: string; quantidadeFrutas: string; precoMelanciaInput: string; modalidade: ModalidadeVenda;
     freteTotalInput: string; icmsInput: string; observacoes: string;
   };
   const camposDaVenda = (v: Venda): CamposVenda => ({
-    numeroPedido: v.numeroPedido ?? "", numeroRomaneio: v.numeroRomaneio ?? "",
+    clienteId: v.clienteId ?? "", numeroPedido: v.numeroPedido ?? "", numeroRomaneio: v.numeroRomaneio ?? "",
     dataVenda: v.dataVenda ? v.dataVenda.slice(0, 10) : getBusinessTodayYmd(),
     localEntrega: v.localEntrega ?? "", cidade: v.cidade ?? "", produto: v.produto ?? "MELANCIA", qualidade: v.qualidade ?? "MANCHESTER",
     motoristaNome: v.motoristaNome ?? "", motoristaTelefone: v.motoristaTelefone ?? "", telefone: v.telefone ?? "",
@@ -281,11 +288,16 @@ export function NovaVendaCard({
     observacoes: v.observacoes ?? "",
   });
   const camposLocais = (): CamposVenda => ({
-    numeroPedido, numeroRomaneio, dataVenda, localEntrega, cidade, produto, qualidade, motoristaNome, motoristaTelefone, telefone, placa,
+    clienteId: cliente?.id ?? "", numeroPedido, numeroRomaneio, dataVenda, localEntrega, cidade, produto, qualidade, motoristaNome, motoristaTelefone, telefone, placa,
     modeloCaminhao, pesoBruto, pesoDesconto, quantidadeFrutas, precoMelanciaInput, modalidade, freteTotalInput, icmsInput, observacoes,
   });
   const aplicarCampo = <K extends keyof CamposVenda>(campo: K, valor: CamposVenda[K]) => {
     const setters: { [C in keyof CamposVenda]: (v: CamposVenda[C]) => void } = {
+      clienteId: (id) => {
+        const escolhido = clientesAtuaisRef.current.find((c) => c.id === id);
+        if (escolhido) useClienteStore.getState().selecionarCliente(escolhido);
+        else if (!id) useClienteStore.getState().selecionarCliente(null);
+      },
       numeroPedido: setNumeroPedido, numeroRomaneio: setNumeroRomaneio, dataVenda: setDataVenda, localEntrega: setLocalEntrega, cidade: setCidade,
       produto: setProduto, qualidade: setQualidade, motoristaNome: setMotoristaNome, motoristaTelefone: setMotoristaTelefone, telefone: setTelefone,
       placa: setPlaca, modeloCaminhao: setModeloCaminhao, pesoBruto: setPesoBruto, pesoDesconto: setPesoDesconto, quantidadeFrutas: setQuantidadeFrutas,
@@ -301,6 +313,9 @@ export function NovaVendaCard({
     try {
       const registro = await getVenda(venda.id);
       const fresh = camposDaVenda(registro);
+      // Titularidade alterada por outro operador: adota ou pergunta, nunca sobrescreve em silêncio.
+      if (fresh.clienteId !== baseVendaRef.current.clienteId) clientesAtuaisRef.current = await getClientesHistoricos();
+      setTitulosAtuais(registro.transacoes);
       const resultado = reconciliar(baseVendaRef.current, camposLocais(), fresh);
       (Object.keys(resultado.mesclado) as (keyof CamposVenda)[]).forEach((campo) => aplicarCampo(campo, resultado.mesclado[campo]));
       atualVendaRef.current = fresh;
@@ -1020,14 +1035,14 @@ export function NovaVendaCard({
       const vendaSalva = isEditMode
         ? await updateVenda({
             id: venda.id,
-            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, ...(payload.clienteId !== venda.clienteId ? { confirmarTitularidade: true } : {}) } : {}) },
+            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, ...((payload.clienteId ?? "") !== (baseVendaRef.current?.clienteId ?? venda.clienteId ?? "") ? { confirmarTitularidade: true } : {}) } : {}) },
           })
         : await createVenda(payload);
 
       if (isEditMode) {
         setSuccess(true);
         setSuccessClientePendente(false);
-        onSuccess?.();
+        onSuccess?.(vendaSalva);
         return;
       }
 
@@ -1238,7 +1253,7 @@ export function NovaVendaCard({
         {originLoading && <p role="status" className="text-sm text-emerald-800">Conferindo carga e disponibilidade…</p>}
         {selectedOrigin && <div className="my-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950"><p className="font-semibold">Origem: folha {selectedOrigin.numeroFolha ?? 'sem número'} · {selectedOrigin.placa}</p><p className="mt-1 break-words text-xs">Saldo nominal: {formatWeightBR(selectedOrigin.saldoNominalExatoKg ?? '0')} kg · Estoque global: {formatWeightBR(selectedOrigin.estoqueGlobalDisponivelExatoKg ?? '0')} kg · Máximo consultado: {formatWeightBR(selectedOrigin.disponibilidadeMaximaExataKg ?? '0')} kg</p><p className="mt-1 text-xs">Informe o peso desta venda parcial. O saldo consultado não é uma reserva.</p></div>}
         {conflict && venda && <OperationReview resource={`/vendas/${venda.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setConfirmacaoComercial(undefined); void reconciliarComRegistroAtual(); }} />}
-        <ConflitoCampos<CamposVenda> conflitos={conflitosVenda} rotulos={ROTULOS_VENDA} formatar={(campo, valor) => formatarConflito(campo, valor, ["precoMelanciaInput", "freteTotalInput", "icmsInput"])}
+        <ConflitoCampos<CamposVenda> conflitos={conflitosVenda} rotulos={ROTULOS_VENDA} formatar={(campo, valor) => campo === "clienteId" ? (clientesAtuaisRef.current.find((c) => c.id === valor)?.nome ?? "Sem cliente") : formatarConflito(campo, valor, ["precoMelanciaInput", "freteTotalInput", "icmsInput"])}
           onResolver={(campo, escolha) => { if (escolha === "servidor" && atualVendaRef.current) { aplicarCampo(campo, atualVendaRef.current[campo]); setConfirmacaoComercial(undefined); } setConflitosVenda((lista) => lista.filter((c) => c.campo !== campo)); }} />
       </div>
       {/* ================================================= */}

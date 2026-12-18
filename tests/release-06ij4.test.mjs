@@ -16,11 +16,11 @@ test("modal financeiro do fornecedor usa portal, dvh e área segura (sem ficar s
   assert.doesNotMatch(source, /z-\[99999\]/);
 });
 
-test("financeiro do fornecedor preserva payload, campos e proteção contra envio repetido", () => {
+// 06IJ.11: o formulário de valor solto foi substituído pela escolha explícita das cargas.
+test("financeiro do fornecedor paga somente cargas escolhidas pelo operador", () => {
   const source = read(`${dir}/FornecedorFinanceiroModal.tsx`);
-  assert.match(source, /registrarPagamentoFornecedor\(\{\s*valor: valorNumerico,\s*formaPagamento,/);
-  for (const forma of ["PIX", "DINHEIRO", "TRANSFERENCIA", "BOLETO", "CHEQUE", "PROMISSORIA", "OUTRO"]) assert.match(source, new RegExp(`value="${forma}"`));
-  assert.match(source, /disabled=\{registrandoPagamento\}/);
+  assert.match(source, /<AcoesPagamento modos=\{\["PAGAR"\]\} pessoa=/);
+  assert.doesNotMatch(source, /registrarPagamentoFornecedor/);
   assert.match(source, /Number\(financeiro\?\.resumo\.totalVencido \?\? 0\)/);
 });
 

@@ -20,6 +20,7 @@ import { ClienteForm } from "./ClienteForm";
 import { ClienteFinanceiroModal } from "./ClienteFinanceiroModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 import { DocumentError } from "@/shared/services/document.service";
+import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import {
   getClienteHistorico,
@@ -441,6 +442,9 @@ export function ClienteModal({ open, onClose, cliente }: Props) {
 
                         return (
                           <div className="space-y-4">
+                            {cliente && totalPendentes > 0 && (
+                              <AcoesPagamento modos={["RECEBER"]} pessoa={cliente} rotulo="Escolher cargas para receber" />
+                            )}
                             {/* ================================================= */}
                             {/* KPI SUPERIOR */}
                             {/* ================================================= */}
