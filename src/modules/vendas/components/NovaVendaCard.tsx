@@ -5,7 +5,7 @@ import { modalidadeOuPadrao, previewTotalVenda, type ModalidadeVenda } from "@/s
 import { getCarga } from '@/modules/cargas/cargas.service';
 import { CargaOrigemPicker } from './CargaOrigemPicker';
 import { acknowledgeResolvedCreation } from '@/shared/utils/durable-creation';
-import { isVersionConflict, operationalMessage } from '@/shared/utils/operational-message';
+import { isResultUncertain, isVersionConflict, operationalMessage } from '@/shared/utils/operational-message';
 import { expectedVersion, type ExpectedVersion } from "@/shared/utils/operational-version";
 import { OperationReview } from "@/shared/components/OperationReview";
 import { PendingCreation } from "@/shared/components/PendingCreation";
@@ -961,7 +961,7 @@ export function NovaVendaCard({
       const vendaSalva = isEditMode
         ? await updateVenda({
             id: venda.id,
-            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, confirmarTitularidade: true } : {}) },
+            payload: { ...payload, versaoEsperada: version, motivoAlteracao: motivoAlteracao.trim() || undefined, ...(pagoNaVenda > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, ...(payload.clienteId !== venda.clienteId ? { confirmarTitularidade: true } : {}) } : {}) },
           })
         : await createVenda(payload);
 
@@ -1051,7 +1051,7 @@ export function NovaVendaCard({
         });
       }
     } catch (err) {
- if(isEditMode&&isVersionConflict(err))setConflict(true);
+ if(isEditMode&&(isVersionConflict(err)||isResultUncertain(err)))setConflict(true);
  setError(operationalMessage(err));
  } finally {
       submissionRef.current = false;

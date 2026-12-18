@@ -7,11 +7,13 @@ import { expectedVersion, type OperationalSnapshot } from "@/shared/utils/operat
 import { OperationReview } from "@/shared/components/OperationReview";
 import { apiDecimalToInput } from "@/shared/utils/decimal-input";
 import { purchaseCommercialRevision } from "@/shared/utils/commercial-revision";
+import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
 
-import { isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
+import { isResultUncertain, isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
 import { AnimatePresence, motion } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { useCompra, useCompras } from "../hooks/useCompras";
+import { getCompra, useCompra, useCompras, type Compra } from "../hooks/useCompras";
 
 import {
   CompraForm,
@@ -27,6 +29,80 @@ interface Props {
   onClose: () => void;
 }
 
+function toFormValues(compra: Compra): CompraFormValues {
+  return {
+    fornecedorId: compra.fornecedorId ?? "",
+
+    fazendaFornecedorId: compra.fazendaFornecedorId ?? "",
+
+    safra: compra.safra ?? "",
+
+    dataCompra: compra.dataCompra?.slice(0, 10) ?? "",
+    vencimento: compra.transacoes?.[0]?.vencimento?.slice(0, 10) ?? "",
+
+    controleInterno: compra.controleInterno ?? false,
+
+    qualidadeFruta: compra.qualidadeFruta ?? "",
+
+    modeloCaminhao: compra.modeloCaminhao,
+
+    placa: compra.placa ?? "",
+
+    cargueiro: compra.cargueiro ?? "",
+
+    motoristaNome: compra.motoristaNome ?? "",
+
+    motoristaTelefone: compra.motoristaTelefone ?? "",
+
+    numeroFolha: compra.numeroFolha ?? "",
+
+    kgBruto: apiDecimalToInput(compra.kgBruto),
+
+    quantidadeFrutas: String(compra.quantidadeFrutas ?? ""),
+
+    tipoDesconto: compra.tipoDesconto,
+
+    descontoPercentualAplicado: compra.descontoPercentualAplicado
+      ? apiDecimalToInput(compra.descontoPercentualAplicado)
+      : "",
+
+    descontoKgManual: compra.descontoKgManual
+      ? apiDecimalToInput(compra.descontoKgManual)
+      : "",
+
+    precoKg: String(Math.round(Number(compra.precoKg ?? 0) * 100)),
+
+    despesas: String(Math.round(Number(compra.despesas ?? 0) * 100)),
+
+    icmsOutros: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
+
+    valorTotalManual: String(Math.round(Number(compra.valorTotal) * 100)),
+    valorTotalAnterior: Number(compra.valorTotal),
+    icmsNoCalculo: compra.icmsNoCalculo,
+    icmsOutrosAnterior: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
+
+    editarValorFinal: true,
+
+    caminhoes: String(compra.caminhoes ?? 1),
+
+    observacoes: compra.observacoes ?? "",
+    };
+}
+
+function assignValue<K extends keyof CompraFormValues>(target: CompraFormValues, key: K, value: CompraFormValues[K]): void {
+  target[key] = value;
+}
+
+/** Mantém o que o operador editou; o restante acompanha o registro atual. */
+function mergeUntouched(current: CompraFormValues, original: CompraFormValues, fresh: CompraFormValues): CompraFormValues {
+  const next: CompraFormValues = { ...current };
+  (Object.keys(fresh) as (keyof CompraFormValues)[]).forEach((key) => {
+    if (current[key] === original[key]) assignValue(next, key, fresh[key]);
+  });
+  next.confirmacaoComercial = undefined;
+  return next;
+}
+
 export function CompraEditModal({ compraId, open, onClose }: Props) {
   ////////////////////////////////////////////////////////////
   // QUERY
@@ -35,75 +111,14 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
   const { data: compra, isLoading } = useCompra(compraId ?? undefined);
 
   const { updateCompra, updating } = useCompras();
+  const queryClient = useQueryClient();
   const dialogRef = useModalFocus(open, () => { if (!updating) onClose(); });
 
   ////////////////////////////////////////////////////////////
   // FORM
   ////////////////////////////////////////////////////////////
 
-  const initialValues = useMemo<CompraFormValues | null>(() => {
-    if (!compra) {
-      return null;
-    }
-
-    return {
-      fornecedorId: compra.fornecedorId ?? "",
-
-      fazendaFornecedorId: compra.fazendaFornecedorId ?? "",
-
-      safra: compra.safra ?? "",
-
-      dataCompra: compra.dataCompra?.slice(0, 10) ?? "",
-      vencimento: compra.transacoes?.[0]?.vencimento?.slice(0, 10) ?? "",
-
-      controleInterno: compra.controleInterno ?? false,
-
-      qualidadeFruta: compra.qualidadeFruta ?? "",
-
-      modeloCaminhao: compra.modeloCaminhao,
-
-      placa: compra.placa ?? "",
-
-      cargueiro: compra.cargueiro ?? "",
-
-      motoristaNome: compra.motoristaNome ?? "",
-
-      motoristaTelefone: compra.motoristaTelefone ?? "",
-
-      numeroFolha: compra.numeroFolha ?? "",
-
-      kgBruto: apiDecimalToInput(compra.kgBruto),
-
-      quantidadeFrutas: String(compra.quantidadeFrutas ?? ""),
-
-      tipoDesconto: compra.tipoDesconto,
-
-      descontoPercentualAplicado: compra.descontoPercentualAplicado
-        ? apiDecimalToInput(compra.descontoPercentualAplicado)
-        : "",
-
-      descontoKgManual: compra.descontoKgManual
-        ? apiDecimalToInput(compra.descontoKgManual)
-        : "",
-
-      precoKg: String(Math.round(Number(compra.precoKg ?? 0) * 100)),
-
-      despesas: String(Math.round(Number(compra.despesas ?? 0) * 100)),
-
-      icmsOutros: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
-
-      valorTotalManual: String(Math.round(Number(compra.valorTotal) * 100)),
-      valorTotalAnterior: Number(compra.valorTotal),
-      icmsNoCalculo: compra.icmsNoCalculo,
-      icmsOutrosAnterior: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
-
-      editarValorFinal: true,
-
-      caminhoes: String(compra.caminhoes ?? 1),
-
-      observacoes: compra.observacoes ?? "",
-    };
-  }, [compra]);
+  const initialValues = useMemo<CompraFormValues | null>(() => (compra ? toFormValues(compra) : null), [compra]);
 
   ////////////////////////////////////////////////////////////
   // RENDER
@@ -203,6 +218,12 @@ export function CompraEditModal({ compraId, open, onClose }: Props) {
                       onClose();
                     } catch (error) {
                       console.error(error);
+                      // Resposta perdida: a gravação pode ter ocorrido; atualiza as telas ao fundo.
+                      if (isResultUncertain(error)) {
+                        void queryClient.invalidateQueries({ queryKey: ["compra", compra.id] });
+                        void queryClient.invalidateQueries({ queryKey: ["compras"] });
+                        void queryClient.invalidateQueries({ queryKey: ["carga", compra.id] });
+                      }
                       throw error;
                     }
                   }}
@@ -259,7 +280,8 @@ function CompraEditFormState({
 
   onSubmit: Parameters<typeof CompraForm>[0]["onSubmit"];
 }) {
-  const [originalValues] = useState(initialValues);
+  const [originalValues, setOriginalValues] = useState(initialValues);
+  const queryClient = useQueryClient();
   const [version, setVersion] = useState(() => expectedVersion(snapshot));
   const [conflict, setConflict] = useState(false);
   const [confirmaPagamentos, setConfirmaPagamentos] = useState(false);
@@ -271,14 +293,22 @@ function CompraEditFormState({
   const handleChange: CompraFormChangeHandler = (field, value) => {
     setValues((current) => {
       const next = { ...current, [field]: value };
-      if (purchaseCommercialRevision(current) !== purchaseCommercialRevision(next) || (field === "valorTotalManual" && current.valorTotalManual !== value)) next.confirmacaoComercial = undefined;
+      if (purchaseCommercialRevision(current) !== purchaseCommercialRevision(next) || (field === "valorTotalManual" && current.valorTotalManual !== value && current.confirmacaoComercial !== ConfirmacaoComercial.NEGOCIAR)) next.confirmacaoComercial = undefined;
       return next;
     });
   };
 
   return (
     <>
-    {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => { setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined })); }} />}
+    {conflict && <OperationReview resource={`/compras/${snapshot.id}`} onReviewed={(reviewed) => {
+      setVersion(reviewed); setConflict(false); setValues(current => ({ ...current, confirmacaoComercial: undefined }));
+      // Mescla: campos que o operador não editou passam a refletir o registro atual (nada de outro operador é sobrescrito).
+      void queryClient.fetchQuery({ queryKey: ["compra", snapshot.id], queryFn: () => getCompra(snapshot.id), staleTime: 0 }).then((atual) => {
+        const fresh = toFormValues(atual);
+        setValues((current) => mergeUntouched(current, originalValues, fresh));
+        setOriginalValues(fresh);
+      }).catch(() => setSubmitError("Não foi possível atualizar o formulário com os dados atuais. Feche e reabra a edição para recarregar."));
+    }} />}
     <AvisoPagamentosEdicao tipo="compra" pago={pagoNaCompra} confirmado={confirmaPagamentos} onChange={setConfirmaPagamentos} />
     <CompraForm
       mode="edit"
@@ -292,9 +322,9 @@ function CompraEditFormState({
       onChange={handleChange}
       onSubmit={async (payload) => {
         setSubmitError(null);
-        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined, ...(pagoNaCompra > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, confirmarTitularidade: true } : {}) }); }
+        try { await onSubmit({ ...payload, versaoEsperada: version, motivoAlteracao: motivo.trim() || undefined, ...(pagoNaCompra > 0 && confirmaPagamentos ? { confirmarComPagamentos: true, ...(payload.fornecedorId !== originalValues.fornecedorId ? { confirmarTitularidade: true } : {}) } : {}) }); }
         catch (error) {
-          if (isVersionConflict(error)) setConflict(true);
+          if (isVersionConflict(error) || isResultUncertain(error)) setConflict(true);
           setSubmitError(operationalMessage(error)); }
       }}
     />

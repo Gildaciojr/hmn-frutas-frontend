@@ -318,7 +318,7 @@ async function getCompras(): Promise<Compra[]> {
   return response.data.data;
 }
 
-async function getCompra(id: string): Promise<Compra> {
+export async function getCompra(id: string): Promise<Compra> {
   const response = await api.get<ApiResponse<Compra>>(`/compras/${id}`);
 
   return response.data.data;

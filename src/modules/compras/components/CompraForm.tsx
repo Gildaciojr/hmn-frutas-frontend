@@ -1012,6 +1012,10 @@ export function CompraForm({
         </label>
       )}
 
+      {mode === "edit" && !isValid && !loading && !submitting && motivoObrigatorio && motivo.trim().length === 0 && values.confirmacaoComercial !== undefined &&
+        <p role="status" className="text-sm text-amber-700">Informe o motivo da alteração para habilitar o salvamento.</p>}
+      {mode === "edit" && values.confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR && !(valorFinalEfetivo > 0) &&
+        <p role="status" className="text-sm text-amber-700">Informe o valor negociado para habilitar o salvamento.</p>}
       {errorMessage && <p role="alert" ref={(el) => el?.scrollIntoView({ block: "nearest" })} className="text-sm font-medium text-red-700">{errorMessage}</p>}
 
       <button

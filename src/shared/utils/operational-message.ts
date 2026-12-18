@@ -55,3 +55,15 @@ export function isVersionConflict(error: unknown): boolean {
     error.response.data.code === "OPERACAO_DESATUALIZADA"
   );
 }
+
+/**
+ * Resultado incerto: a requisição pode ter sido persistida, mas a resposta não chegou
+ * (queda de rede, timeout, erro 5xx). Nunca é um erro de validação do servidor.
+ */
+export function isResultUncertain(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  if ("response" in error && typeof error.response === "object" && error.response !== null) {
+    return "status" in error.response && typeof error.response.status === "number" && error.response.status >= 500;
+  }
+  return error instanceof Error && /network error|timeout|fetch failed|aborted/i.test(error.message);
+}
