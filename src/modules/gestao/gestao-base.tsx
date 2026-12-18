@@ -91,6 +91,8 @@ interface CadastroSnapshot {
     saldoPendente: string;
     titulosAbertos: number;
     possuiMovimentacoes: boolean;
+    /** Nunca teve vínculo algum: pode ser apagado em definitivo. */
+    exclusaoDefinitiva: boolean;
   } | null;
 }
 export async function consultarCadastro(tipo: TipoCadastro, id: string) {

@@ -81,6 +81,7 @@ const actions: Record<string, string> = {
   CANCELAR: "Cancelamento",
   REVERTER: "Reversão",
   PAGAMENTO: "Pagamento real",
+  EXCLUIR: "Exclusão definitiva",
 };
 const acoesPessoa: Record<string, string> = {
   INATIVAR: "Exclusão (histórico preservado)",
@@ -258,17 +259,19 @@ export function CadastroAcoes({
   id,
   nome,
   ativo = true,
+  onApagado,
 }: {
   tipo: TipoCadastro;
   id: string;
   nome: string;
   ativo?: boolean;
+  onApagado?: () => void;
 }) {
   const admin = useAdmin(),
     [open, setOpen] = useState(false);
   const q = useQuery({
     queryKey: ["gestao-cadastro", tipo, id],
-    enabled: open,
+    enabled: open && tipo === "FAZENDA",
     queryFn: () => consultarCadastro(tipo, id),
   });
   const value = q.data?.ativo ?? ativo;
@@ -301,7 +304,7 @@ export function CadastroAcoes({
       )}
       <HistoricoRegistro entidade={entidadeCadastro[tipo]} id={id} />
       {open && tipo !== "FAZENDA" && (
-        <ExcluirCadastro tipo={tipo} id={id} nome={nome} onClose={() => setOpen(false)} />
+        <ExcluirCadastro tipo={tipo} id={id} nome={nome} onClose={() => setOpen(false)} onApagado={onApagado} />
       )}
       {open && tipo === "FAZENDA" && (
         <>

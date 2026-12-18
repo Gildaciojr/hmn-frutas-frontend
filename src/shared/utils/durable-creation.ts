@@ -1,8 +1,8 @@
 import { api } from "@/core/http/api";
 export type AgreementIntentionResource = "/financeiro/acordos" | `/financeiro/acordos/${string}/pagamentos` | `/financeiro/acordos/${string}/reversao`;
 const agreementResource = (value: string): value is AgreementIntentionResource => value === "/financeiro/acordos" || /^\/financeiro\/acordos\/[0-9a-f-]{36}\/(pagamentos|reversao)$/i.test(value);
-export type GestaoIntentionResource = `/gestao/cadastros/${"CLIENTE" | "FORNECEDOR" | "FAZENDA"}/${string}/situacao` | `/compras/${string}/cancelar` | `/vendas/${string}/cancelar` | `/gestao/${"compras" | "vendas"}/${string}/encerrar-saldo`;
-export const isGestaoResource = (value: string): value is GestaoIntentionResource => /^\/gestao\/cadastros\/(CLIENTE|FORNECEDOR|FAZENDA)\/[0-9a-f-]{36}\/situacao$/i.test(value) || /^\/(compras|vendas)\/[0-9a-f-]{36}\/cancelar$/i.test(value) || /^\/gestao\/(compras|vendas)\/[0-9a-f-]{36}\/encerrar-saldo$/i.test(value);
+export type GestaoIntentionResource = `/gestao/cadastros/${"CLIENTE" | "FORNECEDOR" | "FAZENDA"}/${string}/situacao` | `/gestao/cadastros/${"CLIENTE" | "FORNECEDOR"}/${string}/exclusao-definitiva` | `/compras/${string}/cancelar` | `/vendas/${string}/cancelar` | `/gestao/${"compras" | "vendas"}/${string}/encerrar-saldo`;
+export const isGestaoResource = (value: string): value is GestaoIntentionResource => /^\/gestao\/cadastros\/(CLIENTE|FORNECEDOR|FAZENDA)\/[0-9a-f-]{36}\/situacao$/i.test(value) || /^\/gestao\/cadastros\/(CLIENTE|FORNECEDOR)\/[0-9a-f-]{36}\/exclusao-definitiva$/i.test(value) || /^\/(compras|vendas)\/[0-9a-f-]{36}\/cancelar$/i.test(value) || /^\/gestao\/(compras|vendas)\/[0-9a-f-]{36}\/encerrar-saldo$/i.test(value);
 export type IntentionResource =
   | GestaoIntentionResource
   | AgreementIntentionResource

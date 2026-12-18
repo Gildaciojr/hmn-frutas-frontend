@@ -103,12 +103,24 @@ test("lançamento manual atualiza o financeiro pelo mecanismo compartilhado", ()
   assert.doesNotMatch(chaves, /"gestao-operacao"/);
 });
 
-test("clientes e fornecedores têm Editar, Excluir e Restaurar, com aviso de saldos preservados", () => {
+test("clientes e fornecedores têm Editar, Excluir e Restaurar, com exclusão definitiva ou histórico preservado", () => {
   const dialogo = src("modules/gestao/ExcluirCadastro.tsx");
-  for (const texto of ["Este cadastro possui movimentações financeiras. O histórico e os saldos serão preservados.", "Confirmar exclusão", "Cancelar", "Restaurar cadastro", "Saldo pendente"])
+  for (const texto of ["Excluir definitivamente este cadastro?", "Esta operação não poderá ser desfeita.", "Este cadastro possui histórico comercial. Ele será retirado das novas operações, mas seu histórico e suas obrigações financeiras serão preservados.", "Confirmar exclusão", "Cancelar", "Restaurar cadastro", "Saldo pendente"])
     assert.ok(dialogo.includes(texto), texto);
   for (const tela of ["modules/clientes/components/ClientesTable.tsx", "modules/fornecedores/components/FornecedoresTable.tsx"]) {
     assert.match(src(tela), /<CadastroBotoes/);
     assert.match(src(tela), /<ExcluirCadastro/);
   }
+});
+
+test("exclusão definitiva é enviada por caminho próprio e nunca para fazenda", () => {
+  const { isGestaoResource } = load("src/shared/utils/durable-creation.ts");
+  const id = "00000000-0000-4000-8000-0000000000c1";
+  for (const tipo of ["CLIENTE", "FORNECEDOR"])
+    assert.equal(isGestaoResource(`/gestao/cadastros/${tipo}/${id}/exclusao-definitiva`), true, tipo);
+  assert.equal(isGestaoResource(`/gestao/cadastros/FAZENDA/${id}/exclusao-definitiva`), false);
+  assert.equal(isGestaoResource(`/gestao/cadastros/FAZENDA/${id}/situacao`), true);
+  const dialogo = src("modules/gestao/ExcluirCadastro.tsx");
+  assert.match(dialogo, /vinculos\?\.exclusaoDefinitiva \? "DEFINITIVA" : "EXCLUIR"/);
+  assert.match(dialogo, /enabled: !apagando && feito !== "DEFINITIVA"/);
 });

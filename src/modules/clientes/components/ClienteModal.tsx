@@ -393,7 +393,7 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                     onRetry={() => void report.refetch()} onPdf={() => void handleReportPdf()} pdfLoading={pdfLoading} pdfError={pdfError} />}
                 </div>}
 
-                {isViewMode && cliente?.id && <CadastroAcoes tipo="CLIENTE" id={cliente.id} nome={cliente.nome} ativo={cliente.ativo}/> }
+                {isViewMode && cliente?.id && <CadastroAcoes tipo="CLIENTE" id={cliente.id} nome={cliente.nome} ativo={cliente.ativo} onApagado={onClose}/> }
                 {isViewMode && cliente?.id && <AcordosDaPessoa tipo="ENTRADA" pessoaId={cliente.id} />}
                 {/* 🔴 VISUALIZAÇÃO */}
                 {isViewMode && !isEditMode && !showReport && (

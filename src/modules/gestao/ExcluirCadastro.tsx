@@ -33,37 +33,50 @@ export function CadastroBotoes({ nome, ativo = true, onEditar, onSituacao }: {
   );
 }
 
-/** Exclusão com histórico preservado e restauração de clientes e fornecedores. */
-export function ExcluirCadastro({ tipo, id, nome, onClose }: {
+/** Exclusão definitiva (sem vínculos), exclusão com histórico preservado e restauração. */
+export function ExcluirCadastro({ tipo, id, nome, onClose, onApagado }: {
   tipo: "CLIENTE" | "FORNECEDOR";
   id: string;
   nome: string;
   onClose: () => void;
+  /** O cadastro deixou de existir: quem mostra os detalhes dele precisa fechar. */
+  onApagado?: () => void;
 }) {
   const admin = useAdmin();
   const [motivo, setMotivo] = useState("");
-  const [feito, setFeito] = useState<"EXCLUIR" | "RESTAURAR" | null>(null);
-  const q = useQuery({ queryKey: ["gestao-cadastro", tipo, id], queryFn: () => consultarCadastro(tipo, id), staleTime: 0 });
-  const envio = useEnvioGestao(`/gestao/cadastros/${tipo}/${id}/situacao`);
+  const [feito, setFeito] = useState<"DEFINITIVA" | "EXCLUIR" | "RESTAURAR" | null>(null);
+  const [apagando, setApagando] = useState(false);
+  const q = useQuery({ queryKey: ["gestao-cadastro", tipo, id], queryFn: () => consultarCadastro(tipo, id), staleTime: 0, enabled: !apagando && feito !== "DEFINITIVA" });
+  const envioSituacao = useEnvioGestao(`/gestao/cadastros/${tipo}/${id}/situacao`);
+  const envioDefinitivo = useEnvioGestao(`/gestao/cadastros/${tipo}/${id}/exclusao-definitiva`);
   const cliente = tipo === "CLIENTE";
   const pessoa = cliente ? "Cliente" : "Fornecedor";
-  const acao = feito ?? (q.data?.ativo === false ? "RESTAURAR" : "EXCLUIR");
-  const excluir = acao === "EXCLUIR";
   const vinculos = q.data?.vinculos;
+  const acao = feito ?? (envioDefinitivo.uncertain ? "DEFINITIVA" : q.data?.ativo === false ? "RESTAURAR" : vinculos?.exclusaoDefinitiva ? "DEFINITIVA" : "EXCLUIR");
+  const definitiva = acao === "DEFINITIVA";
+  const excluir = acao !== "RESTAURAR";
+  const envio = definitiva ? envioDefinitivo : envioSituacao;
   const neutro = "inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-[color:var(--border-soft)] bg-white px-3 text-sm font-semibold disabled:opacity-50";
   const destaque = `inline-flex min-h-12 flex-1 items-center justify-center rounded-xl px-3 text-sm font-semibold text-white disabled:opacity-50 ${excluir ? "bg-red-700" : "bg-[color:var(--brand)]"}`;
 
+  function fechar() {
+    onClose();
+    if (feito === "DEFINITIVA") onApagado?.();
+  }
+
   async function confirmar() {
     if (!q.data) return;
+    setApagando(definitiva);
     const confirmado = await envio.enviar(
       {
-        ativo: !excluir,
+        ...(definitiva ? {} : { ativo: !excluir }),
         updatedAtEsperado: q.data.updatedAt,
         motivo: motivo.trim() || `${excluir ? "Exclusão" : "Restauração"} confirmada na tela de cadastros.`,
       },
       envio.uncertain,
     );
     if (confirmado) setFeito(acao);
+    setApagando(false);
   }
 
   const linhas = vinculos
@@ -76,7 +89,7 @@ export function ExcluirCadastro({ tipo, id, nome, onClose }: {
     : [];
 
   return (
-    <Modal titulo={`${excluir ? "Excluir" : "Restaurar"} ${pessoa.toLowerCase()}`} onClose={onClose} busy={envio.busy} compacto>
+    <Modal titulo={`${excluir ? "Excluir" : "Restaurar"} ${pessoa.toLowerCase()}`} onClose={fechar} busy={envio.busy} compacto>
       <p className="text-base font-semibold [overflow-wrap:anywhere]">{nome}</p>
       {!admin ? (
         <>
@@ -88,11 +101,13 @@ export function ExcluirCadastro({ tipo, id, nome, onClose }: {
       ) : feito ? (
         <>
           <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-            {excluir
+            {definitiva
+              ? `${pessoa} excluído definitivamente.`
+              : excluir
               ? `${pessoa} excluído das listas. Para trazer de volta, escolha “Excluídos” em Situação e toque em Restaurar.`
               : `${pessoa} restaurado. Já pode ser usado em novas operações.`}
           </p>
-          <button type="button" className={`${neutro} w-full`} onClick={onClose}>Concluir</button>
+          <button type="button" className={`${neutro} w-full`} onClick={fechar}>Concluir</button>
         </>
       ) : q.isPending ? (
         <p role="status" className="text-sm">Consultando o cadastro…</p>
@@ -103,12 +118,17 @@ export function ExcluirCadastro({ tipo, id, nome, onClose }: {
         </div>
       ) : (
         <>
-          {excluir ? (
+          {definitiva ? (
+            <>
+              <p className="text-sm font-semibold">Excluir definitivamente este cadastro?</p>
+              <p className="text-sm text-[color:var(--muted)]">Ele não possui movimentações e será apagado. Esta operação não poderá ser desfeita.</p>
+            </>
+          ) : excluir ? (
             <>
               <p className="text-sm">
                 {vinculos?.possuiMovimentacoes
-                  ? "Este cadastro possui movimentações financeiras. O histórico e os saldos serão preservados."
-                  : "Este cadastro não possui movimentações."}
+                  ? "Este cadastro possui histórico comercial. Ele será retirado das novas operações, mas seu histórico e suas obrigações financeiras serão preservados."
+                  : "Este fornecedor possui fazenda cadastrada. Ele será retirado das novas operações, e o cadastro e as fazendas serão preservados."}
               </p>
               {vinculos?.possuiMovimentacoes && (
                 <dl className="divide-y divide-[color:var(--border-soft)] rounded-xl bg-[color:var(--surface-200)] px-3 text-sm">
@@ -121,7 +141,7 @@ export function ExcluirCadastro({ tipo, id, nome, onClose }: {
                 </dl>
               )}
               <p className="text-sm text-[color:var(--muted)]">
-                O cadastro sai das listas e não aparece em novas operações. Não é apagado em definitivo: pode ser restaurado quando quiser.
+                Pode ser restaurado quando quiser.
                 {Number(vinculos?.saldoPendente ?? 0) > 0 && ` O saldo continua no Financeiro para ${cliente ? "recebimento" : "pagamento"}.`}
               </p>
             </>

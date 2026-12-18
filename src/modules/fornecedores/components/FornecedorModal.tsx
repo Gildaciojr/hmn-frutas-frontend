@@ -279,7 +279,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
                         <Pencil size={15} aria-hidden="true" />
                         Editar
                       </button>
-                      <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
+                      <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo} onApagado={onClose}/>
                     </div>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-xl border border-[color:var(--border-soft)] p-3">
                       <Info icon={User} label="Nome" value={fornecedor.nome} />
@@ -291,7 +291,7 @@ async function handleUpdateFazenda(data: { nome: string; cidade?: string; estado
                   </>
                 ) : (
                   <>
-                    <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo}/>
+                    <CadastroAcoes tipo="FORNECEDOR" id={fornecedor.id} nome={[fornecedor.nome,fornecedor.sobrenome].filter(Boolean).join(' ')} ativo={fornecedor.ativo} onApagado={onClose}/>
                     <FornecedorForm
                       fornecedor={fornecedor}
                       loading={updating}
