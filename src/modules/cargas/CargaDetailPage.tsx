@@ -1,4 +1,5 @@
 "use client";
+import { romaneioVisivel, documentoInternoDaVenda } from "@/shared/utils/referencia-romaneio";
 import { OperacaoGestao } from "@/modules/gestao/GestaoRegistro";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -250,7 +251,7 @@ export function CargaDetailPage() {
                       <div className="min-w-0">
                         <h2 className="break-words text-sm font-semibold">{v.cliente?.nome ?? v.clienteNomeSnapshot}</h2>
                         <p className="break-words text-xs text-[color:var(--muted)]">
-                          Pedido {v.numeroPedido ?? "—"} · Romaneio {v.numeroRomaneio ?? "—"} · {formatOperationalDate(v.dataVenda)}
+                          Pedido {v.numeroPedido ?? "—"} · Romaneio {romaneioVisivel(v) ?? "—"}{documentoInternoDaVenda(v) ? ` (doc. ${documentoInternoDaVenda(v)})` : ""} · {formatOperationalDate(v.dataVenda)}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">

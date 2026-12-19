@@ -74,6 +74,7 @@ export interface CargaVenda {
   cliente: { id: string; nome: string } | null;
   numeroPedido: string | null;
   numeroRomaneio: string | null;
+  compraOrigemNumeroFolha?: string | null;
   dataVenda: string;
   pesoBruto: number;
   valorTotal: string;

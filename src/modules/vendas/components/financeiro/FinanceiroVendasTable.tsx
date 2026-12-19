@@ -1,4 +1,5 @@
 "use client";
+import { romaneioVisivel, documentoInternoDaVenda } from "@/shared/utils/referencia-romaneio";
 import { VendasGlobais } from "./VendasGlobais";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 
@@ -458,7 +459,7 @@ function VendasRecentesTable() {
           titulo={detalhe.cliente?.nome ?? detalhe.clienteNomeSnapshot ?? "Cliente pendente"}
           identificacao={[
             ["Pedido", detalhe.numeroPedido ?? "—"],
-            ["Romaneio", detalhe.numeroRomaneio ?? "—"],
+            ["Romaneio", `${romaneioVisivel(detalhe) ?? "—"}${documentoInternoDaVenda(detalhe) ? ` (doc. ${documentoInternoDaVenda(detalhe)})` : ""}`],
             ["Folha de origem", detalhe.compraOrigemNumeroFolha ?? detalhe.numeroFolhaOrigemSnapshot ?? "—"],
             ["Data", detalhe.dataVenda ? formatDate(detalhe.dataVenda) : formatDate(detalhe.createdAt)],
             ["Peso (kg)", Number(detalhe.quantidadeKg ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })],

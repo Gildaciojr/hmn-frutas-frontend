@@ -1,5 +1,6 @@
 "use client";
 
+import { romaneioVisivel } from "@/shared/utils/referencia-romaneio";
 import { enumLabel } from "@/shared/utils/enum-label";
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
@@ -92,7 +93,7 @@ export function RelatorioProducao() {
     const vendas = (query.data?.vendas ?? []).map((venda): LinhaRelatorio => ({
       id: venda.id, tipo: "VENDA", data: venda.dataVenda,
       usuarioNome: venda.usuarioResponsavelNome ?? "Sem usuário",
-      documento: venda.numeroRomaneio ?? venda.numeroPedido ?? "-",
+      documento: romaneioVisivel(venda) ?? venda.numeroPedido ?? "-",
       parceiro: venda.cliente?.nome ?? venda.clienteNomeSnapshot ?? "Sem cliente",
       modeloCaminhao: venda.modeloCaminhao ?? "-", kg: venda.pesoLiquido,
       valor: Number(venda.valorTotal),

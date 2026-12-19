@@ -32,6 +32,7 @@ export interface VendaRelatorioItem {
   dataVenda: string;
   numeroPedido: string | null;
   numeroRomaneio: string | null;
+  compraOrigemNumeroFolha?: string | null;
   placa: string | null;
   pesoLiquido: number;
   valorPorKg: number | string;

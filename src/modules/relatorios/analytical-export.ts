@@ -1,3 +1,4 @@
+import { romaneioVisivel } from "@/shared/utils/referencia-romaneio";
 import { acordosDe } from "@/modules/documentos/acordos-relatorio";
 import { camposConsolidados, consolidarFinanceiro, type TituloLido, type TipoRelatorio } from "@/modules/documentos/cargas-report";
 import {
@@ -173,7 +174,7 @@ export async function getVendasExport(
     rows: items.map((item) => [
       formatOperationalDate(item.dataVenda),
       item.cliente?.nome || item.clienteNomeSnapshot || "—",
-      `${item.numeroPedido || "—"} / ${item.numeroRomaneio || "—"}`,
+      `${item.numeroPedido || "—"} / ${romaneioVisivel(item) || "—"}`,
       item.placa || "—",
       item.pesoLiquido,
       number(item.valorPorKg),
