@@ -1,6 +1,8 @@
 "use client";
 import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
 import { ModalidadeVendaSelector } from "@/shared/components/ModalidadeVendaSelector";
+import { ResponsabilidadeFreteSelector } from "@/shared/components/ResponsabilidadeFreteSelector";
+import { custoPrevistoDaEmpresa, isResponsabilidadeFrete, previewTotalComResponsabilidade, rotuloResponsabilidade, type ResponsabilidadeFrete } from "@/shared/utils/responsabilidade-frete";
 import { modalidadeOuPadrao, previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 import { getCarga } from '@/modules/cargas/cargas.service';
 import { CargaOrigemPicker } from './CargaOrigemPicker';
@@ -130,6 +132,9 @@ export function NovaVendaCard({
   const [confirmacaoComercial, setConfirmacaoComercial] = useState<ConfirmacaoComercial | undefined>();
   const [valorNegociadoInput, setValorNegociadoInput] = useState("");
   const [modalidade, setModalidade] = useState<ModalidadeVenda>("VENDA_COLOCADA");
+  // Nova regra de frete (06IJ.13): novas vendas começam em "Sem frete"; vendas antigas ficam nulas e seguem a regra legada.
+  const [responsabilidade, setResponsabilidade] = useState<ResponsabilidadeFrete | null>("SEM_FRETE");
+  const [custoTransportadorInput, setCustoTransportadorInput] = useState("");
   ////////////////////////////////////////////////////////////
   // CLIENTE
   ////////////////////////////////////////////////////////////
@@ -385,6 +390,8 @@ export function NovaVendaCard({
     );
 
     setModalidade(modalidadeOuPadrao(venda.modalidadeVenda));
+    setResponsabilidade(isResponsabilidadeFrete(venda.responsabilidadeFrete) ? venda.responsabilidadeFrete : null);
+    setCustoTransportadorInput(venda.custoFreteTransportador ? String(Math.round(Number(venda.custoFreteTransportador) * 100)) : "");
     setFreteTotalInput(String(Math.round(Number(venda.freteTotal ?? 0) * 100)));
     setIcmsInput(String(Math.round(Number(venda.icmsOutros ?? 0) * 100)));
     setVencimento("");
@@ -702,11 +709,14 @@ export function NovaVendaCard({
   // Venda antiga só passa a descontar o ICMS se o valor for informado de novo.
   const icmsDescontado = !isEditMode || venda?.icmsNoCalculo || icmsAlterado ? icms : 0;
 
-  const modalidadeAlterada = Boolean(isEditMode && venda && modalidade !== modalidadeOuPadrao(venda.modalidadeVenda));
+  const custoTransportador = useMemo(() => parseCurrency(custoTransportadorInput), [custoTransportadorInput]);
+  const freteEfetivo = responsabilidade === "SEM_FRETE" ? 0 : freteTotal;
+  const conversaoFrete = Boolean(isEditMode && venda && responsabilidade !== (isResponsabilidadeFrete(venda.responsabilidadeFrete) ? venda.responsabilidadeFrete : null));
+  const modalidadeAlterada = Boolean(isEditMode && venda && (modalidade !== modalidadeOuPadrao(venda.modalidadeVenda) || conversaoFrete));
   const baseComercialAlterada = Boolean(isEditMode && venda && (
     icmsAlterado || modalidadeAlterada ||
     pesoBrutoNumber !== Number(venda.pesoBruto) || pesoDescontoNumber !== Number(venda.pesoDesconto ?? 0) ||
-    precoMelancia !== Number(venda.precoMelancia) || freteTotal !== Number(venda.freteTotal ?? 0) ||
+    precoMelancia !== Number(venda.precoMelancia) || freteEfetivo !== Number(venda.freteTotal ?? 0) ||
     quantidadeFrutasNumber !== Number(venda.quantidadeFrutas ?? 0)
   ));
 
@@ -757,14 +767,14 @@ export function NovaVendaCard({
 
   const valorTotal = useMemo(() => {
     if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal);
-    const calculado = previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
+    const calculado = responsabilidade ? previewTotalComResponsabilidade(responsabilidade, valorMelancia, freteEfetivo, icmsDescontado) : previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
 
     if (calculado <= 0) {
       return 0;
     }
 
     return calculado;
-  }, [modalidade, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
+  }, [modalidade, responsabilidade, freteEfetivo, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
 
   ////////////////////////////////////////////////////////////
   // ESTOQUE
@@ -832,7 +842,11 @@ export function NovaVendaCard({
       return;
     }
     if (modalidadeAlterada && confirmacaoComercial !== ConfirmacaoComercial.RECALCULAR && confirmacaoComercial !== ConfirmacaoComercial.NEGOCIAR) {
-      setError("Mudar a modalidade altera o total da venda: confirme com Recalcular ou Negociar.");
+      setError("Mudar a modalidade ou a regra de frete altera o total da venda: confirme com Recalcular ou Negociar.");
+      return;
+    }
+    if (responsabilidade && responsabilidade !== "SEM_FRETE" && freteTotal <= 0) {
+      setError("Informe o valor do frete ou escolha \"Sem frete\".");
       return;
     }
     if (!Number.isFinite(pesoBrutoNumber) || !Number.isFinite(pesoDescontoNumber) ||
@@ -1013,9 +1027,11 @@ export function NovaVendaCard({
 
         ...(confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? { valorMelancia } : {}),
 
-        freteTotal,
+        freteTotal: freteEfetivo,
 
-        ...(!isEditMode || modalidadeAlterada ? { modalidadeVenda: modalidade } : {}),
+        ...(responsabilidade
+          ? { responsabilidadeFrete: responsabilidade, ...(responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" && custoTransportador > 0 ? { custoFreteTransportador: custoTransportador } : {}) }
+          : !isEditMode || modalidadeAlterada ? { modalidadeVenda: modalidade } : {}),
 
         ...(isEditMode ? (icmsAlterado ? { icmsOutros: icms } : {}) : icms > 0 ? { icmsOutros: icms } : {}),
         ...(vencimento ? { vencimento } : {}),
@@ -1088,6 +1104,8 @@ export function NovaVendaCard({
       setPrecoMelanciaInput("");
 
       setFreteTotalInput("");
+      setResponsabilidade("SEM_FRETE");
+      setCustoTransportadorInput("");
       setIcmsInput("");
       setVencimento("");
 
@@ -1175,8 +1193,14 @@ export function NovaVendaCard({
     { label: "Preço da melancia (kg)", value: formatCurrency(precoMelancia) },
     { label: "Confirmação comercial", value: rotuloConfirmacao },
     { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
-    { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada" },
-    { label: modalidade === "VENDA_MAIS_FRETE" ? "Frete (somado)" : "Frete (descontado)", value: formatCurrency(freteTotal) },
+    ...(responsabilidade ? [
+      { label: "Frete", value: rotuloResponsabilidade(responsabilidade) },
+      ...(responsabilidade === "SEM_FRETE" ? [] : [{ label: responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" ? "Frete cobrado (somado)" : "Valor do frete", value: formatCurrency(freteEfetivo) }]),
+      ...(custoPrevistoDaEmpresa(responsabilidade, freteEfetivo, custoTransportador) > 0 ? [{ label: "Custo previsto da HMN", value: formatCurrency(custoPrevistoDaEmpresa(responsabilidade, freteEfetivo, custoTransportador)) }] : []),
+    ] : [
+      { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada" },
+      { label: modalidade === "VENDA_MAIS_FRETE" ? "Frete (somado)" : "Frete (descontado)", value: formatCurrency(freteTotal) },
+    ]),
     { label: "Adiantamento", value: formatCurrency(icms) },
     { label: "Vencimento", value: vencimento ? vencimento.split("-").reverse().join("/") : "—" },
     { label: "Observações", value: observacoes || "—" },
@@ -4528,6 +4552,30 @@ export function NovaVendaCard({
             </div>
 
 
+            {responsabilidade && (
+              <ResponsabilidadeFreteSelector
+                value={responsabilidade}
+                onChange={(next) => { setResponsabilidade(next); if (next === "SEM_FRETE") setFreteTotalInput(""); if (next !== "EMPRESA_COBRA_DO_CLIENTE") setCustoTransportadorInput(""); setConfirmacaoComercial(undefined); }}
+                valorFrete={formatCurrencyInput(freteTotalInput)}
+                onValorFreteChange={(e) => updateCommercialText(setFreteTotalInput, freteTotalInput, normalizeMoneyEdit(e.target.value, freteTotalInput, e.nativeEvent as InputEvent), true)}
+                frete={freteEfetivo}
+                custoTransportador={formatCurrencyInput(custoTransportadorInput)}
+                onCustoTransportadorChange={(e) => setCustoTransportadorInput(normalizeMoneyEdit(e.target.value, custoTransportadorInput, e.nativeEvent as InputEvent))}
+                custo={custoTransportador}
+                mercadoria={valorMelancia}
+                total={valorTotal}
+              />
+            )}
+            {!responsabilidade && (
+              <div className="min-w-0 space-y-1 rounded-xl border border-dashed border-[color:var(--border-soft)] p-2 text-xs text-[color:var(--muted)]">
+                <p>Esta venda usa a regra de frete anterior ({modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada"}). O cálculo original é preservado ao editar outros dados.</p>
+                <button type="button" className="min-h-11 rounded-lg border border-[color:var(--border-soft)] px-3 font-semibold text-[color:var(--foreground)]"
+                  onClick={() => { setResponsabilidade(freteTotal > 0 ? (modalidade === "VENDA_MAIS_FRETE" ? "EMPRESA_COBRA_DO_CLIENTE" : "CLIENTE_PAGA_TRANSPORTADOR") : "SEM_FRETE"); setConfirmacaoComercial(undefined); }}>
+                  Converter para a nova regra de frete
+                </button>
+              </div>
+            )}
+            {!responsabilidade && (<>
             {/* VALOR DO FRETE */}
             <div className="space-y-1">
               {/* LABEL */}
@@ -4752,16 +4800,17 @@ export function NovaVendaCard({
               </div>
             </div>
             <ModalidadeVendaSelector value={modalidade} onChange={(value) => { setModalidade(value); if (isEditMode) setConfirmacaoComercial(undefined); }} />
+            </>)}
             {/* TOTAL: apresentacao, nao editavel (valor derivado das formulas existentes) */}
             <dl className="min-w-0 space-y-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] px-3 py-2 text-sm">
               <div className="flex min-w-0 items-baseline justify-between gap-3">
                 <dt className="text-[color:var(--muted)]">{confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria"}</dt>
                 <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(valorMelancia)}</dd>
               </div>
-              <div className="flex min-w-0 items-baseline justify-between gap-3">
+              {!responsabilidade && <div className="flex min-w-0 items-baseline justify-between gap-3">
                 <dt className="text-[color:var(--muted)]">{modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
                 <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
-              </div>
+              </div>}
               {icmsDescontado > 0 && (
                 <div className="flex min-w-0 items-baseline justify-between gap-3">
                   <dt className="text-[color:var(--muted)]">Adiantamento</dt>

@@ -32,7 +32,8 @@ import { useFazendasFornecedor } from "@/modules/fornecedores/hooks/useFornecedo
 
 import { useCompras } from "./hooks/useCompras";
 import { useQueryClient } from "@tanstack/react-query";
-import { emptyInitialSale, initialSalePending, initialSaleTotals, type InitialSaleDraft } from "./initial-sale";
+import { novaVendaInicial, initialSalePending, initialSaleTotals, type InitialSaleDraft } from "./initial-sale";
+import { rotuloResponsabilidade } from "@/shared/utils/responsabilidade-frete";
 import { Segmented, VendaInicialStep, WizardField, money, useWizardClients, weight } from "./components/VendaInicialStep";
 import { RomaneioShareActions, type RomaneioShareActionsProps } from "@/shared/components/RomaneioShareActions";
 
@@ -97,7 +98,7 @@ export function NovaCompraCard() {
   const [open, setOpen] = useState(false);
   // Etapa visual do modal (somente apresentação abaixo de 1280 px).
   const [formStep, setFormStep] = useState(1);
-  const [venda, setVenda] = useState<InitialSaleDraft>(emptyInitialSale);
+  const [venda, setVenda] = useState<InitialSaleDraft>(novaVendaInicial);
   const queryClient = useQueryClient();
   const patchVenda = useCallback((patch: Partial<InitialSaleDraft>) => setVenda((current) => ({ ...current, ...patch })), []);
   const [stepBlocked, setStepBlocked] = useState(0);
@@ -617,8 +618,9 @@ export function NovaCompraCard() {
             quantidadeFrutas: vendaInicial.frutas,
             precoMelancia: vendaInicial.preco,
             freteTotal: vendaInicial.frete,
-            tipoFrete: venda.tipoFrete,
-            modalidadeVenda: venda.modalidade,
+            ...(venda.responsabilidade
+              ? { responsabilidadeFrete: venda.responsabilidade, ...(venda.responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" && vendaInicial.custoTransportador > 0 ? { custoFreteTransportador: vendaInicial.custoTransportador } : {}) }
+              : { tipoFrete: venda.tipoFrete, modalidadeVenda: venda.modalidade }),
             icmsOutros: vendaInicial.icms > 0 ? vendaInicial.icms : undefined,
           },
         });
@@ -699,7 +701,7 @@ export function NovaCompraCard() {
 
       setObservacoes("");
       setVencimentoCompra("");
-      setVenda(emptyInitialSale);
+      setVenda(novaVendaInicial);
 
       ////////////////////////////////////////////////////////
       // FORNECEDOR / FAZENDA
@@ -828,8 +830,9 @@ export function NovaCompraCard() {
     { label: "Frutas", value: venda.quantidadeFrutas || "—" },
     { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
     { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
-    { label: "Frete por conta", value: venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" },
+    { label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" },
     { label: "Valor do frete", value: money(totaisVenda.frete) },
+    ...(totaisVenda.custoPrevisto > 0 ? [{ label: "Custo previsto de frete da HMN", value: money(totaisVenda.custoPrevisto) }] : []),
     { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
     { label: "Total da venda", value: money(totaisVenda.total), strong: true },
   ];
@@ -2263,9 +2266,11 @@ export function NovaCompraCard() {
                   <section data-step="4" aria-label="Frete" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
                     {venda.ativa ? (
                       <>
+                        {!venda.responsabilidade && <>
                         <Segmented label="Frete por conta do" value={venda.tipoFrete} onChange={(tipoFrete) => patchVenda({ tipoFrete })}
                           options={[{ value: "FOB", label: "Cliente (FOB)" }, { value: "CIF", label: "Empresa (CIF)" }]} />
                         <WizardField label="Valor do frete da venda" unit="R$" value={venda.frete} onChange={(frete) => patchVenda({ frete })} hint="Descontado do total da venda." />
+                        </>}
                         <WizardField label="ICMS / outros da venda" unit="R$" value={venda.icms} onChange={(icms) => patchVenda({ icms })} hint="Opcional. Descontado do total da venda. O ICMS da compra fica no campo acima." />
                       </>
                     ) : (

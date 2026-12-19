@@ -1,6 +1,7 @@
 import { parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
 import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
 import { previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
+import { custoPrevistoDaEmpresa, previewTotalComResponsabilidade, type ResponsabilidadeFrete } from "@/shared/utils/responsabilidade-frete";
 /**
  * Venda inicial dentro do assistente de carga. Repete apenas as contas que a
  * tela de venda já faz (líquido = bruto - desconto; mercadoria = líquido x
@@ -18,11 +19,17 @@ export interface InitialSaleDraft {
   tipoFrete: "CIF" | "FOB";
   icms: string;
   modalidade: ModalidadeVenda;
+  /** Nova regra de frete (06IJ.13). Ausente = regra legada por modalidade. */
+  responsabilidade?: ResponsabilidadeFrete;
+  custoTransportador?: string;
 }
 
 export const emptyInitialSale: InitialSaleDraft = {
   ativa: false, clienteId: "", pesoBruto: "", quantidadeFrutas: "", pesoDesconto: "", preco: "", vencimento: "", frete: "", tipoFrete: "FOB", icms: "", modalidade: "VENDA_COLOCADA",
 };
+
+/** Rascunho de venda inicial para novas operações: começa em "Sem frete". */
+export const novaVendaInicial: InitialSaleDraft = { ...emptyInitialSale, responsabilidade: "SEM_FRETE" };
 
 /** Número digitado em pt-BR; vazio conta como zero, inválido vira NaN. */
 export function typedNumber(value: string): number {
@@ -36,13 +43,16 @@ export function initialSaleTotals(draft: InitialSaleDraft) {
   const pesoBruto = parseWeightInput(draft.pesoBruto);
   const pesoDesconto = parseWeightInput(draft.pesoDesconto, true);
   const preco = typedNumber(draft.preco);
-  const frete = typedNumber(draft.frete);
+  const freteDigitado = typedNumber(draft.frete);
+  const frete = draft.responsabilidade === "SEM_FRETE" ? 0 : freteDigitado;
+  const custoTransportador = typedNumber(draft.custoTransportador ?? "");
   const icms = typedNumber(draft.icms);
   const pesoLiquido = pesoBruto - pesoDesconto > 0 ? pesoBruto - pesoDesconto : 0;
   const mercadoria = pesoLiquido && preco ? previewMoneyProduct(pesoLiquido, preco) : 0;
-  const calculated = previewTotalVenda(draft.modalidade, mercadoria, frete, icms);
+  const calculated = draft.responsabilidade ? previewTotalComResponsabilidade(draft.responsabilidade, mercadoria, frete, icms) : previewTotalVenda(draft.modalidade, mercadoria, frete, icms);
+  const custoPrevisto = draft.responsabilidade ? custoPrevistoDaEmpresa(draft.responsabilidade, frete, custoTransportador) : 0;
   const total = calculated > 0 ? calculated : 0;
-  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total };
+  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, custoTransportador, custoPrevisto, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total };
 }
 
 export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: number): string[] {
@@ -55,6 +65,7 @@ export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: numbe
   if (!(Number.isInteger(t.frutas) && t.frutas > 0)) missing.push("Frutas da venda");
   if (!Number.isFinite(t.pesoDesconto) || t.pesoDesconto < 0 || t.pesoDesconto > t.pesoBruto) missing.push("Desconto da venda");
   if (!(t.preco > 0)) missing.push("Preço de venda");
+  if (draft.responsabilidade && draft.responsabilidade !== "SEM_FRETE" && !(t.frete > 0)) missing.push("Valor do frete (ou escolha Sem frete)");
   if (!(t.total > 0)) missing.push("Total da venda acima de zero");
   return missing;
 }
