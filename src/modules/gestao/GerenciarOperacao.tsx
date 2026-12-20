@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, PackageCheck, PackageX, Pe
 import { api } from "@/core/http/api";
 import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { SecaoArquivo } from "@/modules/arquivo-operacao/SecaoArquivo";
+import { SecaoFreteTransportador } from "./SecaoFreteTransportador";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { operationalMessage } from "@/shared/utils/operational-message";
 import type { ExpectedVersion } from "@/shared/utils/operational-version";
@@ -360,6 +361,7 @@ export function GerenciarOperacao({
         </p>
       )}
       {painelFinanceiro}
+      {venda && <SecaoFreteTransportador vendaId={id} admin={permissoes.admin} aoAlterar={() => void recarregar().then(setResumo, () => undefined)} />}
       {permissoes.admin && (
         <SecaoCancelamento
           rotulo={venda ? "Recebimentos desta venda: cancelar um lançamento errado" : "Pagamentos desta compra: cancelar um lançamento errado"}
