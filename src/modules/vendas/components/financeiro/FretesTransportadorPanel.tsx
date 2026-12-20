@@ -38,7 +38,7 @@ export function FretesTransportadorPanel({ admin }: { admin: boolean }) {
           <li key={item.vendaId} className="rounded-2xl border border-[color:var(--border-soft)] p-3">
             <button type="button" className="flex min-h-11 w-full flex-wrap items-baseline justify-between gap-2 text-left" aria-expanded={aberta === item.vendaId} onClick={() => setAberta(aberta === item.vendaId ? null : item.vendaId)}>
               <span className="min-w-0 break-words text-sm font-semibold">Romaneio {item.romaneio ?? "—"} · {item.cliente ?? "Cliente"}</span>
-              <span className="text-sm tabular-nums">A pagar {brl(item.pendente)} <span className="text-xs text-[color:var(--muted)]">de {brl(item.custoPrevisto)}</span></span>
+              <span className="text-sm tabular-nums">{Number(item.pendenteBloqueado) > 0 ? <>Saldo bloqueado (venda cancelada) {brl(item.pendenteBloqueado)}</> : <>A pagar {brl(item.pendente)}</>} <span className="text-xs text-[color:var(--muted)]">de {brl(item.custoPrevisto)}</span></span>
             </button>
             {aberta === item.vendaId && <div className="mt-2"><SecaoFreteTransportador vendaId={item.vendaId} admin={admin} aoAlterar={() => void carregar()} /></div>}
           </li>

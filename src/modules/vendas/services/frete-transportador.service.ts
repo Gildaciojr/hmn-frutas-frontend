@@ -25,6 +25,8 @@ export interface ResumoFrete {
   custoPrevisto: string;
   pago: string;
   pendente: string;
+  /** Saldo de venda cancelada: preservado, mas bloqueado para novos pagamentos. */
+  pendenteBloqueado: string;
   excedente: string;
   resultadoPrevisto: string;
   resultadoRealizado: string;
@@ -33,7 +35,7 @@ export interface ResumoFrete {
 }
 
 export interface RelatorioFrete {
-  totais: { freteCobrado: string; custoPrevisto: string; pago: string; pendente: string };
+  totais: { freteCobrado: string; custoPrevisto: string; pago: string; pendente: string; pendenteBloqueado: string };
   itens: ResumoFrete[];
 }
 

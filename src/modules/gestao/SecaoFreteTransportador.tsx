@@ -80,7 +80,7 @@ export function SecaoFreteTransportador({ vendaId, admin, aoAlterar }: { vendaId
           <p className="text-xs text-[color:var(--muted)]">Só este registro gera saída de caixa. O custo previsto sozinho não movimenta o caixa.</p>
         </div>
       )}
-      {resumo.statusVenda === "CANCELADA" && <p className="text-xs text-[color:var(--muted)]">Venda cancelada: os pagamentos já feitos continuam registrados e novos pagamentos não são aceitos.</p>}
+      {resumo.statusVenda === "CANCELADA" && <p className="text-xs text-[color:var(--muted)]">Venda cancelada: os pagamentos já feitos continuam registrados e novos pagamentos não são aceitos.{Number(resumo.pendenteBloqueado) > 0 && ` Saldo de ${brl(resumo.pendenteBloqueado)} preservado e bloqueado para pagamento; regularize com o proprietário.`}</p>}
       {resumo.pagamentos.length > 0 && (
         <ul className="space-y-2" aria-label="Pagamentos ao transportador">
           {resumo.pagamentos.map((p) => (
