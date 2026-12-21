@@ -1202,8 +1202,8 @@ export function NovaVendaCard({
     ...(regraAtual ? [
       { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" },
       { label: "Valor da venda", value: formatCurrency(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda) },
-      { label: "Frete (pago ao motorista)", value: formatCurrency(freteTotal) },
-      { label: "Devido à HMN", value: formatCurrency(valorTotal) },
+      { label: "Frete", value: formatCurrency(freteTotal) },
+      { label: "Valor a receber", value: formatCurrency(valorTotal) },
     ] : responsabilidade ? [
       { label: "Frete", value: rotuloResponsabilidade(responsabilidade) },
       ...(responsabilidade === "SEM_FRETE" ? [] : [{ label: responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" ? "Frete cobrado (somado)" : "Valor do frete", value: formatCurrency(freteEfetivo) }]),
@@ -4815,8 +4815,8 @@ export function NovaVendaCard({
                 <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(regraAtual ? composicaoRegraAtual(modalidade, valorMelancia, freteTotal, 0).valorVenda : valorMelancia)}</dd>
               </div>
               {!responsabilidade && (!regraAtual || freteTotal > 0) && <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <dt className="text-[color:var(--muted)]">{regraAtual ? "Frete (pago ao motorista)" : modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
-                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{!regraAtual && modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
+                <dt className="text-[color:var(--muted)]">{regraAtual ? "Frete" : modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{regraAtual ? "" : modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
               </div>}
               {icmsDescontado > 0 && (
                 <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -4825,7 +4825,7 @@ export function NovaVendaCard({
                 </div>
               )}
               <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-[color:var(--border-soft)] pt-2">
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">{regraAtual ? "Devido à HMN" : "Total da venda"}</dt>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">{regraAtual ? "Valor a receber" : "Total da venda"}</dt>
                 <dd className="min-w-0 break-words text-right text-[clamp(1.15rem,5.5vw,1.5rem)] font-semibold tabular-nums tracking-tight">{hasValue ? formatCurrency(valorTotal) : "—"}</dd>
               </div>
             </dl>

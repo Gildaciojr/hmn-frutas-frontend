@@ -832,10 +832,10 @@ export function NovaCompraCard() {
     { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
     { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
     ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: "Valor da venda", value: money(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
-    { label: venda.regraAtual ? "Frete (pago ao motorista)" : "Valor do frete", value: money(totaisVenda.frete) },
+    { label: venda.regraAtual ? "Frete" : "Valor do frete", value: money(totaisVenda.frete) },
     ...(totaisVenda.custoPrevisto > 0 ? [{ label: "Custo previsto de frete da HMN", value: money(totaisVenda.custoPrevisto) }] : []),
     { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
-    { label: venda.regraAtual ? "Devido à HMN" : "Total da venda", value: money(totaisVenda.total), strong: true },
+    { label: venda.regraAtual ? "Valor a receber" : "Total da venda", value: money(totaisVenda.total), strong: true },
   ];
   const totalCompraTexto = Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0 ? money(valorFinalEfetivo) : "—";
   const totalVendaTexto = venda.ativa && totaisVenda.total > 0 ? money(totaisVenda.total) : "—";

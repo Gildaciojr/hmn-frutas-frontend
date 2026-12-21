@@ -106,7 +106,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
       </header>
 
       <div className="mt-2.5 rounded-xl bg-[color:var(--surface-200,#f8fafc)] px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">{venda.regraFrete === REGRA_FRETE_ATUAL ? "Devido à HMN" : "Valor da venda"}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">{venda.regraFrete === REGRA_FRETE_ATUAL ? "Valor a receber" : "Valor da venda"}</p>
         <p className={`text-[20px] font-semibold leading-tight tracking-tight tabular-nums ${vendaCancelada ? "text-slate-500 line-through" : "text-emerald-700"}`}>
           {dinheiro(t.valor)}
         </p>
@@ -115,7 +115,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
           <p className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-[12px] tabular-nums">
             {valorPago > 0 && <span className="text-emerald-700">Recebido {dinheiro(valorPago)}</span>}
             <span className={valorRestante > 0 ? "font-semibold text-amber-700" : "text-[color:var(--muted)]"}>
-              {valorRestante > 0 ? "A receber" : "Saldo"} {dinheiro(valorRestante)}
+              {valorRestante > 0 ? (venda.regraFrete === REGRA_FRETE_ATUAL ? "Falta receber" : "A receber") : "Saldo"} {dinheiro(valorRestante)}
             </span>
           </p>
         )}
@@ -131,10 +131,10 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
         <Dado rotulo="Média" valor={`${Number(venda.mediaFruta ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`} />
         <Dado rotulo="Preço/kg" valor={dinheiro(venda.precoMelancia)} />
         {venda.regraFrete === REGRA_FRETE_ATUAL && <>
+          <Dado rotulo="Modalidade" valor={venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado"} />
           <Dado rotulo="Valor da venda" valor={dinheiro(composicaoRegraAtual(venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "VENDA_MAIS_FRETE" : "VENDA_COLOCADA", parseDecimal(venda.valorMelancia), frete, 0).valorVenda)} />
-          <Dado rotulo="Devido à HMN" valor={dinheiro(venda.valorTotal)} />
         </>}
-        {frete !== 0 && <Dado rotulo={venda.regraFrete === REGRA_FRETE_ATUAL ? "Frete (motorista)" : "Frete"} valor={dinheiro(frete)} />}
+        {frete !== 0 && <Dado rotulo="Frete" valor={dinheiro(frete)} />}
         {adiantamento !== 0 && (
           <Dado
             rotulo={venda.icmsNoCalculo === false ? "Adiantamento (informado)" : "Adiantamento"}
