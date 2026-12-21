@@ -558,6 +558,7 @@ export interface ClienteResumo {
 
       icmsNoCalculo?: boolean;
       regraFrete?: number | null;
+      descontoFinanceiro?: string | number | null;
       valorMelancia?: string | number;
 
       ////////////////////////////////////////////////////////

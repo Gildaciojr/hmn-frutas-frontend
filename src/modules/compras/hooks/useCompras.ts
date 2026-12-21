@@ -123,6 +123,7 @@ export interface Compra {
   motoristaTelefone?: string | null;
 
   icmsOutros?: string | number | null;
+  descontoFinanceiro?: string | number | null;
   icmsNoCalculo?: boolean;
 
   ////////////////////////////////////////////////////////////
@@ -265,6 +266,7 @@ export interface CreateCompraPayload {
   motoristaTelefone?: string;
 
   icmsOutros?: number;
+  descontoFinanceiro?: number;
 
   ////////////////////////////////////////////////////////////
   // PESAGEM

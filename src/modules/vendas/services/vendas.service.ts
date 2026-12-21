@@ -141,6 +141,7 @@ export interface Venda {
   descontoValor?: string | number | null;
 
   icmsOutros?: string | number | null;
+  descontoFinanceiro?: string | number | null;
   icmsNoCalculo?: boolean;
 
   valorMelancia?: string | number;
@@ -354,6 +355,7 @@ export interface CreateVendaPayload {
   descontoValor?: number;
 
   icmsOutros?: number;
+  descontoFinanceiro?: number;
 
   valorMelancia?: number;
 

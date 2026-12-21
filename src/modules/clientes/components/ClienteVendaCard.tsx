@@ -132,7 +132,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
         <Dado rotulo="Preço/kg" valor={dinheiro(venda.precoMelancia)} />
         {venda.regraFrete === REGRA_FRETE_ATUAL && <>
           <Dado rotulo="Modalidade" valor={venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado"} />
-          <Dado rotulo="Valor da venda" valor={dinheiro(composicaoRegraAtual(venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "VENDA_MAIS_FRETE" : "VENDA_COLOCADA", parseDecimal(venda.valorMelancia), frete, 0).valorVenda)} />
+          <Dado rotulo="Valor da venda" valor={dinheiro(composicaoRegraAtual(venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "VENDA_MAIS_FRETE" : "VENDA_COLOCADA", parseDecimal(venda.valorMelancia), frete, 0).valorVenda - Number(venda.descontoFinanceiro ?? 0))} />
         </>}
         {frete !== 0 && <Dado rotulo="Frete" valor={dinheiro(frete)} />}
         {adiantamento !== 0 && (

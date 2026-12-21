@@ -1,4 +1,5 @@
 "use client";
+import { descontoInvalido, MENSAGEM_DESCONTO_INVALIDO, valorComDesconto } from "@/shared/utils/desconto-financeiro";
 import { parseWeightInput, parseIntegerInput, maskWeight, maskInteger, displayWeight, displayInteger, handleMaskedChange } from "@/shared/utils/weight-input";
 import { parseMoneyInput, normalizeMoneyEdit, moneyInputDigits } from "@/shared/utils/money-input";
 
@@ -61,6 +62,8 @@ export interface CompraFormValues {
 
   dataCompra: string;
   vencimento?: string;
+  /** Centavos; desconto financeiro (06IJ.15). */
+  descontoFinanceiro?: string;
 
   modeloCaminhao: ModeloCaminhao;
 
@@ -263,6 +266,11 @@ export function CompraForm({
   // VALIDAÇÃO
   ////////////////////////////////////////////////////////////
 
+  const desconto = parseMoneyInput(values.descontoFinanceiro ?? "");
+  const descontoAnterior = parseMoneyInput(originalValues?.descontoFinanceiro ?? "");
+  const descontoAlterado = desconto !== descontoAnterior;
+  const erroDesconto = valorFinalEfetivo > 0 && descontoInvalido(valorFinalEfetivo, desconto);
+
   const baseComercialAlterada = originalValues !== undefined && purchaseCommercialRevision(values) !== purchaseCommercialRevision(originalValues);
 
   // Espelha as regras do backend: data, vencimento, valores, vínculos e folha exigem motivo auditável.
@@ -274,10 +282,12 @@ export function CompraForm({
     values.fornecedorId !== originalValues.fornecedorId ||
     values.fazendaFornecedorId !== originalValues.fazendaFornecedorId ||
     (values.numeroFolha ?? "").trim() !== (originalValues.numeroFolha ?? "").trim() ||
-    values.valorTotalManual !== originalValues.valorTotalManual
+    values.valorTotalManual !== originalValues.valorTotalManual ||
+    descontoAlterado
   );
 
   const isValid =
+    !erroDesconto && Number.isFinite(desconto) &&
     (!motivoObrigatorio || motivo.trim().length > 0) &&
     ((mode === "edit" && !baseComercialAlterada) || (Number.isFinite(calculo.kgLiquido) && calculo.kgLiquido > 0 &&
     Number.isFinite(calculo.descontoKgCalculado) && calculo.descontoKgCalculado >= 0)) &&
@@ -361,6 +371,7 @@ export function CompraForm({
       observacoes: values.observacoes,
     };
 
+    if (mode === "edit" ? descontoAlterado || (values.confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR && descontoAnterior > 0) : desconto > 0) payload.descontoFinanceiro = desconto;
     payload.confirmacaoComercial = values.confirmacaoComercial;
     if ((mode === "create" && values.editarValorFinal) || values.confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR) {
       payload.valorTotal = valorFinalEfetivo;
@@ -490,6 +501,13 @@ export function CompraForm({
           <input type="date" aria-label="Vencimento da compra" value={values.vencimento ?? ""}
             onChange={(event) => onChange("vencimento", event.target.value)} className="h-11 w-full rounded-xl border px-3" />
           <p className="mt-1 text-xs text-slate-600">Em branco: sem data de vencimento.</p>
+        </div>
+        <div>
+          <label className="mb-2 block text-sm font-medium">Desconto (R$)</label>
+          <Input label="Desconto (R$)" value={values.descontoFinanceiro ?? ""} onChange={(value) => onChange("descontoFinanceiro", value)} />
+          <p role="status" className={`mt-1 text-xs ${erroDesconto ? "text-red-700" : "text-slate-600"}`}>
+            {erroDesconto ? MENSAGEM_DESCONTO_INVALIDO : `Valor final: ${(Number.isFinite(valorFinalEfetivo) ? valorComDesconto(valorFinalEfetivo, desconto) : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
+          </p>
         </div>
         <div>
           <label className="mb-2 block text-sm font-medium">Nº Folha</label>

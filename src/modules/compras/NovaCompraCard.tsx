@@ -1,4 +1,5 @@
 "use client";
+import { descontoInvalido, valorComDesconto } from "@/shared/utils/desconto-financeiro";
 import { previewMoneyProduct, previewMoneyDifference } from "@/shared/utils/decimal-preview";
 import { operationalMessage } from "@/shared/utils/operational-message";
 import { ConfirmacaoComercial } from "@/shared/types/commercial-confirmation";
@@ -126,6 +127,7 @@ export function NovaCompraCard() {
   );
 
   const [vencimentoCompra, setVencimentoCompra] = useState("");
+  const [descontoCompra, setDescontoCompra] = useState("");
 
   const [numeroFolhaManual, setNumeroFolhaManual] = useState<boolean>(false);
 
@@ -458,11 +460,16 @@ export function NovaCompraCard() {
     return calculo.valorTotal;
   }, [editarValorFinal, valorTotalManual, calculo.valorTotal]);
 
+  const descontoFinanceiro = parseMoneyInput(descontoCompra);
+  const erroDesconto = valorFinalEfetivo > 0 && descontoInvalido(valorFinalEfetivo, descontoFinanceiro);
+  const valorAPagar = erroDesconto ? 0 : valorComDesconto(valorFinalEfetivo, descontoFinanceiro);
+
   ////////////////////////////////////////////////////////////
   // VALIDAÇÃO
   ////////////////////////////////////////////////////////////
 
   const isValid =
+    !erroDesconto && Number.isFinite(descontoFinanceiro) &&
     Number.isFinite(calculo.kgLiquido) && calculo.kgLiquido > 0 &&
     Number.isFinite(calculo.descontoKgCalculado) && calculo.descontoKgCalculado >= 0 &&
     parsed.kgBruto > 0 &&
@@ -588,6 +595,7 @@ export function NovaCompraCard() {
 
         valorTotal: editarValorFinal ? valorFinalEfetivo : undefined,
         confirmacaoComercial: editarValorFinal ? ConfirmacaoComercial.NEGOCIAR : undefined,
+        descontoFinanceiro: descontoFinanceiro > 0 ? descontoFinanceiro : undefined,
 
         //////////////////////////////////////////////////////
         // LEGADO
@@ -623,6 +631,7 @@ export function NovaCompraCard() {
               ? { responsabilidadeFrete: venda.responsabilidade, ...(venda.responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" && vendaInicial.custoTransportador > 0 ? { custoFreteTransportador: vendaInicial.custoTransportador } : {}) }
               : venda.regraAtual ? { modalidadeVenda: venda.modalidade } : { tipoFrete: venda.tipoFrete, modalidadeVenda: venda.modalidade }),
             icmsOutros: vendaInicial.icms > 0 ? vendaInicial.icms : undefined,
+            descontoFinanceiro: vendaInicial.desconto > 0 ? vendaInicial.desconto : undefined,
           },
         });
         compraSalva = operacao.compra;
@@ -702,6 +711,7 @@ export function NovaCompraCard() {
 
       setObservacoes("");
       setVencimentoCompra("");
+      setDescontoCompra("");
       setVenda(novaVendaInicial);
 
       ////////////////////////////////////////////////////////
@@ -748,6 +758,7 @@ export function NovaCompraCard() {
     safra,
     dataCompra,
     vencimentoCompra,
+    descontoFinanceiro,
     numeroFolhaManual,
     numeroFolha,
 
@@ -804,8 +815,9 @@ export function NovaCompraCard() {
     { label: "Preço por kg", value: moedaRevisao(parsed.precoKg) },
     { label: "Despesas", value: moedaRevisao(parsed.despesas) },
     { label: "ICMS / outros", value: moedaRevisao(parsed.icmsOutros) },
+    ...(descontoFinanceiro > 0 ? [{ label: "Desconto (R$)", value: moedaRevisao(descontoFinanceiro) }] : []),
     { label: "Observações", value: observacoes || "—" },
-    { label: editarValorFinal ? "Valor final (manual)" : "Valor total", value: moedaRevisao(valorFinalEfetivo), strong: true },
+    { label: editarValorFinal && !(descontoFinanceiro > 0) ? "Valor final (manual)" : "Valor total", value: moedaRevisao(valorAPagar), strong: true },
   ];
 
   const pendenciasCompra = [
@@ -818,6 +830,7 @@ export function NovaCompraCard() {
     { falta: !(Number.isInteger(parsed.quantidadeFrutas) && parsed.quantidadeFrutas > 0), label: "Quantidade de frutas", step: 2 },
     { falta: !(parsed.precoKg > 0), label: "Preço por kg", step: 2 },
     { falta: !(Number.isFinite(parsed.despesas) && Number.isFinite(parsed.icmsOutros)), label: "Despesas válidas", step: 2 },
+    { falta: erroDesconto || !Number.isFinite(descontoFinanceiro), label: "Desconto menor que o valor da compra", step: 1 },
     { falta: editarValorFinal && !(Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0), label: "Valor final manual", step: 5 },
     ...initialSalePending(venda, parsed.kgBruto > 0 ? parsed.kgBruto : 0).map((label) => ({ falta: true, label, step: 3 })),
   ].filter((item) => item.falta);
@@ -831,16 +844,17 @@ export function NovaCompraCard() {
     { label: "Frutas", value: venda.quantidadeFrutas || "—" },
     { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
     { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
-    ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: "Valor da venda", value: money(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
+    ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: "Valor da venda", value: money(valorComDesconto(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda, totaisVenda.desconto)) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
     { label: venda.regraAtual ? "Frete" : "Valor do frete", value: money(totaisVenda.frete) },
     ...(totaisVenda.custoPrevisto > 0 ? [{ label: "Custo previsto de frete da HMN", value: money(totaisVenda.custoPrevisto) }] : []),
     { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
+    ...(totaisVenda.desconto > 0 ? [{ label: "Desconto da venda (R$)", value: money(totaisVenda.desconto) }] : []),
     { label: venda.regraAtual ? "Valor a receber" : "Total da venda", value: money(totaisVenda.total), strong: true },
   ];
-  const totalCompraTexto = Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0 ? money(valorFinalEfetivo) : "—";
+  const totalCompraTexto = Number.isFinite(valorAPagar) && valorAPagar > 0 ? money(valorAPagar) : "—";
   const totalVendaTexto = venda.ativa && totaisVenda.total > 0 ? money(totaisVenda.total) : "—";
   // Diferença aritmética entre valores registrados; não é lucro ou margem efetiva.
-  const margem = venda.ativa && totaisVenda.total > 0 && valorFinalEfetivo > 0 ? previewMoneyDifference(totaisVenda.total, valorFinalEfetivo) : null;
+  const margem = venda.ativa && totaisVenda.total > 0 && valorAPagar > 0 ? previewMoneyDifference(totaisVenda.total, valorAPagar) : null;
   const margemTexto = margem === null ? "—" : money(margem);
   const vendaParcial = margem !== null && totaisVenda.pesoBruto < parsed.kgBruto;
   const contextoDiferenca = vendaParcial ? "Venda parcial: esta diferença compara a venda registrada com a compra da carga inteira, sem rateio de custo. Não representa lucro ou margem efetiva." : "Diferença entre os valores registrados de venda e compra. Não representa lucro líquido; outras despesas podem não estar contempladas.";
@@ -1551,6 +1565,7 @@ export function NovaCompraCard() {
                           />
                           <Input label="Vencimento da compra (opcional)" value={vencimentoCompra}
                             onChange={setVencimentoCompra} type="date" />
+                          <Input label="Desconto (R$)" value={descontoCompra} onChange={setDescontoCompra} />
 
                           <div className="space-y-3">
                             <div
@@ -2515,7 +2530,7 @@ export function NovaCompraCard() {
                                     }
                                   `}
                                 >
-                                  {(Number.isFinite(valorFinalEfetivo) ? valorFinalEfetivo : 0).toLocaleString("pt-BR", {
+                                  {(Number.isFinite(valorAPagar) ? valorAPagar : 0).toLocaleString("pt-BR", {
                                     style: "currency",
                                     currency: "BRL",
                                   })}

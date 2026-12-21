@@ -1,4 +1,5 @@
 "use client";
+import { descontoInvalido, MENSAGEM_DESCONTO_INVALIDO, valorComDesconto } from "@/shared/utils/desconto-financeiro";
 import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
 import { ModalidadeVendaSelector } from "@/shared/components/ModalidadeVendaSelector";
 import { ResponsabilidadeFreteSelector } from "@/shared/components/ResponsabilidadeFreteSelector";
@@ -93,7 +94,7 @@ const ROTULOS_VENDA = {
   numeroPedido: "Nº do pedido", numeroRomaneio: "Nº do romaneio", dataVenda: "Data da venda", localEntrega: "Local de entrega", cidade: "Cidade",
   produto: "Produto", qualidade: "Qualidade", motoristaNome: "Motorista", motoristaTelefone: "Telefone do motorista", telefone: "Telefone",
   placa: "Placa", modeloCaminhao: "Modelo do caminhão", pesoBruto: "Peso bruto", pesoDesconto: "Peso descontado", quantidadeFrutas: "Quantidade de frutas",
-  precoMelanciaInput: "Preço por kg", modalidade: "Modalidade", freteTotalInput: "Frete", icmsInput: "ICMS/Outros", observacoes: "Observações",
+  precoMelanciaInput: "Preço por kg", modalidade: "Modalidade", freteTotalInput: "Frete", icmsInput: "ICMS/Outros", descontoInput: "Desconto (R$)", observacoes: "Observações",
 };
 
 interface NovaVendaCardProps {
@@ -240,6 +241,7 @@ export function NovaVendaCard({
 
   const [freteTotalInput, setFreteTotalInput] = useState("");
   const [icmsInput, setIcmsInput] = useState("");
+  const [descontoInput, setDescontoInput] = useState("");
   const [vencimento, setVencimento] = useState("");
 
   ////////////////////////////////////////////////////////////
@@ -251,7 +253,7 @@ export function NovaVendaCard({
   ////////////////////////////////////////////////////////////
 
   const [observacoes, setObservacoes] = useState("");
-  const informacoesAdicionaisPreenchidas = parseMoneyInput(icmsInput) !== 0 || vencimento !== "" || observacoes.trim() !== "";
+  const informacoesAdicionaisPreenchidas = parseMoneyInput(icmsInput) !== 0 || parseMoneyInput(descontoInput) !== 0 || vencimento !== "" || observacoes.trim() !== "";
 
   ////////////////////////////////////////////////////////////
   // CONTROLE
@@ -278,7 +280,7 @@ export function NovaVendaCard({
     numeroPedido: string; numeroRomaneio: string; dataVenda: string; localEntrega: string; cidade: string; produto: string; qualidade: string;
     motoristaNome: string; motoristaTelefone: string; telefone: string; placa: string; modeloCaminhao: typeof modeloCaminhao;
     pesoBruto: string; pesoDesconto: string; quantidadeFrutas: string; precoMelanciaInput: string; modalidade: ModalidadeVenda;
-    freteTotalInput: string; icmsInput: string; observacoes: string;
+    freteTotalInput: string; icmsInput: string; descontoInput: string; observacoes: string;
   };
   const camposDaVenda = (v: Venda): CamposVenda => ({
     clienteId: v.clienteId ?? "", numeroPedido: v.numeroPedido ?? "", numeroRomaneio: v.numeroRomaneio ?? "",
@@ -290,11 +292,12 @@ export function NovaVendaCard({
     quantidadeFrutas: String(Math.trunc(Number(v.quantidadeFrutas ?? 0))),
     precoMelanciaInput: String(Math.round(Number(v.precoMelancia ?? 0) * 100)), modalidade: modalidadeOuPadrao(v.modalidadeVenda),
     freteTotalInput: String(Math.round(Number(v.freteTotal ?? 0) * 100)), icmsInput: String(Math.round(Number(v.icmsOutros ?? 0) * 100)),
+    descontoInput: String(Math.round(Number(v.descontoFinanceiro ?? 0) * 100)),
     observacoes: v.observacoes ?? "",
   });
   const camposLocais = (): CamposVenda => ({
     clienteId: cliente?.id ?? "", numeroPedido, numeroRomaneio, dataVenda, localEntrega, cidade, produto, qualidade, motoristaNome, motoristaTelefone, telefone, placa,
-    modeloCaminhao, pesoBruto, pesoDesconto, quantidadeFrutas, precoMelanciaInput, modalidade, freteTotalInput, icmsInput, observacoes,
+    modeloCaminhao, pesoBruto, pesoDesconto, quantidadeFrutas, precoMelanciaInput, modalidade, freteTotalInput, icmsInput, descontoInput, observacoes,
   });
   const aplicarCampo = <K extends keyof CamposVenda>(campo: K, valor: CamposVenda[K]) => {
     const setters: { [C in keyof CamposVenda]: (v: CamposVenda[C]) => void } = {
@@ -306,7 +309,7 @@ export function NovaVendaCard({
       numeroPedido: setNumeroPedido, numeroRomaneio: setNumeroRomaneio, dataVenda: setDataVenda, localEntrega: setLocalEntrega, cidade: setCidade,
       produto: setProduto, qualidade: setQualidade, motoristaNome: setMotoristaNome, motoristaTelefone: setMotoristaTelefone, telefone: setTelefone,
       placa: setPlaca, modeloCaminhao: setModeloCaminhao, pesoBruto: setPesoBruto, pesoDesconto: setPesoDesconto, quantidadeFrutas: setQuantidadeFrutas,
-      precoMelanciaInput: setPrecoMelanciaInput, modalidade: setModalidade, freteTotalInput: setFreteTotalInput, icmsInput: setIcmsInput, observacoes: setObservacoes,
+      precoMelanciaInput: setPrecoMelanciaInput, modalidade: setModalidade, freteTotalInput: setFreteTotalInput, icmsInput: setIcmsInput, descontoInput: setDescontoInput, observacoes: setObservacoes,
     };
     setters[campo](valor);
   };
@@ -394,6 +397,7 @@ export function NovaVendaCard({
     setCustoTransportadorInput(venda.custoFreteTransportador ? String(Math.round(Number(venda.custoFreteTransportador) * 100)) : "");
     setFreteTotalInput(String(Math.round(Number(venda.freteTotal ?? 0) * 100)));
     setIcmsInput(String(Math.round(Number(venda.icmsOutros ?? 0) * 100)));
+    setDescontoInput(String(Math.round(Number(venda.descontoFinanceiro ?? 0) * 100)));
     setVencimento("");
 
 
@@ -767,8 +771,11 @@ export function NovaVendaCard({
   // TOTAL FINAL
   ////////////////////////////////////////////////////////////
 
-  const valorTotal = useMemo(() => {
-    if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal);
+  const descontoAnterior = Number(venda?.descontoFinanceiro ?? 0);
+  const desconto = parseCurrency(descontoInput);
+  /** Total antes do desconto financeiro: o que os cálculos comerciais (ou o valor negociado) produzem. */
+  const valorComercial = useMemo(() => {
+    if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal) + Number(venda.descontoFinanceiro ?? 0);
     const calculado = responsabilidade ? previewTotalComResponsabilidade(responsabilidade, valorMelancia, freteEfetivo, icmsDescontado) : regraAtual ? composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).devido : previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
 
     if (calculado <= 0) {
@@ -777,6 +784,8 @@ export function NovaVendaCard({
 
     return calculado;
   }, [regraAtual, modalidade, responsabilidade, freteEfetivo, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
+  const erroDesconto = valorComercial > 0 && descontoInvalido(valorComercial, desconto);
+  const valorTotal = erroDesconto ? 0 : valorComDesconto(valorComercial, desconto);
 
   ////////////////////////////////////////////////////////////
   // ESTOQUE
@@ -924,6 +933,12 @@ export function NovaVendaCard({
     // TOTAL
     //////////////////////////////////////////////////////////
 
+    if (erroDesconto) {
+      setError(MENSAGEM_DESCONTO_INVALIDO);
+
+      return;
+    }
+
     if (!valorTotal || valorTotal <= 0) {
       setError("Valor total inválido");
 
@@ -1041,6 +1056,7 @@ export function NovaVendaCard({
 
         ...(isEditMode ? (icmsAlterado ? { icmsOutros: icms } : {}) : icms > 0 ? { icmsOutros: icms } : {}),
         ...(vencimento ? { vencimento } : {}),
+        ...((isEditMode ? desconto !== descontoAnterior : desconto > 0) ? { descontoFinanceiro: desconto } : {}),
 
         //////////////////////////////////////////////////////
         // STATUS
@@ -1113,6 +1129,7 @@ export function NovaVendaCard({
       setResponsabilidade(null);
       setCustoTransportadorInput("");
       setIcmsInput("");
+      setDescontoInput("");
       setVencimento("");
 
       setObservacoes("");
@@ -1201,7 +1218,7 @@ export function NovaVendaCard({
     { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
     ...(regraAtual ? [
       { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" },
-      { label: "Valor da venda", value: formatCurrency(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda) },
+      { label: "Valor da venda", value: formatCurrency(valorComDesconto(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda, desconto)) },
       { label: "Frete", value: formatCurrency(freteTotal) },
       { label: "Valor a receber", value: formatCurrency(valorTotal) },
     ] : responsabilidade ? [
@@ -1214,6 +1231,7 @@ export function NovaVendaCard({
     ]),
     { label: "Adiantamento", value: formatCurrency(icms) },
     { label: "Vencimento", value: vencimento ? vencimento.split("-").reverse().join("/") : "—" },
+    ...(desconto > 0 ? [{ label: "Desconto (R$)", value: formatCurrency(desconto) }] : []),
     { label: "Observações", value: observacoes || "—" },
     { label: "Total", value: formatCurrency(valorTotal), strong: true },
   ];
@@ -4824,6 +4842,12 @@ export function NovaVendaCard({
                   <dd className="min-w-0 break-words text-right font-semibold tabular-nums">− {formatCurrency(icmsDescontado)}</dd>
                 </div>
               )}
+              {desconto > 0 && (
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <dt className="text-[color:var(--muted)]">Desconto</dt>
+                  <dd className="min-w-0 break-words text-right font-semibold tabular-nums">− {formatCurrency(desconto)}</dd>
+                </div>
+              )}
               <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-[color:var(--border-soft)] pt-2">
                 <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">{regraAtual ? "Valor a receber" : "Total da venda"}</dt>
                 <dd className="min-w-0 break-words text-right text-[clamp(1.15rem,5.5vw,1.5rem)] font-semibold tabular-nums tracking-tight">{hasValue ? formatCurrency(valorTotal) : "—"}</dd>
@@ -4860,19 +4884,26 @@ export function NovaVendaCard({
           >
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold">
               <span>Informações adicionais</span>
-              <span className="text-xs font-normal text-[color:var(--muted)]">{informacoesAdicionaisPreenchidas ? "Preenchido" : "ICMS, vencimento, observações"}</span>
+              <span className="text-xs font-normal text-[color:var(--muted)]">{informacoesAdicionaisPreenchidas ? "Preenchido" : "ICMS, vencimento, desconto, observações"}</span>
             </summary>
             <div className="space-y-3 px-3 pb-3">
               <div className="hmn-field-grid">
+                <label className="block min-w-0 text-sm space-y-2">
+                  <span>{isEditMode ? "Novo vencimento (em branco mantém o atual)" : "Vencimento (opcional)"}</span>
+                  <input type="date" className="input-base" aria-label="Vencimento da venda" value={vencimento} onChange={(event) => setVencimento(event.target.value)} />
+                </label>
+                <label className="block min-w-0 text-sm space-y-2">
+                  <span>Desconto (R$)</span>
+                  <input className="input-base" inputMode="numeric" aria-label="Desconto (R$)" placeholder="0,00" aria-invalid={erroDesconto}
+                    value={formatCurrencyInput(descontoInput)}
+                    onChange={(event) => setDescontoInput(normalizeMoneyEdit(event.target.value, descontoInput, event.nativeEvent))} />
+                  {erroDesconto && <span role="alert" className="block text-xs text-red-700">{MENSAGEM_DESCONTO_INVALIDO}</span>}
+                </label>
                 <label className="block min-w-0 text-sm space-y-2">
                   <span>ICMS / outros (R$, opcional)</span>
                   <input className="input-base" inputMode="numeric" aria-label="ICMS / outros da venda" placeholder="0,00"
                     value={formatCurrencyInput(icmsInput)}
                     onChange={(event) => updateCommercialText(setIcmsInput, icmsInput, normalizeMoneyEdit(event.target.value, icmsInput, event.nativeEvent), true)} />
-                </label>
-                <label className="block min-w-0 text-sm space-y-2">
-                  <span>{isEditMode ? "Novo vencimento (em branco mantém o atual)" : "Vencimento (opcional)"}</span>
-                  <input type="date" className="input-base" aria-label="Vencimento da venda" value={vencimento} onChange={(event) => setVencimento(event.target.value)} />
                 </label>
               </div>
               <label className="block text-sm space-y-2">

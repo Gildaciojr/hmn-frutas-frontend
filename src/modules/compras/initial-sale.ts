@@ -1,4 +1,5 @@
 import { parseWeightInput, parseIntegerInput } from "@/shared/utils/weight-input";
+import { descontoInvalido, valorComDesconto } from "@/shared/utils/desconto-financeiro";
 import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
 import { composicaoRegraAtual, previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 import { custoPrevistoDaEmpresa, previewTotalComResponsabilidade, type ResponsabilidadeFrete } from "@/shared/utils/responsabilidade-frete";
@@ -18,6 +19,8 @@ export interface InitialSaleDraft {
   frete: string;
   tipoFrete: "CIF" | "FOB";
   icms: string;
+  /** Desconto financeiro em reais (06IJ.15). */
+  desconto?: string;
   modalidade: ModalidadeVenda;
   /** Nova regra de frete (06IJ.13). Ausente = regra legada por modalidade. */
   responsabilidade?: ResponsabilidadeFrete;
@@ -53,8 +56,11 @@ export function initialSaleTotals(draft: InitialSaleDraft) {
   const mercadoria = pesoLiquido && preco ? previewMoneyProduct(pesoLiquido, preco) : 0;
   const calculated = draft.responsabilidade ? previewTotalComResponsabilidade(draft.responsabilidade, mercadoria, frete, icms) : draft.regraAtual ? composicaoRegraAtual(draft.modalidade, mercadoria, frete, icms).devido : previewTotalVenda(draft.modalidade, mercadoria, frete, icms);
   const custoPrevisto = draft.responsabilidade ? custoPrevistoDaEmpresa(draft.responsabilidade, frete, custoTransportador) : 0;
-  const total = calculated > 0 ? calculated : 0;
-  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, custoTransportador, custoPrevisto, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total };
+  const desconto = typedNumber(draft.desconto ?? "");
+  const comercial = calculated > 0 ? calculated : 0;
+  const descontoErrado = comercial > 0 && descontoInvalido(comercial, desconto);
+  const total = descontoErrado ? 0 : valorComDesconto(comercial, desconto);
+  return { pesoBruto, pesoDesconto, pesoLiquido, preco, frete, custoTransportador, custoPrevisto, icms, frutas: parseIntegerInput(draft.quantidadeFrutas), mercadoria, total, desconto, descontoErrado };
 }
 
 export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: number): string[] {
@@ -69,6 +75,7 @@ export function initialSalePending(draft: InitialSaleDraft, compraKgBruto: numbe
   if (!(t.preco > 0)) missing.push("Preço de venda");
   if (draft.responsabilidade && draft.responsabilidade !== "SEM_FRETE" && !(t.frete > 0)) missing.push("Valor do frete (ou escolha Sem frete)");
   if (draft.regraAtual && draft.modalidade === "VENDA_COLOCADA" && t.frete > 0 && t.frete >= t.mercadoria) missing.push("Frete menor que o valor da venda");
-  if (!(t.total > 0)) missing.push("Total da venda acima de zero");
+  if (t.descontoErrado || !Number.isFinite(t.desconto)) missing.push("Desconto menor que o valor da venda");
+  else if (!(t.total > 0)) missing.push("Total da venda acima de zero");
   return missing;
 }

@@ -80,8 +80,10 @@ function toFormValues(compra: Compra): CompraFormValues {
 
     icmsOutros: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
 
-    valorTotalManual: String(Math.round(Number(compra.valorTotal) * 100)),
-    valorTotalAnterior: Number(compra.valorTotal),
+    descontoFinanceiro: String(Math.round(Number(compra.descontoFinanceiro ?? 0) * 100)),
+    // Valor comercial (antes do desconto): é ele que se mantém ou negocia.
+    valorTotalManual: String(Math.round((Number(compra.valorTotal) + Number(compra.descontoFinanceiro ?? 0)) * 100)),
+    valorTotalAnterior: Number(compra.valorTotal) + Number(compra.descontoFinanceiro ?? 0),
     icmsNoCalculo: compra.icmsNoCalculo,
     icmsOutrosAnterior: String(Math.round(Number(compra.icmsOutros ?? 0) * 100)),
 
@@ -93,13 +95,13 @@ function toFormValues(compra: Compra): CompraFormValues {
     };
 }
 
-const CAMPOS_CENTAVOS_COMPRA: readonly string[] = ["precoKg", "despesas", "icmsOutros", "valorTotalManual"];
+const CAMPOS_CENTAVOS_COMPRA: readonly string[] = ["precoKg", "despesas", "icmsOutros", "valorTotalManual", "descontoFinanceiro"];
 
 const ROTULOS_CONFLITO: Partial<Record<keyof CompraFormValues, string>> = {
   fornecedorId: "Fornecedor", fazendaFornecedorId: "Fazenda", dataCompra: "Data da compra", vencimento: "Vencimento", numeroFolha: "Nº da folha",
   placa: "Placa", motoristaNome: "Motorista", kgBruto: "KG bruto", quantidadeFrutas: "Quantidade de frutas", tipoDesconto: "Tipo de desconto",
   descontoPercentualAplicado: "Desconto %", descontoKgManual: "Desconto KG", precoKg: "Preço por kg", despesas: "Despesas",
-  icmsOutros: "ICMS/Outros", observacoes: "Observações", modeloCaminhao: "Modelo do caminhão", qualidadeFruta: "Qualidade",
+  icmsOutros: "ICMS/Outros", descontoFinanceiro: "Desconto (R$)", observacoes: "Observações", modeloCaminhao: "Modelo do caminhão", qualidadeFruta: "Qualidade",
 };
 
 export function CompraEditModal({ compraId, open, onClose }: Props) {
