@@ -815,9 +815,10 @@ export function NovaCompraCard() {
     { label: "Preço por kg", value: moedaRevisao(parsed.precoKg) },
     { label: "Despesas", value: moedaRevisao(parsed.despesas) },
     { label: "ICMS / outros", value: moedaRevisao(parsed.icmsOutros) },
+    ...(editarValorFinal ? [{ label: "Valor negociado (antes do desconto)", value: moedaRevisao(valorFinalEfetivo) }] : []),
     ...(descontoFinanceiro > 0 ? [{ label: "Desconto (R$)", value: moedaRevisao(descontoFinanceiro) }] : []),
     { label: "Observações", value: observacoes || "—" },
-    { label: editarValorFinal && !(descontoFinanceiro > 0) ? "Valor final (manual)" : "Valor total", value: moedaRevisao(valorAPagar), strong: true },
+    { label: "Valor final", value: moedaRevisao(valorAPagar), strong: true },
   ];
 
   const pendenciasCompra = [
@@ -831,7 +832,7 @@ export function NovaCompraCard() {
     { falta: !(parsed.precoKg > 0), label: "Preço por kg", step: 2 },
     { falta: !(Number.isFinite(parsed.despesas) && Number.isFinite(parsed.icmsOutros)), label: "Despesas válidas", step: 2 },
     { falta: erroDesconto || !Number.isFinite(descontoFinanceiro), label: "Desconto menor que o valor da compra", step: 1 },
-    { falta: editarValorFinal && !(Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0), label: "Valor final manual", step: 5 },
+    { falta: editarValorFinal && !(Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0), label: "Valor negociado (antes do desconto)", step: 5 },
     ...initialSalePending(venda, parsed.kgBruto > 0 ? parsed.kgBruto : 0).map((label) => ({ falta: true, label, step: 3 })),
   ].filter((item) => item.falta);
 
@@ -844,7 +845,7 @@ export function NovaCompraCard() {
     { label: "Frutas", value: venda.quantidadeFrutas || "—" },
     { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
     { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
-    ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: "Valor da venda", value: money(valorComDesconto(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda, totaisVenda.desconto)) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
+    ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: totaisVenda.desconto > 0 ? "Valor da venda com desconto" : "Valor da venda", value: money(valorComDesconto(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda, totaisVenda.desconto)) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
     { label: venda.regraAtual ? "Frete" : "Valor do frete", value: money(totaisVenda.frete) },
     ...(totaisVenda.custoPrevisto > 0 ? [{ label: "Custo previsto de frete da HMN", value: money(totaisVenda.custoPrevisto) }] : []),
     { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
@@ -2631,7 +2632,7 @@ export function NovaCompraCard() {
 
                               {editarValorFinal && (
                                 <Input
-                                  label="Valor final manual"
+                                  label="Valor negociado (antes do desconto)"
                                   value={valorTotalManual}
                                   onChange={setValorTotalManual}
                                 />

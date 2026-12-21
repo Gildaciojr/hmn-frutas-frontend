@@ -1215,10 +1215,10 @@ export function NovaVendaCard({
     { label: "Frutas", value: quantidadeFrutasNumber > 0 ? quantidadeFrutasNumber.toLocaleString("pt-BR") : "—" },
     { label: "Preço da melancia (kg)", value: formatCurrency(precoMelancia) },
     { label: "Confirmação comercial", value: rotuloConfirmacao },
-    { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
+    { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado (antes do desconto)" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
     ...(regraAtual ? [
       { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" },
-      { label: "Valor da venda", value: formatCurrency(valorComDesconto(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda, desconto)) },
+      { label: desconto > 0 ? "Valor da venda com desconto" : "Valor da venda", value: formatCurrency(valorComDesconto(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda, desconto)) },
       { label: "Frete", value: formatCurrency(freteTotal) },
       { label: "Valor a receber", value: formatCurrency(valorTotal) },
     ] : responsabilidade ? [
@@ -4829,7 +4829,7 @@ export function NovaVendaCard({
             {/* TOTAL: apresentacao, nao editavel (valor derivado das formulas existentes) */}
             <dl className="min-w-0 space-y-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] px-3 py-2 text-sm">
               <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <dt className="text-[color:var(--muted)]">{regraAtual ? "Valor da venda" : confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria"}</dt>
+                <dt className="text-[color:var(--muted)]">{regraAtual ? (desconto > 0 ? "Valor da venda antes do desconto" : "Valor da venda") : confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado (antes do desconto)" : "Valor da mercadoria"}</dt>
                 <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(regraAtual ? composicaoRegraAtual(modalidade, valorMelancia, freteTotal, 0).valorVenda : valorMelancia)}</dd>
               </div>
               {!responsabilidade && (!regraAtual || freteTotal > 0) && <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -4871,7 +4871,7 @@ export function NovaVendaCard({
           />
           {negotiating && (
             <label className="block text-sm space-y-2">
-              <span>Valor negociado da mercadoria (R$)</span>
+              <span>Valor negociado da mercadoria, antes do desconto (R$)</span>
               <input className="input-base" inputMode="decimal"
                 aria-label="Valor negociado da mercadoria" value={formatCurrencyInput(valorNegociadoInput)}
                 onChange={(event) => { const next = normalizeMoneyEdit(event.target.value, valorNegociadoInput, event.nativeEvent); if (parseCurrency(next) !== parseCurrency(valorNegociadoInput)) setConfirmacaoComercial(undefined); setValorNegociadoInput(next); }} />

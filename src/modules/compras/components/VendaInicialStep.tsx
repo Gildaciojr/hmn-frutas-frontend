@@ -94,9 +94,9 @@ export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
           )}
           <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[color:var(--surface-100)] p-3 text-[13px]">
             <div><dt className="text-[color:var(--muted)]">Peso líquido do cliente</dt><dd className="font-semibold">{weight(totals.pesoLiquido)}</dd></div>
-            <div><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Valor da venda" : "Valor da mercadoria"}</dt><dd className="font-semibold">{money(draft.regraAtual ? composicaoRegraAtual(draft.modalidade, totals.mercadoria, totals.frete, 0).valorVenda - (totals.desconto > 0 && !totals.descontoErrado ? totals.desconto : 0) : totals.mercadoria)}</dd></div>
+            <div><dt className="text-[color:var(--muted)]">{draft.regraAtual ? (totals.desconto > 0 ? "Valor da venda antes do desconto" : "Valor da venda") : "Valor da mercadoria"}</dt><dd className="font-semibold">{money(draft.regraAtual ? composicaoRegraAtual(draft.modalidade, totals.mercadoria, totals.frete, 0).valorVenda : totals.mercadoria)}</dd></div>
             {!draft.responsabilidade && totals.frete > 0 && <div><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Frete" : draft.modalidade === "VENDA_MAIS_FRETE" ? "Frete somado" : "Frete descontado"}</dt><dd className="font-semibold">{money(totals.frete)}</dd></div>}
-            {totals.desconto > 0 && <div><dt className="text-[color:var(--muted)]">Desconto</dt><dd className="font-semibold">{money(totals.desconto)}</dd></div>}
+            {totals.desconto > 0 && <div><dt className="text-[color:var(--muted)]">Desconto</dt><dd className="font-semibold">− {money(totals.desconto)}</dd></div>}
             {totals.icms > 0 && <div><dt className="text-[color:var(--muted)]">Adiantamento</dt><dd className="font-semibold">{money(totals.icms)}</dd></div>}
             <div className="col-span-2"><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Valor a receber" : "Total a receber"}</dt><dd className="font-semibold">{money(totals.total)}</dd></div>
           </dl>

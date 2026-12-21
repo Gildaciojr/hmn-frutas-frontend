@@ -271,6 +271,9 @@ export function CompraForm({
   const descontoAlterado = desconto !== descontoAnterior;
   const erroDesconto = valorFinalEfetivo > 0 && descontoInvalido(valorFinalEfetivo, desconto);
 
+  /** O que será devido: o valor comercial (calculado ou negociado) menos o desconto. */
+  const valorFinalComDesconto = erroDesconto || !Number.isFinite(valorFinalEfetivo) ? 0 : valorComDesconto(valorFinalEfetivo, desconto);
+
   const baseComercialAlterada = originalValues !== undefined && purchaseCommercialRevision(values) !== purchaseCommercialRevision(originalValues);
 
   // Espelha as regras do backend: data, vencimento, valores, vínculos e folha exigem motivo auditável.
@@ -506,7 +509,7 @@ export function CompraForm({
           <label className="mb-2 block text-sm font-medium">Desconto (R$)</label>
           <Input label="Desconto (R$)" value={values.descontoFinanceiro ?? ""} onChange={(value) => onChange("descontoFinanceiro", value)} />
           <p role="status" className={`mt-1 text-xs ${erroDesconto ? "text-red-700" : "text-slate-600"}`}>
-            {erroDesconto ? MENSAGEM_DESCONTO_INVALIDO : `Valor final: ${(Number.isFinite(valorFinalEfetivo) ? valorComDesconto(valorFinalEfetivo, desconto) : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
+            {erroDesconto ? MENSAGEM_DESCONTO_INVALIDO : `Valor final: ${valorFinalComDesconto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
           </p>
         </div>
         <div>
@@ -928,11 +931,11 @@ export function CompraForm({
         {(mode === "create" || values.editarValorFinal) && (
           <div>
             <label className="mb-2 block text-sm font-medium">
-              Valor Final Manual
+              Valor negociado (antes do desconto)
             </label>
 
             <Input
-              label="Valor Final Manual"
+              label="Valor negociado (antes do desconto)"
               value={values.valorTotalManual}
               onChange={(value) => onChange("valorTotalManual", value)}
             />
@@ -987,7 +990,7 @@ export function CompraForm({
 
         <Result label="Despesas" value={parsed.despesas} />
 
-        <Result label="Valor Final" value={valorFinalEfetivo} />
+        <Result label="Valor Final" value={valorFinalComDesconto} />
 
         <Result label="Peso Líquido" value={calculo.kgLiquido} suffix="kg" />
       </div>
