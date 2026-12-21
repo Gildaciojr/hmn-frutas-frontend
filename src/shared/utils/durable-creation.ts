@@ -108,6 +108,8 @@ function definitive(
 ): boolean {
   if (!object(error) || !object(error.response)) return false;
   const { status, data } = error.response;
+  // Tela anterior à 06IJ.14: o servidor confere a repetição antes de recusar, então nada foi gravado com esta chave.
+  if (status === 409 && object(data) && data.code === "TELA_DESATUALIZADA") return true;
   if (
     ![400, 409].includes(typeof status === "number" ? status : 0) ||
     !object(data) ||
