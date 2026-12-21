@@ -6,6 +6,7 @@ import { getClientes, type Cliente } from "@/modules/clientes/services/clientes.
 import { SmartSelect } from "@/shared/components/SmartSelect";
 import { formatWeightBR } from "@/shared/utils/decimal-input";
 import { ModalidadeVendaSelector } from "@/shared/components/ModalidadeVendaSelector";
+import { composicaoRegraAtual } from "@/shared/utils/venda-modalidade";
 import { ResponsabilidadeFreteSelector } from "@/shared/components/ResponsabilidadeFreteSelector";
 import { initialSaleTotals, type InitialSaleDraft } from "../initial-sale";
 
@@ -77,7 +78,7 @@ export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
             <WizardField label="Frutas da venda" inputMode="numeric" value={draft.quantidadeFrutas} onChange={(quantidadeFrutas) => onChange({ quantidadeFrutas })} />
             <WizardField label="Preço de venda por kg" unit="R$" value={draft.preco} onChange={(preco) => onChange({ preco })} />
             <WizardField label="Desconto do cliente" unit="kg" value={draft.pesoDesconto} onChange={(pesoDesconto) => onChange({ pesoDesconto })} />
-            {!draft.responsabilidade && <WizardField label="Valor do frete (opcional)" unit="R$" value={draft.frete} onChange={(frete) => onChange({ frete })} />}
+            {!draft.responsabilidade && <WizardField label="Valor do frete" unit="R$" value={draft.frete} onChange={(frete) => onChange({ frete })} />}
             <WizardField label="Adiantamento (opcional)" unit="R$" value={draft.icms} onChange={(icms) => onChange({ icms })} />
             <WizardField label="Vencimento (opcional)" type="date" inputMode="text" value={draft.vencimento} onChange={(vencimento) => onChange({ vencimento })} />
           </div>
@@ -92,10 +93,10 @@ export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
           )}
           <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[color:var(--surface-100)] p-3 text-[13px]">
             <div><dt className="text-[color:var(--muted)]">Peso líquido do cliente</dt><dd className="font-semibold">{weight(totals.pesoLiquido)}</dd></div>
-            <div><dt className="text-[color:var(--muted)]">Valor da mercadoria</dt><dd className="font-semibold">{money(totals.mercadoria)}</dd></div>
-            {!draft.responsabilidade && totals.frete > 0 && <div><dt className="text-[color:var(--muted)]">{draft.modalidade === "VENDA_MAIS_FRETE" ? "Frete somado" : "Frete descontado"}</dt><dd className="font-semibold">{money(totals.frete)}</dd></div>}
+            <div><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Valor da venda" : "Valor da mercadoria"}</dt><dd className="font-semibold">{money(draft.regraAtual ? composicaoRegraAtual(draft.modalidade, totals.mercadoria, totals.frete, 0).valorVenda : totals.mercadoria)}</dd></div>
+            {!draft.responsabilidade && totals.frete > 0 && <div><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Frete (pago ao motorista)" : draft.modalidade === "VENDA_MAIS_FRETE" ? "Frete somado" : "Frete descontado"}</dt><dd className="font-semibold">{money(totals.frete)}</dd></div>}
             {totals.icms > 0 && <div><dt className="text-[color:var(--muted)]">Adiantamento</dt><dd className="font-semibold">{money(totals.icms)}</dd></div>}
-            <div className="col-span-2"><dt className="text-[color:var(--muted)]">Total a receber</dt><dd className="font-semibold">{money(totals.total)}</dd></div>
+            <div className="col-span-2"><dt className="text-[color:var(--muted)]">{draft.regraAtual ? "Devido à HMN" : "Total a receber"}</dt><dd className="font-semibold">{money(totals.total)}</dd></div>
           </dl>
         </>
       )}

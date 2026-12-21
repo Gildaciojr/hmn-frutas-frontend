@@ -3,8 +3,8 @@
 import { descricaoFrete, MODALIDADES_VENDA, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 
 /** Seletor segmentado compacto: Venda colocada | Venda + frete. */
-export function ModalidadeVendaSelector({ value, onChange, disabled }: {
-  value: ModalidadeVenda; onChange: (value: ModalidadeVenda) => void; disabled?: boolean;
+export function ModalidadeVendaSelector({ value, onChange, disabled, regraAtual = true }: {
+  value: ModalidadeVenda; onChange: (value: ModalidadeVenda) => void; disabled?: boolean; regraAtual?: boolean;
 }) {
   return (
     <div className="min-w-0 space-y-1" role="radiogroup" aria-label="Modalidade da venda">
@@ -21,7 +21,7 @@ export function ModalidadeVendaSelector({ value, onChange, disabled }: {
           );
         })}
       </div>
-      <p className="text-xs text-[color:var(--muted)]">{descricaoFrete(value)}</p>
+      <p className="text-xs text-[color:var(--muted)]">{descricaoFrete(value, regraAtual)}</p>
     </div>
   );
 }

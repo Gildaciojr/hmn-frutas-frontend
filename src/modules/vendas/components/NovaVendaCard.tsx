@@ -3,7 +3,7 @@ import { previewMoneyProduct } from "@/shared/utils/decimal-preview";
 import { ModalidadeVendaSelector } from "@/shared/components/ModalidadeVendaSelector";
 import { ResponsabilidadeFreteSelector } from "@/shared/components/ResponsabilidadeFreteSelector";
 import { custoPrevistoDaEmpresa, isResponsabilidadeFrete, previewTotalComResponsabilidade, rotuloResponsabilidade, type ResponsabilidadeFrete } from "@/shared/utils/responsabilidade-frete";
-import { modalidadeOuPadrao, previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
+import { composicaoRegraAtual, REGRA_FRETE_ATUAL, modalidadeOuPadrao, previewTotalVenda, type ModalidadeVenda } from "@/shared/utils/venda-modalidade";
 import { getCarga } from '@/modules/cargas/cargas.service';
 import { CargaOrigemPicker } from './CargaOrigemPicker';
 import { acknowledgeResolvedCreation } from '@/shared/utils/durable-creation';
@@ -133,7 +133,7 @@ export function NovaVendaCard({
   const [valorNegociadoInput, setValorNegociadoInput] = useState("");
   const [modalidade, setModalidade] = useState<ModalidadeVenda>("VENDA_COLOCADA");
   // Nova regra de frete (06IJ.13): novas vendas começam em "Sem frete"; vendas antigas ficam nulas e seguem a regra legada.
-  const [responsabilidade, setResponsabilidade] = useState<ResponsabilidadeFrete | null>("SEM_FRETE");
+  const [responsabilidade, setResponsabilidade] = useState<ResponsabilidadeFrete | null>(null);
   const [custoTransportadorInput, setCustoTransportadorInput] = useState("");
   ////////////////////////////////////////////////////////////
   // CLIENTE
@@ -710,6 +710,8 @@ export function NovaVendaCard({
   const icmsDescontado = !isEditMode || venda?.icmsNoCalculo || icmsAlterado ? icms : 0;
 
   const custoTransportador = useMemo(() => parseCurrency(custoTransportadorInput), [custoTransportadorInput]);
+  /** Vendas novas e as já gravadas na regra 06IJ.14: só Colocado ou + Frete. */
+  const regraAtual = !isEditMode || venda?.regraFrete === REGRA_FRETE_ATUAL;
   const freteEfetivo = responsabilidade === "SEM_FRETE" ? 0 : freteTotal;
   const conversaoFrete = Boolean(isEditMode && venda && responsabilidade !== (isResponsabilidadeFrete(venda.responsabilidadeFrete) ? venda.responsabilidadeFrete : null));
   const modalidadeAlterada = Boolean(isEditMode && venda && (modalidade !== modalidadeOuPadrao(venda.modalidadeVenda) || conversaoFrete));
@@ -767,14 +769,14 @@ export function NovaVendaCard({
 
   const valorTotal = useMemo(() => {
     if (isEditMode && venda && !baseComercialAlterada && confirmacaoComercial === undefined) return Number(venda.valorTotal);
-    const calculado = responsabilidade ? previewTotalComResponsabilidade(responsabilidade, valorMelancia, freteEfetivo, icmsDescontado) : previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
+    const calculado = responsabilidade ? previewTotalComResponsabilidade(responsabilidade, valorMelancia, freteEfetivo, icmsDescontado) : regraAtual ? composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).devido : previewTotalVenda(modalidade, valorMelancia, freteTotal, icmsDescontado);
 
     if (calculado <= 0) {
       return 0;
     }
 
     return calculado;
-  }, [modalidade, responsabilidade, freteEfetivo, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
+  }, [regraAtual, modalidade, responsabilidade, freteEfetivo, valorMelancia, freteTotal, icmsDescontado, isEditMode, venda, baseComercialAlterada, confirmacaoComercial]);
 
   ////////////////////////////////////////////////////////////
   // ESTOQUE
@@ -843,6 +845,10 @@ export function NovaVendaCard({
     }
     if (modalidadeAlterada && confirmacaoComercial !== ConfirmacaoComercial.RECALCULAR && confirmacaoComercial !== ConfirmacaoComercial.NEGOCIAR) {
       setError("Mudar a modalidade ou a regra de frete altera o total da venda: confirme com Recalcular ou Negociar.");
+      return;
+    }
+    if (regraAtual && modalidade === "VENDA_COLOCADA" && freteTotal > 0 && freteTotal >= valorMelancia) {
+      setError("No Colocado o frete já está dentro do preço: ele precisa ser menor que o valor da venda.");
       return;
     }
     if (responsabilidade && responsabilidade !== "SEM_FRETE" && freteTotal <= 0) {
@@ -1104,7 +1110,7 @@ export function NovaVendaCard({
       setPrecoMelanciaInput("");
 
       setFreteTotalInput("");
-      setResponsabilidade("SEM_FRETE");
+      setResponsabilidade(null);
       setCustoTransportadorInput("");
       setIcmsInput("");
       setVencimento("");
@@ -1193,12 +1199,17 @@ export function NovaVendaCard({
     { label: "Preço da melancia (kg)", value: formatCurrency(precoMelancia) },
     { label: "Confirmação comercial", value: rotuloConfirmacao },
     { label: confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria", value: formatCurrency(valorMelancia) },
-    ...(responsabilidade ? [
+    ...(regraAtual ? [
+      { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" },
+      { label: "Valor da venda", value: formatCurrency(composicaoRegraAtual(modalidade, valorMelancia, freteTotal, icmsDescontado).valorVenda) },
+      { label: "Frete (pago ao motorista)", value: formatCurrency(freteTotal) },
+      { label: "Devido à HMN", value: formatCurrency(valorTotal) },
+    ] : responsabilidade ? [
       { label: "Frete", value: rotuloResponsabilidade(responsabilidade) },
       ...(responsabilidade === "SEM_FRETE" ? [] : [{ label: responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" ? "Frete cobrado (somado)" : "Valor do frete", value: formatCurrency(freteEfetivo) }]),
       ...(custoPrevistoDaEmpresa(responsabilidade, freteEfetivo, custoTransportador) > 0 ? [{ label: "Custo previsto da HMN", value: formatCurrency(custoPrevistoDaEmpresa(responsabilidade, freteEfetivo, custoTransportador)) }] : []),
     ] : [
-      { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada" },
+      { label: "Modalidade", value: modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" },
       { label: modalidade === "VENDA_MAIS_FRETE" ? "Frete (somado)" : "Frete (descontado)", value: formatCurrency(freteTotal) },
     ]),
     { label: "Adiantamento", value: formatCurrency(icms) },
@@ -4566,13 +4577,9 @@ export function NovaVendaCard({
                 total={valorTotal}
               />
             )}
-            {!responsabilidade && (
+            {!responsabilidade && !regraAtual && (
               <div className="min-w-0 space-y-1 rounded-xl border border-dashed border-[color:var(--border-soft)] p-2 text-xs text-[color:var(--muted)]">
                 <p>Esta venda usa a regra de frete anterior ({modalidade === "VENDA_MAIS_FRETE" ? "Venda + frete" : "Venda colocada"}). O cálculo original é preservado ao editar outros dados.</p>
-                <button type="button" className="min-h-11 rounded-lg border border-[color:var(--border-soft)] px-3 font-semibold text-[color:var(--foreground)]"
-                  onClick={() => { setResponsabilidade(freteTotal > 0 ? (modalidade === "VENDA_MAIS_FRETE" ? "EMPRESA_COBRA_DO_CLIENTE" : "CLIENTE_PAGA_TRANSPORTADOR") : "SEM_FRETE"); setConfirmacaoComercial(undefined); }}>
-                  Converter para a nova regra de frete
-                </button>
               </div>
             )}
             {!responsabilidade && (<>
@@ -4799,17 +4806,17 @@ export function NovaVendaCard({
                 )}
               </div>
             </div>
-            <ModalidadeVendaSelector value={modalidade} onChange={(value) => { setModalidade(value); if (isEditMode) setConfirmacaoComercial(undefined); }} />
+            <ModalidadeVendaSelector regraAtual={regraAtual} value={modalidade} onChange={(value) => { setModalidade(value); if (isEditMode) setConfirmacaoComercial(undefined); }} />
             </>)}
             {/* TOTAL: apresentacao, nao editavel (valor derivado das formulas existentes) */}
             <dl className="min-w-0 space-y-1 rounded-xl border border-[color:var(--border-soft)] bg-[color:var(--surface-100)] px-3 py-2 text-sm">
               <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <dt className="text-[color:var(--muted)]">{confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria"}</dt>
-                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(valorMelancia)}</dd>
+                <dt className="text-[color:var(--muted)]">{regraAtual ? "Valor da venda" : confirmacaoComercial === ConfirmacaoComercial.NEGOCIAR ? "Valor negociado" : "Valor da mercadoria"}</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{formatCurrency(regraAtual ? composicaoRegraAtual(modalidade, valorMelancia, freteTotal, 0).valorVenda : valorMelancia)}</dd>
               </div>
-              {!responsabilidade && <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <dt className="text-[color:var(--muted)]">{modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
-                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
+              {!responsabilidade && (!regraAtual || freteTotal > 0) && <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <dt className="text-[color:var(--muted)]">{regraAtual ? "Frete (pago ao motorista)" : modalidade === "VENDA_MAIS_FRETE" ? "Valor do frete (somado)" : "Valor do frete (descontado)"}</dt>
+                <dd className="min-w-0 break-words text-right font-semibold tabular-nums">{!regraAtual && modalidade === "VENDA_MAIS_FRETE" ? "+ " : "− "}{formatCurrency(freteTotal)}</dd>
               </div>}
               {icmsDescontado > 0 && (
                 <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -4818,7 +4825,7 @@ export function NovaVendaCard({
                 </div>
               )}
               <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-[color:var(--border-soft)] pt-2">
-                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">Total da venda</dt>
+                <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">{regraAtual ? "Devido à HMN" : "Total da venda"}</dt>
                 <dd className="min-w-0 break-words text-right text-[clamp(1.15rem,5.5vw,1.5rem)] font-semibold tabular-nums tracking-tight">{hasValue ? formatCurrency(valorTotal) : "—"}</dd>
               </div>
             </dl>

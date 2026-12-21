@@ -33,6 +33,7 @@ import { useFazendasFornecedor } from "@/modules/fornecedores/hooks/useFornecedo
 import { useCompras } from "./hooks/useCompras";
 import { useQueryClient } from "@tanstack/react-query";
 import { novaVendaInicial, initialSalePending, initialSaleTotals, type InitialSaleDraft } from "./initial-sale";
+import { composicaoRegraAtual } from "@/shared/utils/venda-modalidade";
 import { rotuloResponsabilidade } from "@/shared/utils/responsabilidade-frete";
 import { Segmented, VendaInicialStep, WizardField, money, useWizardClients, weight } from "./components/VendaInicialStep";
 import { RomaneioShareActions, type RomaneioShareActionsProps } from "@/shared/components/RomaneioShareActions";
@@ -620,7 +621,7 @@ export function NovaCompraCard() {
             freteTotal: vendaInicial.frete,
             ...(venda.responsabilidade
               ? { responsabilidadeFrete: venda.responsabilidade, ...(venda.responsabilidade === "EMPRESA_COBRA_DO_CLIENTE" && vendaInicial.custoTransportador > 0 ? { custoFreteTransportador: vendaInicial.custoTransportador } : {}) }
-              : { tipoFrete: venda.tipoFrete, modalidadeVenda: venda.modalidade }),
+              : venda.regraAtual ? { modalidadeVenda: venda.modalidade } : { tipoFrete: venda.tipoFrete, modalidadeVenda: venda.modalidade }),
             icmsOutros: vendaInicial.icms > 0 ? vendaInicial.icms : undefined,
           },
         });
@@ -830,11 +831,11 @@ export function NovaCompraCard() {
     { label: "Frutas", value: venda.quantidadeFrutas || "—" },
     { label: "Preço de venda por kg", value: money(totaisVenda.preco) },
     { label: "Vencimento", value: venda.vencimento ? venda.vencimento.split("-").reverse().join("/") : "—" },
-    { label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" },
-    { label: "Valor do frete", value: money(totaisVenda.frete) },
+    ...(venda.regraAtual ? [{ label: "Modalidade", value: venda.modalidade === "VENDA_MAIS_FRETE" ? "+ Frete" : "Colocado" }, { label: "Valor da venda", value: money(composicaoRegraAtual(venda.modalidade, totaisVenda.mercadoria, totaisVenda.frete, 0).valorVenda) }] : [{ label: "Frete", value: venda.responsabilidade ? rotuloResponsabilidade(venda.responsabilidade) : venda.tipoFrete === "FOB" ? "Cliente (FOB)" : "Empresa (CIF)" }]),
+    { label: venda.regraAtual ? "Frete (pago ao motorista)" : "Valor do frete", value: money(totaisVenda.frete) },
     ...(totaisVenda.custoPrevisto > 0 ? [{ label: "Custo previsto de frete da HMN", value: money(totaisVenda.custoPrevisto) }] : []),
     { label: "ICMS / outros da venda", value: money(totaisVenda.icms) },
-    { label: "Total da venda", value: money(totaisVenda.total), strong: true },
+    { label: venda.regraAtual ? "Devido à HMN" : "Total da venda", value: money(totaisVenda.total), strong: true },
   ];
   const totalCompraTexto = Number.isFinite(valorFinalEfetivo) && valorFinalEfetivo > 0 ? money(valorFinalEfetivo) : "—";
   const totalVendaTexto = venda.ativa && totaisVenda.total > 0 ? money(totaisVenda.total) : "—";
@@ -2266,7 +2267,7 @@ export function NovaCompraCard() {
                   <section data-step="4" aria-label="Frete" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
                     {venda.ativa ? (
                       <>
-                        {!venda.responsabilidade && <>
+                        {!venda.responsabilidade && !venda.regraAtual && <>
                         <Segmented label="Frete por conta do" value={venda.tipoFrete} onChange={(tipoFrete) => patchVenda({ tipoFrete })}
                           options={[{ value: "FOB", label: "Cliente (FOB)" }, { value: "CIF", label: "Empresa (CIF)" }]} />
                         <WizardField label="Valor do frete da venda" unit="R$" value={venda.frete} onChange={(frete) => patchVenda({ frete })} hint="Descontado do total da venda." />

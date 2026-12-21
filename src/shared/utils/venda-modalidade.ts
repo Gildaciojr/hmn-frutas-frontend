@@ -4,8 +4,8 @@ import { previewMoneyDifference } from "./decimal-preview";
 export type ModalidadeVenda = "VENDA_COLOCADA" | "VENDA_MAIS_FRETE";
 
 export const MODALIDADES_VENDA: readonly { value: ModalidadeVenda; label: string }[] = [
-  { value: "VENDA_COLOCADA", label: "Venda colocada" },
-  { value: "VENDA_MAIS_FRETE", label: "Venda + frete" },
+  { value: "VENDA_COLOCADA", label: "Colocado" },
+  { value: "VENDA_MAIS_FRETE", label: "+ Frete" },
 ];
 
 export function isModalidadeVenda(value: unknown): value is ModalidadeVenda {
@@ -27,7 +27,25 @@ export function previewTotalVenda(modalidade: ModalidadeVenda, mercadoria: numbe
     : previewMoneyDifference(mercadoria, frete, adiantamento);
 }
 
-export function descricaoFrete(modalidade: ModalidadeVenda): string {
+/** Marca das vendas na regra 06IJ.14: o cliente paga o frete direto ao motorista. */
+export const REGRA_FRETE_ATUAL = 2;
+
+/** Composição comercial da regra atual. `devido` é o título da HMN; o frete abatido não é caixa nem recebimento. */
+export function composicaoRegraAtual(modalidade: ModalidadeVenda, mercadoria: number, frete: number, adiantamento: number) {
+  const maisFrete = modalidade === "VENDA_MAIS_FRETE";
+  return {
+    valorVenda: maisFrete ? previewMoneyDifference(mercadoria, -frete, 0) : mercadoria,
+    frete,
+    devido: previewMoneyDifference(mercadoria, maisFrete ? 0 : frete, adiantamento),
+  };
+}
+
+export function descricaoFrete(modalidade: ModalidadeVenda, regraAtual = true): string {
+  if (regraAtual) {
+    return modalidade === "VENDA_MAIS_FRETE"
+      ? "O preço é só da mercadoria. O cliente paga o frete direto ao motorista."
+      : "O preço já inclui o frete. O cliente paga o motorista e você recebe o restante.";
+  }
   return modalidade === "VENDA_MAIS_FRETE"
     ? "O frete será somado ao valor da mercadoria e fica no a receber da HMN."
     : "O frete será descontado do valor colocado para chegar ao valor da mercadoria.";

@@ -84,8 +84,8 @@ test("06IJ.7: modalidade de venda — seletor, fórmulas e payload preservam o p
   const step = fs.readFileSync("src/modules/compras/components/VendaInicialStep.tsx", "utf8");
   const sale = fs.readFileSync("src/modules/compras/initial-sale.ts", "utf8");
   assert.match(util, /previewMoneyDifference\(mercadoria, -frete, adiantamento\)/);
-  assert.match(util, /Venda colocada/);
-  assert.match(util, /Venda \+ frete/);
+  assert.match(util, /Colocado/);
+  assert.match(util, /\+ Frete/);
   assert.match(card, /modalidadeOuPadrao\(venda\.modalidadeVenda\)/);
   assert.match(card, /!isEditMode \|\| modalidadeAlterada \? \{ modalidadeVenda: modalidade \}/);
   assert.match(card, /Recalcular ou Negociar/);

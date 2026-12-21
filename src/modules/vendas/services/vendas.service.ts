@@ -69,6 +69,7 @@ export interface Venda {
 
   modalidadeVenda?: import("@/shared/utils/venda-modalidade").ModalidadeVenda;
   responsabilidadeFrete?: import("@/shared/utils/responsabilidade-frete").ResponsabilidadeFrete | null;
+  regraFrete?: number | null;
   custoFreteTransportador?: number | string | null;
 
   //////////////////////////////////////////////////

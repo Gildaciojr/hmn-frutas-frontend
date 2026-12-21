@@ -557,6 +557,8 @@ export interface ClienteResumo {
       icmsOutros?: string | number | null;
 
       icmsNoCalculo?: boolean;
+      regraFrete?: number | null;
+      valorMelancia?: string | number;
 
       ////////////////////////////////////////////////////////
       // OBSERVAÇÕES

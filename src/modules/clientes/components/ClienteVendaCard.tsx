@@ -1,5 +1,6 @@
 "use client";
 
+import { composicaoRegraAtual, REGRA_FRETE_ATUAL } from "@/shared/utils/venda-modalidade";
 import { useState } from "react";
 import { ChevronDown, FileText, Wallet } from "lucide-react";
 import { OperacaoHistoricoAcoes } from "@/modules/gestao/OperacaoHistoricoAcoes";
@@ -77,9 +78,9 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
   const numero = venda.numeroRomaneio?.trim() || venda.numeroPedido?.trim() || venda.id.slice(0, 8);
   const modalidade =
     venda.modalidadeVenda === "VENDA_MAIS_FRETE"
-      ? "Venda + frete"
+      ? "+ Frete"
       : venda.modalidadeVenda === "VENDA_COLOCADA"
-        ? "Venda colocada"
+        ? "Colocado"
         : null;
   const frete = parseDecimal(venda.freteTotal);
   const adiantamento = parseDecimal(venda.icmsOutros);
@@ -105,7 +106,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
       </header>
 
       <div className="mt-2.5 rounded-xl bg-[color:var(--surface-200,#f8fafc)] px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">Valor da venda</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--muted-soft)]">{venda.regraFrete === REGRA_FRETE_ATUAL ? "Devido à HMN" : "Valor da venda"}</p>
         <p className={`text-[20px] font-semibold leading-tight tracking-tight tabular-nums ${vendaCancelada ? "text-slate-500 line-through" : "text-emerald-700"}`}>
           {dinheiro(t.valor)}
         </p>
@@ -129,7 +130,11 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
         <Dado rotulo="Frutas" valor={Number(venda.quantidadeFrutas ?? 0).toLocaleString("pt-BR")} />
         <Dado rotulo="Média" valor={`${Number(venda.mediaFruta ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`} />
         <Dado rotulo="Preço/kg" valor={dinheiro(venda.precoMelancia)} />
-        {frete !== 0 && <Dado rotulo="Frete" valor={dinheiro(frete)} />}
+        {venda.regraFrete === REGRA_FRETE_ATUAL && <>
+          <Dado rotulo="Valor da venda" valor={dinheiro(composicaoRegraAtual(venda.modalidadeVenda === "VENDA_MAIS_FRETE" ? "VENDA_MAIS_FRETE" : "VENDA_COLOCADA", parseDecimal(venda.valorMelancia), frete, 0).valorVenda)} />
+          <Dado rotulo="Devido à HMN" valor={dinheiro(venda.valorTotal)} />
+        </>}
+        {frete !== 0 && <Dado rotulo={venda.regraFrete === REGRA_FRETE_ATUAL ? "Frete (motorista)" : "Frete"} valor={dinheiro(frete)} />}
         {adiantamento !== 0 && (
           <Dado
             rotulo={venda.icmsNoCalculo === false ? "Adiantamento (informado)" : "Adiantamento"}
