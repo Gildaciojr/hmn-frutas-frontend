@@ -160,6 +160,8 @@ const sale = (index) => ({
   numeroPedido: String(index).padStart(3, "0"),
   numeroRomaneio: "ROM" + index,
   placa: "ABC1D23",
+  pesoBruto: 130,
+  pesoDesconto: 6.544,
   pesoLiquido: 123.456,
   valorPorKg: "2.50",
   valorTotal: "308.64",
@@ -174,6 +176,8 @@ const purchase = (index) => ({
   numeroFolha: "F" + index,
   placa: "DEF4G56",
   modeloCaminhao: "TRUCK",
+  kgBruto: 262.5,
+  kgDescontado: 12.5,
   kgLiquido: 250,
   precoKg: "1.25",
   valorTotal: "312.50",
@@ -251,6 +255,12 @@ test("exports retain applied filters, begin at page one and fetch the full datas
     page: 2,
   });
   assert.equal(purchases.rows.length, 205);
+  assert.deepEqual(
+    purchases.columns.map((column) => column.label),
+    ["Data", "Fornecedor", "Folha", "Placa", "Modelo", "Peso bruto", "Desconto (kg)", "Peso líquido", "Preço/kg", "Valor total", "Status"],
+  );
+  assert.deepEqual(purchases.rows[0].slice(5, 8), [262.5, 12.5, 250]);
+  assert.ok(!purchases.rows[0].includes("Fazenda"));
   assert.equal(purchases.metrics[1].value, 555);
   assert.ok(purchases.filters.includes("Fazenda: Fazenda"));
   assert.deepEqual(
@@ -292,9 +302,11 @@ test("XLSX preserves all rows and numeric values through serialization", async (
   );
   const sheet = read.Sheets.Vendas;
   assert.equal(XLSX.utils.sheet_to_json(sheet, { header: 1 }).length, 206);
-  assert.equal(sheet.E2.t, "n");
-  assert.equal(sheet.E2.v, 123.456);
-  assert.equal(sheet.F2.v, 2.5);
+  assert.equal(sheet.E2.v, 130);
+  assert.equal(sheet.F2.v, 6.544);
+  assert.equal(sheet.G2.t, "n");
+  assert.equal(sheet.G2.v, 123.456);
+  assert.equal(sheet.H2.v, 2.5);
   assert.equal(sheet.A2.v, "01/10/2026");
   assert.ok(
     workbook.Sheets.Vendas["!cols"].every((column) => column.wch <= 36),

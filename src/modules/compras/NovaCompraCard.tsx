@@ -2279,7 +2279,7 @@ export function NovaCompraCard() {
                     <div><dt className="text-[color:var(--muted)]">Peso líquido da compra</dt><dd className="font-semibold">{weight(calculo.kgLiquido)}</dd></div>
                     <div><dt className="text-[color:var(--muted)]">Total da compra</dt><dd className="font-semibold">{totalCompraTexto}</dd></div>
                   </dl>
-                  <VendaInicialStep draft={venda} onChange={patchVenda} compraKgBruto={parsed.kgBruto > 0 ? parsed.kgBruto : 0} />
+                  <VendaInicialStep draft={venda} onChange={patchVenda} compraKgBruto={parsed.kgBruto > 0 ? parsed.kgBruto : 0} compraFrutas={parsed.quantidadeFrutas > 0 ? parsed.quantidadeFrutas : 0} />
                   <section data-step="4" aria-label="Frete" className="space-y-3 rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
                     {venda.ativa ? (
                       <>

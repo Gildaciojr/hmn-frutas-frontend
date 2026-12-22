@@ -34,6 +34,8 @@ export interface VendaRelatorioItem {
   numeroRomaneio: string | null;
   compraOrigemNumeroFolha?: string | null;
   placa: string | null;
+  pesoBruto?: number | string;
+  pesoDesconto?: number | string;
   pesoLiquido: number;
   valorPorKg: number | string;
   valorMelancia: number | string;

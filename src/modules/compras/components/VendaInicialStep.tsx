@@ -53,8 +53,8 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
-export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
-  draft: InitialSaleDraft; onChange: (patch: Partial<InitialSaleDraft>) => void; compraKgBruto: number;
+export function VendaInicialStep({ draft, onChange, compraKgBruto, compraFrutas = 0 }: {
+  draft: InitialSaleDraft; onChange: (patch: Partial<InitialSaleDraft>) => void; compraKgBruto: number; compraFrutas?: number;
 }) {
   const clients = useWizardClients(draft.ativa);
   const totals = initialSaleTotals(draft);
@@ -75,7 +75,7 @@ export function VendaInicialStep({ draft, onChange, compraKgBruto }: {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <WizardField label="Peso da venda" unit="kg" value={draft.pesoBruto} onChange={(pesoBruto) => onChange({ pesoBruto })} hint={compraKgBruto > 0 ? `Carga: ${weight(compraKgBruto)}` : undefined} />
-            <WizardField label="Frutas da venda" inputMode="numeric" value={draft.quantidadeFrutas} onChange={(quantidadeFrutas) => onChange({ quantidadeFrutas })} />
+            <WizardField label="Frutas da venda" inputMode="numeric" value={draft.quantidadeFrutas} onChange={(quantidadeFrutas) => onChange({ quantidadeFrutas })} hint={compraFrutas > 0 ? `Carga: ${compraFrutas.toLocaleString("pt-BR")} ${compraFrutas === 1 ? "fruta" : "frutas"}` : undefined} />
             <WizardField label="Preço de venda por kg" unit="R$" value={draft.preco} onChange={(preco) => onChange({ preco })} />
             <WizardField label="Desconto do cliente" unit="kg" value={draft.pesoDesconto} onChange={(pesoDesconto) => onChange({ pesoDesconto })} />
             {!draft.responsabilidade && <WizardField label="Valor do frete" unit="R$" value={draft.frete} onChange={(frete) => onChange({ frete })} />}
