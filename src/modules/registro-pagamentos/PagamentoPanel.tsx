@@ -9,6 +9,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, LoaderCircle } from "
 import { StatusBadge } from "@/shared/components/StatusBadge";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import { FORMAS_PAGAMENTO } from "@/shared/utils/formas-pagamento";
 import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { normalizeMoneyEdit, parseMoneyInput } from "@/shared/utils/money-input";
 import { operationalMessage } from "@/shared/utils/operational-message";
@@ -29,7 +30,6 @@ import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistr
 import { pagamentoRegistradoId } from "@/modules/comprovantes/comprovantes.service";
 import { bloqueioDoTitulo, nomeParticipante, type OperacaoView } from "./operacoes";
 
-const FORMAS: readonly FormaPagamento[] = ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE", "BOLETO", "CARTAO", "PROMISSORIA", "OUTRO"];
 const FORMA_PADRAO: FormaPagamento = "PIX";
 const control =
   "h-11 w-full min-w-0 rounded-xl border border-[color:var(--border-strong)] bg-white px-3 text-base outline-none focus:ring-2 focus:ring-emerald-600 sm:text-sm";
@@ -280,8 +280,8 @@ export function PagamentoPanel({
 
           <div className="grid gap-3 min-[400px]:grid-cols-2">
             <label className="block text-xs font-medium text-[color:var(--muted)]">Forma de pagamento
-              <select value={forma} onChange={(e) => { const v = FORMAS.find((f) => f === e.target.value); if (v) setForma(v); }} className={`${control} mt-1`}>
-                {FORMAS.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}
+              <select value={forma} onChange={(e) => { const v = FORMAS_PAGAMENTO.find((f) => f === e.target.value); if (v) setForma(v); }} className={`${control} mt-1`}>
+                {FORMAS_PAGAMENTO.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}
               </select>
             </label>
             <label className="block text-xs font-medium text-[color:var(--muted)]">Data do pagamento

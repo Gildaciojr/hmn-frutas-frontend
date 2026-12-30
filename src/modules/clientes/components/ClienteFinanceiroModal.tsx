@@ -1,4 +1,6 @@
 "use client";
+import { FORMAS_PAGAMENTO, type FormaPagamento } from "@/shared/utils/formas-pagamento";
+import { enumLabel } from "@/shared/utils/enum-label";
 import { AcordoIndicacao } from "@/modules/acordos/AcordoIndicacao";
 import { localPaymentDateTime, paymentErrorMessage } from "@/shared/utils/payment-time";
 
@@ -63,16 +65,7 @@ export function ClienteFinanceiroModal({
 
   const [valorPagamento, setValorPagamento] = useState("");
 
-  const [formaPagamento, setFormaPagamento] = useState<
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO"
-  >("PIX");
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("PIX");
 
   const [formaPagamentoOpen, setFormaPagamentoOpen] = useState(false);
 
@@ -111,15 +104,7 @@ export function ClienteFinanceiroModal({
       payload: {
         valor: number;
 
-        formaPagamento:
-          | "DINHEIRO"
-          | "PIX"
-          | "TRANSFERENCIA"
-          | "BOLETO"
-          | "CARTAO"
-          | "CHEQUE"
-          | "PROMISSORIA"
-          | "OUTRO";
+        formaPagamento: FormaPagamento;
 
         pagoEm?: string;
 
@@ -504,18 +489,7 @@ export function ClienteFinanceiroModal({
                 "
               >
                 <span>
-                  {
-                    {
-                      PIX: "PIX",
-                      DINHEIRO: "Dinheiro",
-                      TRANSFERENCIA: "Transferência",
-                      BOLETO: "Boleto",
-                      CARTAO: "Cartão",
-                      CHEQUE: "Cheque",
-                      PROMISSORIA: "Promissória",
-                      OUTRO: "Outro",
-                    }[formaPagamento]
-                  }
+                  {enumLabel(formaPagamento)}
                 </span>
 
                 <ChevronDown
@@ -576,40 +550,7 @@ export function ClienteFinanceiroModal({
   scrollbar-thin
 "
                 >
-                  {[
-                    {
-                      value: "PIX",
-                      label: "PIX",
-                    },
-                    {
-                      value: "DINHEIRO",
-                      label: "Dinheiro",
-                    },
-                    {
-                      value: "TRANSFERENCIA",
-                      label: "Transferência",
-                    },
-                    {
-                      value: "BOLETO",
-                      label: "Boleto",
-                    },
-                    {
-                      value: "CARTAO",
-                      label: "Cartão",
-                    },
-                    {
-                      value: "CHEQUE",
-                      label: "Cheque",
-                    },
-                    {
-                      value: "PROMISSORIA",
-                      label: "Promissória",
-                    },
-                    {
-                      value: "OUTRO",
-                      label: "Outro",
-                    },
-                  ].map((option) => {
+                  {FORMAS_PAGAMENTO.map((value) => ({ value, label: enumLabel(value) })).map((option) => {
                     const active = formaPagamento === option.value;
 
                     return (
@@ -618,7 +559,7 @@ export function ClienteFinanceiroModal({
                         type="button"
                         onClick={() => {
                           setFormaPagamento(
-                            option.value as typeof formaPagamento,
+                            option.value,
                           );
 
                           setFormaPagamentoOpen(false);

@@ -7,7 +7,7 @@ import {
 import { operationalMessage } from "@/shared/utils/operational-message";
 
 const brl = (valor: string | number) => Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const FORMAS = [["PIX", "Pix"], ["TRANSFERENCIA", "Transferência"], ["DINHEIRO", "Dinheiro"], ["BOLETO", "Boleto"], ["CHEQUE", "Cheque"], ["OUTRO", "Outro"]] as const;
+const FORMAS = [["PIX", "Pix"], ["TRANSFERENCIA", "Transferência"], ["DINHEIRO", "Dinheiro"], ["BOLETO", "Boleto"], ["CHEQUE", "Cheque"]] as const;
 const novaChave = () => crypto.randomUUID();
 
 /** Controle do frete pago pela HMN: custo previsto, pago, pendente, pagamentos e cancelamento (proprietário). */

@@ -1,3 +1,4 @@
+import type { FormaPagamento } from "@/shared/utils/formas-pagamento";
 import { api } from "@/core/http/api";
 import { guardedPayment } from "@/shared/utils/payment-recovery";
 
@@ -68,15 +69,7 @@ export interface PagamentoTransacaoItem {
 
   valorRestanteApos?: string | number | null;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   pagoEm?: string | null;
 
@@ -94,15 +87,7 @@ export interface PagamentoTransacaoItem {
 export interface RegistrarPagamentoPayload {
   valor: number;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   pagoEm?: string;
 

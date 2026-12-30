@@ -44,7 +44,10 @@ test("o painel exige revisão, reconfere saldo/versão e bloqueia envio repetido
   assert.match(panel, /Abrir Financeiro › Acordos/);
   assert.ok(panel.indexOf("registrarPagamentoTitulo(") > panel.indexOf("async function confirmar()"));
   assert.doesNotMatch(panel.slice(0, panel.indexOf("async function confirmar()")), /registrarPagamentoTitulo\(/);
-  for (const forma of ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE"]) assert.match(panel, new RegExp(`"${forma}"`));
+  // A lista de formas passou a ser única (06IJ.17); o painel continua oferecendo as mesmas.
+  assert.match(panel, /FORMAS_PAGAMENTO\.map\(/);
+  const formas = read("src/shared/utils/formas-pagamento.ts");
+  for (const forma of ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE"]) assert.match(formas, new RegExp(`"${forma}"`));
 });
 
 test("atualização pós-pagamento é direcionada, sem limpar todo o cache", () => {

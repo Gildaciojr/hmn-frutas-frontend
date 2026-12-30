@@ -1,5 +1,6 @@
 "use client";
 import { enumLabel } from "@/shared/utils/enum-label";
+import { FORMAS_PAGAMENTO, formaPagamentoValida } from "@/shared/utils/formas-pagamento";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/core/http/api";
@@ -200,30 +201,11 @@ export function PaymentDialog({
                   value={method}
                   onChange={(e) => {
                     const v = e.target.value;
-                    if (
-                      v === "PIX" ||
-                      v === "DINHEIRO" ||
-                      v === "TRANSFERENCIA" ||
-                      v === "BOLETO" ||
-                      v === "CARTAO" ||
-                      v === "CHEQUE" ||
-                      v === "PROMISSORIA" ||
-                      v === "OUTRO"
-                    )
-                      setMethod(v);
+                    if (formaPagamentoValida(v)) setMethod(v);
                   }}
                 >
-                  {[
-                    "PIX",
-                    "DINHEIRO",
-                    "TRANSFERENCIA",
-                    "BOLETO",
-                    "CARTAO",
-                    "CHEQUE",
-                    "PROMISSORIA",
-                    "OUTRO",
-                  ].map((v) => (
-                    <option key={v}>{v}</option>
+                  {FORMAS_PAGAMENTO.map((v) => (
+                    <option key={v} value={v}>{enumLabel(v)}</option>
                   ))}
                 </select>
               </Field>

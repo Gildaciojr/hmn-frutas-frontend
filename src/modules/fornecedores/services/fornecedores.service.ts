@@ -1,3 +1,4 @@
+import type { FormaPagamento } from "@/shared/utils/formas-pagamento";
 import { api } from "@/core/http/api";
 
 ////////////////////////////////////////////////////////////
@@ -164,15 +165,7 @@ export interface PagamentoFornecedor {
 
   valor: string | number;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   observacoes?: string | null;
 

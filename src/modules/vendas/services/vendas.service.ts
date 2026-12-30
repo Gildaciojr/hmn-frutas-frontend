@@ -1,3 +1,4 @@
+import type { FormaPagamento } from "@/shared/utils/formas-pagamento";
 import { durableCreation } from "@/shared/utils/durable-creation";
 import { api } from "@/core/http/api";
 
@@ -196,16 +197,7 @@ export interface Venda {
   situacaoAcordo?: string | null;
     acordoOrigemId?: string | null;
 
-    formaPagamento?:
-      | "DINHEIRO"
-      | "PIX"
-      | "TRANSFERENCIA"
-      | "BOLETO"
-      | "CARTAO"
-      | "CHEQUE"
-      | "PROMISSORIA"
-      | "OUTRO"
-      | null;
+    formaPagamento?: FormaPagamento | null;
 
     vencimento?: string | null;
 
@@ -220,15 +212,7 @@ export interface Venda {
 
       valorRestanteApos?: string | number | null;
 
-      formaPagamento:
-        | "DINHEIRO"
-        | "PIX"
-        | "TRANSFERENCIA"
-        | "BOLETO"
-        | "CARTAO"
-        | "CHEQUE"
-        | "PROMISSORIA"
-        | "OUTRO";
+      formaPagamento: FormaPagamento;
 
       pagoEm?: string | null;
 

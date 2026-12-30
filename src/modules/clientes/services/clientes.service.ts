@@ -1,3 +1,4 @@
+import type { FormaPagamento } from "@/shared/utils/formas-pagamento";
 import { guardedPayment } from "@/shared/utils/payment-recovery";
 import { api } from "@/core/http/api";
 
@@ -596,15 +597,7 @@ export interface ClienteResumo {
     // PAGAMENTO
     //////////////////////////////////////////////////////////
 
-    formaPagamento:
-      | "DINHEIRO"
-      | "PIX"
-      | "TRANSFERENCIA"
-      | "BOLETO"
-      | "CARTAO"
-      | "CHEQUE"
-      | "PROMISSORIA"
-      | "OUTRO";
+    formaPagamento: FormaPagamento;
 
     //////////////////////////////////////////////////////////
     // DATAS
@@ -709,15 +702,7 @@ export type ClienteHistoricoResponse = ClienteResumo;
 export interface RegistrarPagamentoPayload {
   valor: number;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   pagoEm?: string;
 

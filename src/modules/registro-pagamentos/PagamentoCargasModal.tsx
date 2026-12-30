@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, ChevronRight, FileText, LoaderCircle, Search, 
 import { centavos, reais } from "@/modules/acordos/acordos";
 import { RomaneioDaOperacao, type OperacaoComRomaneio } from "@/shared/components/RomaneioDaOperacao";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
+import { FORMAS_PAGAMENTO } from "@/shared/utils/formas-pagamento";
 import { enumLabel } from "@/shared/utils/enum-label";
 import { isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
 import { localPaymentDateTime } from "@/shared/utils/payment-time";
@@ -28,7 +29,6 @@ import {
 import { atualizarAposPagamento, getTituloDetalhe, type FormaPagamento, type ModoRegistro } from "./registro-pagamentos.service";
 import { calcularSelecao, cargaMudou, intervaloDoPeriodo, montarCorpo, type CargaSelecionada, type ModoValor, type PeriodoFiltro } from "./selecao-cargas";
 
-const FORMAS: readonly FormaPagamento[] = ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE", "BOLETO", "CARTAO", "PROMISSORIA", "OUTRO"];
 const SITUACOES: readonly (readonly [SituacaoFiltro, string])[] = [
   ["ABERTOS", "Em aberto"], ["PENDENTES", "Sem pagamento"], ["PARCIAIS", "Parcialmente pagas"], ["VENCIDOS", "Vencidas"], ["QUITADOS", "Quitadas"], ["TODOS", "Todas as situações"],
 ];
@@ -439,8 +439,8 @@ export function PagamentoCargasModal({ modo, pessoaInicial, onClose }: { modo: M
               </div>
               <div className="grid gap-3 rounded-2xl bg-white p-3 min-[400px]:grid-cols-2 sm:p-4">
                 <label className="block text-xs font-medium text-[color:var(--muted)]">Forma de pagamento
-                  <select value={forma} onChange={(e) => { const nova = FORMAS.find((f) => f === e.target.value); if (nova) setForma(nova); }} className={`${campo} mt-1`}>
-                    {FORMAS.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}
+                  <select value={forma} onChange={(e) => { const nova = FORMAS_PAGAMENTO.find((f) => f === e.target.value); if (nova) setForma(nova); }} className={`${campo} mt-1`}>
+                    {FORMAS_PAGAMENTO.map((f) => <option key={f} value={f}>{enumLabel(f)}</option>)}
                   </select>
                 </label>
                 <label className="block min-w-0 text-xs font-medium text-[color:var(--muted)]">Data do {textos.registro}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, FileText, LoaderCircle, RefreshCw, X } from "lucide-react";
 
@@ -10,7 +10,9 @@ import {
 } from "@/shared/services/document.service";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import {
+  conferenciaRecente,
   RomaneioShareActions,
+  SEM_CONFERENCIA,
   type RomaneioShareActionsProps,
 } from "@/shared/components/RomaneioShareActions";
 
@@ -32,13 +34,18 @@ export function RomaneioModal(
     topo?: ReactNode;
     /** Onde renderizar quando a tela de origem é um <dialog> nativo. */
     container?: HTMLElement | null;
+    /** Versão dos dados do documento: ao mudar, o PDF anterior é descartado e gerado de novo. */
+    revisao?: string;
   },
 ) {
-  const { topo, container, ...acoes } = props;
-  const { documentUrl, filename, title, destinatarioNome, onClose, documento = "romaneio" } = acoes;
+  const { topo, container, revisao, ...acoes } = props;
+  const { documentUrl, filename, title, destinatarioNome, onClose, documento = "romaneio", verificar } = acoes;
+  const origem = revisao ? `${documentUrl}#${revisao}` : documentUrl;
   const [atual, setEstado] = useState<Estado>({ fase: "carregando" });
   // Nunca mostra nem compartilha o arquivo anterior enquanto o novo documento é gerado.
-  const estado: Estado = atual.fase !== "carregando" && atual.origem !== documentUrl ? { fase: "carregando" } : atual;
+  const estado: Estado = atual.fase !== "carregando" && atual.origem !== origem ? { fase: "carregando" } : atual;
+  const [abertura, setAbertura] = useState<{ origem: string; conferidoEm: number; mensagem: string } | null>(null);
+  const avisoAbertura = abertura?.origem === origem ? abertura.mensagem : "";
   const [tentativa, setTentativa] = useState(0);
   const dialogRef = useModalFocus(true, onClose);
 
@@ -49,13 +56,13 @@ export function RomaneioModal(
       .then((file) => {
         if (!ativo) return;
         objectUrl = URL.createObjectURL(file);
-        setEstado({ fase: "pronto", origem: documentUrl, file, url: objectUrl });
+        setEstado({ fase: "pronto", origem, file, url: objectUrl });
       })
       .catch((error: unknown) => {
         if (!ativo) return;
         setEstado({
           fase: "erro",
-          origem: documentUrl,
+          origem,
           mensagem:
             error instanceof DocumentError
               ? error.message
@@ -67,7 +74,27 @@ export function RomaneioModal(
       ativo = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [documentUrl, filename, documento, tentativa]);
+  }, [documentUrl, filename, documento, origem, tentativa]);
+
+  /** O comprovante é conferido antes de abrir em outra aba; o romaneio abre direto pelo link. */
+  async function abrirConferido(evento: MouseEvent<HTMLAnchorElement>, url: string) {
+    if (!verificar) return;
+    if (abertura?.origem === origem && conferenciaRecente(abertura.conferidoEm)) {
+      setAbertura(null);
+      return;
+    }
+    evento.preventDefault();
+    try {
+      if (!(await verificar())) return;
+      const aba = window.open(url, "_blank");
+      if (aba) {
+        aba.opener = null;
+        setAbertura(null);
+      } else setAbertura({ origem, conferidoEm: Date.now(), mensagem: "Situação conferida. Toque novamente em Abrir PDF." });
+    } catch {
+      setAbertura({ origem, conferidoEm: 0, mensagem: SEM_CONFERENCIA });
+    }
+  }
 
   useEffect(() => {
     const overflow = document.body.style.overflow;
@@ -152,18 +179,24 @@ export function RomaneioModal(
                 href={estado.url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(evento) => void abrirConferido(evento, estado.url)}
                 className="absolute bottom-3 right-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/95 px-3.5 text-[13px] font-semibold text-[color:var(--brand)] shadow-md"
               >
                 <ExternalLink size={15} aria-hidden="true" />
                 Abrir PDF
               </a>
+              {avisoAbertura && (
+                <p role="status" className="absolute inset-x-3 bottom-16 rounded-xl bg-white/95 px-3 py-2 text-[13px] text-amber-950 shadow-md">
+                  {avisoAbertura}
+                </p>
+              )}
             </>
           )}
         </div>
 
         <footer className="border-t border-[color:var(--border-soft)] p-3 pb-[calc(0.75rem+var(--safe-bottom))]">
           <RomaneioShareActions
-            key={documentUrl}
+            key={origem}
             {...acoes}
             embedded
             file={estado.fase === "pronto" ? estado.file : null}

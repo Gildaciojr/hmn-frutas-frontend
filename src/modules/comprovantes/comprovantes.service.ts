@@ -6,6 +6,8 @@ export type DocumentoComprovante = "PAGAMENTO" | "OPERACAO" | "ESTORNO";
 
 export interface Comprovante {
   pagamentoId: string;
+  /** Muda quando qualquer dado impresso muda; o PDF só vale para a versão em que foi gerado. */
+  versao: string;
   numero: string;
   natureza: "PAGAMENTO" | "RECEBIMENTO";
   titulo: string;
@@ -53,6 +55,19 @@ export function arquivoDoComprovante(
     filename: `HMN-COMPROVANTE-${numero}${situacao === "VALIDO" ? "" : `-${situacao}`}.pdf`,
     title: `Comprovante de ${comprovante.natureza === "PAGAMENTO" ? "pagamento" : "recebimento"} ${numero}`,
   };
+}
+
+/** Aviso para quem estava com o documento aberto quando a situação mudou em outro lugar. */
+export function mudancaDoComprovante(antes: Comprovante, depois: Comprovante): string {
+  const estornou =
+    (!antes.estorno && depois.estorno !== null) || // Estorno de uma das cargas: a operação continua válida, mas o total muda.
+    (depois.operacao?.situacao !== antes.operacao?.situacao || depois.operacao?.valor !== antes.operacao?.valor);
+  const motivo = estornou
+    ? depois.estorno && !antes.estorno
+      ? "Este lançamento foi estornado."
+      : "Uma ou mais cargas desta operação foram estornadas."
+    : "Os dados deste lançamento foram atualizados.";
+  return `${motivo} O PDF anterior foi descartado; confira o documento atualizado antes de baixar ou compartilhar.`;
 }
 
 /** Identificador do lançamento que o backend confirmou; sem ele não se oferece comprovante. */

@@ -21,6 +21,14 @@ import {
   openWhatsappUrl,
 } from "@/modules/whatsapp/utils/whatsapp-phone";
 
+export const SEM_CONFERENCIA =
+  "Não foi possível conferir a situação deste documento agora. Verifique a conexão e tente novamente; nada foi baixado nem compartilhado.";
+
+/** Alguns aparelhos exigem um novo toque após a conferência; ela vale só por esse intervalo. */
+export function conferenciaRecente(conferidoEm: number): boolean {
+  return Date.now() - conferidoEm < 10_000;
+}
+
 export interface RomaneioShareActionsProps {
   documentUrl: string;
   filename: string;
@@ -35,6 +43,11 @@ export interface RomaneioShareActionsProps {
   embedded?: boolean;
   /** As ações são as mesmas; o comprovante também aparece em cartões estreitos, com o botão principal em linha própria. */
   documento?: "romaneio" | "comprovante";
+  /**
+   * Confere no servidor, a cada download ou compartilhamento, se o arquivo ainda vale. Devolve false
+   * quando ele foi substituído. Sem esta função (romaneios) as ações seguem direto.
+   */
+  verificar?: () => Promise<boolean>;
 }
 
 export function RomaneioShareActions({
@@ -49,6 +62,7 @@ export function RomaneioShareActions({
   file: providedFile = null,
   embedded = false,
   documento = "romaneio",
+  verificar,
 }: RomaneioShareActionsProps) {
   const [preparedFile, setFile] = useState<File | null>(null);
   const file = providedFile ?? preparedFile;
@@ -59,6 +73,7 @@ export function RomaneioShareActions({
     error: boolean;
   } | null>(null);
   const busyRef = useRef(false);
+  const conferidoEm = useRef(0);
   const comprovante = documento === "comprovante";
   const whatsappUrl = getWhatsappUrl(destinatarioTelefone);
   const recipientLabel = contexto === "VENDA" ? "Cliente" : "Fornecedor";
@@ -93,6 +108,17 @@ export function RomaneioShareActions({
     return preparedFile;
   }
 
+  /** Só libera o arquivo com a situação confirmada; quem mudou o documento explica o motivo na tela. */
+  async function liberado(): Promise<boolean> {
+    if (!verificar) return true;
+    try {
+      return await verificar();
+    } catch {
+      setFeedback({ message: SEM_CONFERENCIA, error: true });
+      return false;
+    }
+  }
+
   async function handleShare() {
     if (disabled || busyRef.current) return;
     busyRef.current = true;
@@ -111,8 +137,19 @@ export function RomaneioShareActions({
         return;
       }
 
+      const recemConferido = conferenciaRecente(conferidoEm.current);
+      conferidoEm.current = 0;
+      if (!recemConferido && !(await liberado())) return;
       // This invocation happens in the new click, with no pending PDF request.
-      await sharePdfFile(file, title);
+      try {
+        await sharePdfFile(file, title);
+      } catch (error: unknown) {
+        // O aparelho não aceitou o toque anterior à conferência: o próximo compartilha direto.
+        if (!verificar || recemConferido || !(error instanceof DOMException && error.name === "NotAllowedError")) throw error;
+        conferidoEm.current = Date.now();
+        setFeedback({ message: "Situação conferida. Toque novamente em Compartilhar PDF para escolher o aplicativo e o contato.", error: false });
+        return;
+      }
       setFeedback({
         message:
           "PDF disponibilizado para compartilhamento. O ERP não confirma o envio ao destinatário.",
@@ -133,6 +170,7 @@ export function RomaneioShareActions({
     setFeedback(null);
 
     try {
+      if (!(await liberado())) return;
       const preparedFile = file ?? (await prepareDocument());
       await download({ blob: preparedFile, filename });
       setFeedback({
@@ -219,7 +257,7 @@ export function RomaneioShareActions({
           ) : (
             <Share2 size={16} className="shrink-0" />
           )}
-          {loading ? "Preparando documento…" : "Compartilhar PDF"}
+          {loading ? (verificar ? "Conferindo situação…" : "Preparando documento…") : "Compartilhar PDF"}
         </button>
         <button
           type="button"

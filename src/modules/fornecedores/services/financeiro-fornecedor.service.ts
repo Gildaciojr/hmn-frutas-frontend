@@ -1,3 +1,4 @@
+import type { FormaPagamento } from "@/shared/utils/formas-pagamento";
 import { api } from "@/core/http/api";
 import { guardedPayment } from "@/shared/utils/payment-recovery";
 
@@ -12,15 +13,7 @@ export interface FornecedorPagamento {
 
   valor: string | number;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   observacoes?: string | null;
 
@@ -126,15 +119,7 @@ export interface FornecedorPagamentosResponse {
 export interface RegistrarPagamentoFornecedorPayload {
   valor: number;
 
-  formaPagamento:
-    | "DINHEIRO"
-    | "PIX"
-    | "TRANSFERENCIA"
-    | "BOLETO"
-    | "CARTAO"
-    | "CHEQUE"
-    | "PROMISSORIA"
-    | "OUTRO";
+  formaPagamento: FormaPagamento;
 
   observacoes?: string;
 

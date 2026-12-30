@@ -3,10 +3,19 @@
 import { useState } from "react";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import { arquivoDoComprovante, type Comprovante, type DocumentoComprovante } from "./comprovantes.service";
+import { useComprovanteAtual } from "./useComprovanteAtual";
+
+export function AvisoComprovante({ texto }: { texto: string }) {
+  return (
+    <p role="alert" className="rounded-xl bg-amber-50 p-3 text-left text-[13px] leading-snug text-amber-950">
+      {texto}
+    </p>
+  );
+}
 
 /** Visualização do comprovante no mesmo modal dos romaneios, com as escolhas de apresentação. */
 export function ComprovanteModal({
-  comprovante,
+  comprovante: recebido,
   inicial = "PAGAMENTO",
   container,
   onClose,
@@ -16,6 +25,7 @@ export function ComprovanteModal({
   container?: HTMLElement | null;
   onClose: () => void;
 }) {
+  const { comprovante, aviso, verificar } = useComprovanteAtual(recebido);
   const { operacao, estorno, contraparte } = comprovante;
   const [documento, setDocumento] = useState<DocumentoComprovante>(
     (inicial === "OPERACAO" && !operacao) || (inicial === "ESTORNO" && !estorno) ? "PAGAMENTO" : inicial,
@@ -32,6 +42,8 @@ export function ComprovanteModal({
   return (
     <RomaneioModal
       documento="comprovante"
+      revisao={comprovante.versao}
+      verificar={verificar}
       documentUrl={arquivo.url}
       filename={arquivo.filename}
       title={arquivo.title}
@@ -41,8 +53,9 @@ export function ComprovanteModal({
       container={container}
       onClose={onClose}
       topo={
-        opcoes.length > 1 || podeIncluirObservacoes ? (
+        aviso || opcoes.length > 1 || podeIncluirObservacoes ? (
           <div className="space-y-1.5 border-b border-[color:var(--border-soft)] px-3 py-2">
+            {aviso && <AvisoComprovante texto={aviso} />}
             {opcoes.length > 1 && (
               <div role="group" aria-label="Documento" className="flex gap-1 rounded-xl bg-[color:var(--surface-200)] p-1">
                 {opcoes.map((opcao) => (
