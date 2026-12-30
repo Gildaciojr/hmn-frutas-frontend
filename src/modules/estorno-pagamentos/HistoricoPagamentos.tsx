@@ -2,10 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Ban, ChevronLeft, ChevronRight, Search, ShieldAlert } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, ReceiptText, Search, ShieldAlert } from "lucide-react";
 import { useAdmin } from "@/modules/gestao/gestao-base";
 import { enumLabel } from "@/shared/utils/enum-label";
 import { operationalMessage } from "@/shared/utils/operational-message";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { EstornoPagamentoModal } from "./EstornoPagamentoModal";
 import {
   dataLocal,
@@ -110,16 +111,20 @@ function Linha({
             </p>
           )}
           {!estornado && pagamento.impedimento && <p className="mt-1 break-words text-xs text-amber-800">{pagamento.impedimento}</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {pagamento.contraparte && <BotaoComprovante pagamentoId={pagamento.id} descricao={`${reais(pagamento.valor)} de ${pagamento.titulo.documento}`} />}
+            {pagamento.estorno && <BotaoComprovante pagamentoId={pagamento.id} documento="ESTORNO" rotulo="Estorno" descricao={`${reais(pagamento.valor)} de ${pagamento.titulo.documento}`} />}
           {podeCancelar && (
             <button
               type="button"
               onClick={onCancelar}
-              className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 px-3 text-sm font-semibold text-red-800 hover:bg-red-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-200 px-3 text-sm font-semibold text-red-800 hover:bg-red-50"
               aria-label={`Cancelar ${recebimento ? "recebimento" : "pagamento"} de ${reais(pagamento.valor)} de ${pagamento.titulo.documento}`}
             >
               <Ban size={15} aria-hidden="true" /> {recebimento ? "Cancelar recebimento" : "Cancelar pagamento"}
             </button>
           )}
+          </div>
         </div>
       </div>
     </li>
@@ -306,6 +311,8 @@ export function HistoricoPagamentos(props: Props) {
                     <p className="text-[13px] font-semibold">
                       Operação de {dataHora(linhas[0].pagoEm)} · {linhas.length} cargas · {reais(total)}
                     </p>
+                    <div className="flex flex-wrap gap-2">
+                    <BotaoComprovante pagamentoId={linhas[0].id} documento="OPERACAO" rotulo="Comprovante da operação" />
                     {ativos.length > 0 && (
                       <button
                         type="button"
@@ -315,6 +322,7 @@ export function HistoricoPagamentos(props: Props) {
                         <Ban size={15} aria-hidden="true" /> {linhas[0].tipo === "ENTRADA" ? "Cancelar recebimento completo" : "Cancelar pagamento completo"}
                       </button>
                     )}
+                    </div>
                   </div>
                   <ul className="mt-2 space-y-2">
                     {linhas.map((item) => (
@@ -383,7 +391,7 @@ export function SecaoCancelamento({ rotulo, defaultAberta = false, ...filtros }:
     <div className="rounded-2xl border border-[color:var(--border-soft)] bg-white p-3">
       <button type="button" aria-expanded={aberta} onClick={() => setAberta((v) => !v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold">
         <span className="inline-flex items-center gap-2">
-          <Ban size={16} className="text-red-700" aria-hidden="true" /> {rotulo}
+          <ReceiptText size={16} className="shrink-0 text-emerald-700" aria-hidden="true" /> {rotulo}
         </span>
         <span aria-hidden="true" className="text-xs text-[color:var(--muted)]">{aberta ? "Ocultar" : "Mostrar"}</span>
       </button>

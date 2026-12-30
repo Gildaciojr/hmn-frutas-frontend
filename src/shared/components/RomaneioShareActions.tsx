@@ -33,6 +33,8 @@ export interface RomaneioShareActionsProps {
   /** PDF já obtido pelo chamador (evita nova geração) e apresentação sem moldura própria. */
   file?: File | null;
   embedded?: boolean;
+  /** As ações são as mesmas; o comprovante também aparece em cartões estreitos, com o botão principal em linha própria. */
+  documento?: "romaneio" | "comprovante";
 }
 
 export function RomaneioShareActions({
@@ -46,6 +48,7 @@ export function RomaneioShareActions({
   onClose,
   file: providedFile = null,
   embedded = false,
+  documento = "romaneio",
 }: RomaneioShareActionsProps) {
   const [preparedFile, setFile] = useState<File | null>(null);
   const file = providedFile ?? preparedFile;
@@ -56,6 +59,7 @@ export function RomaneioShareActions({
     error: boolean;
   } | null>(null);
   const busyRef = useRef(false);
+  const comprovante = documento === "comprovante";
   const whatsappUrl = getWhatsappUrl(destinatarioTelefone);
   const recipientLabel = contexto === "VENDA" ? "Cliente" : "Fornecedor";
   const buttonClass =
@@ -173,7 +177,7 @@ export function RomaneioShareActions({
 
   return (
     <section
-      aria-label={`Ações do romaneio de ${contexto === "VENDA" ? "venda" : "compra"}`}
+      aria-label={comprovante ? "Ações do comprovante" : `Ações do romaneio de ${contexto === "VENDA" ? "venda" : "compra"}`}
       className={embedded ? "w-full min-w-0 space-y-2 text-slate-700" : "w-full min-w-0 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 text-slate-700 sm:p-4"}
     >
       {!embedded && <div className="flex min-w-0 items-start justify-between gap-2">
@@ -196,19 +200,19 @@ export function RomaneioShareActions({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar ações do romaneio"
+            aria-label={`Fechar ações do ${documento}`}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl hover:bg-emerald-100"
           >
             <X size={18} />
           </button>
         )}
       </div>}
-      <div className="grid min-w-0 grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:flex sm:flex-wrap">
+      <div className={`grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap ${comprovante ? "min-[360px]:grid-cols-2" : "min-[380px]:grid-cols-3"}`}>
         <button
           type="button"
           onClick={() => void handleShare()}
           disabled={disabled || loading || (shareSupported ?? (file ? canSharePdfFile(file) : null)) === false}
-          className={`${buttonClass} border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700`}
+          className={`${buttonClass} ${comprovante ? "min-[360px]:col-span-2 " : ""}border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700`}
         >
           {loading ? (
             <LoaderCircle size={16} className="shrink-0 animate-spin" />
@@ -229,11 +233,12 @@ export function RomaneioShareActions({
         <button
           type="button"
           onClick={handleWhatsapp}
+          aria-label={comprovante ? "Abrir WhatsApp" : undefined}
           disabled={disabled || !whatsappUrl}
           className={`${buttonClass} border-emerald-200 bg-white hover:bg-emerald-50`}
         >
           <MessageCircleMore size={16} className="shrink-0" />
-          Abrir WhatsApp
+          {comprovante ? "WhatsApp" : "Abrir WhatsApp"}
         </button>
       </div>
       {!whatsappUrl && (

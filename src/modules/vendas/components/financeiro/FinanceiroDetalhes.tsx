@@ -8,6 +8,7 @@ import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { formatOperationalDate } from "@/shared/utils/report-period";
 import { getPagamentosTransacao } from "../../services/financeiro.service";
 import { useAdmin } from "@/modules/gestao/gestao-base";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { HistoricoPagamentos } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { SITUACAO_META, type Situacao, type TituloFinanceiro } from "./finance-list";
 
@@ -31,7 +32,7 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-function Pagamentos({ transacaoId }: { transacaoId: string }) {
+export function PagamentosDoTitulo({ transacaoId }: { transacaoId: string }) {
   const admin = useAdmin();
   const consulta = useQuery({ queryKey: ["transacao-pagamentos", transacaoId], queryFn: () => getPagamentosTransacao(transacaoId), staleTime: 0, enabled: !admin });
   // O proprietário vê o mesmo histórico com o cancelamento; os demais usuários mantêm a lista de leitura.
@@ -52,11 +53,12 @@ function Pagamentos({ transacaoId }: { transacaoId: string }) {
   return (
     <ul className="divide-y divide-[color:var(--border-soft)] text-[13px]">
       {pagamentos.map((pagamento) => (
-        <li key={pagamento.id} className="flex items-baseline justify-between gap-3 py-1.5">
+        <li key={pagamento.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
           <span>
             {data(pagamento.pagoEm ?? pagamento.createdAt)} · {Number(pagamento.valor) < 0 ? "Estorno" : enumLabel(pagamento.formaPagamento)}
           </span>
           <span className="font-semibold tabular">{moeda(pagamento.valor)}</span>
+          {Number(pagamento.valor) > 0 && <BotaoComprovante pagamentoId={pagamento.id} descricao={moeda(pagamento.valor)} />}
         </li>
       ))}
     </ul>
@@ -79,7 +81,7 @@ export function TitulosFinanceiros({ titulos }: { titulos: readonly TituloFinanc
             <Linha rotulo="Situação" valor={enumLabel(statusDoTitulo(titulo))} />
           </dl>
           <h5 className="mt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[color:var(--muted)]">Histórico de pagamentos</h5>
-          <Pagamentos transacaoId={titulo.id} />
+          <PagamentosDoTitulo transacaoId={titulo.id} />
         </section>
       ))}
     </div>

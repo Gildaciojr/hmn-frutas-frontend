@@ -24,6 +24,9 @@ import {
   type ModoRegistro,
   type TituloFinanceiro,
 } from "./registro-pagamentos.service";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
+import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistrado";
+import { pagamentoRegistradoId } from "@/modules/comprovantes/comprovantes.service";
 import { bloqueioDoTitulo, nomeParticipante, type OperacaoView } from "./operacoes";
 
 const FORMAS: readonly FormaPagamento[] = ["PIX", "DINHEIRO", "TRANSFERENCIA", "CHEQUE", "BOLETO", "CARTAO", "PROMISSORIA", "OUTRO"];
@@ -48,6 +51,7 @@ interface Sucesso {
   cents: number;
   restante: number | null;
   status: string | null;
+  pagamentoId: string | null;
 }
 
 export function PagamentoPanel({
@@ -152,7 +156,7 @@ export function PagamentoPanel({
         ...(revisao.obs ? { observacoes: revisao.obs } : {}),
       });
       const lido = lerResultadoPagamento(retorno);
-      setSucesso({ cents: revisao.cents, restante: lido ? Math.round(lido.valorRestante * 100) : null, status: lido?.statusFinanceiro ?? null });
+      setSucesso({ cents: revisao.cents, restante: lido ? Math.round(lido.valorRestante * 100) : null, status: lido?.statusFinanceiro ?? null, pagamentoId: pagamentoRegistradoId(retorno) });
       setRevisao(null);
       setValorTxt("");
       setObs("");
@@ -231,11 +235,12 @@ export function PagamentoPanel({
       {erro && <p role="alert" className="rounded-xl bg-red-50 p-2 text-sm text-red-800">{erro}</p>}
 
       {sucesso ? (
-        <div role="status" className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
-          <p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={18} aria-hidden="true" /> {receber ? "Recebimento" : "Pagamento"} registrado</p>
+        <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+          <p role="status" className="flex items-center gap-2 font-semibold"><CheckCircle2 size={18} aria-hidden="true" /> {receber ? "Recebimento" : "Pagamento"} registrado</p>
           <p className="tabular-nums">Valor registrado: <strong>{reais(sucesso.cents / 100)}</strong></p>
           <p>Situação: <strong>{sucesso.status ? enumLabel(sucesso.status) : enumLabel(statusDoTitulo(atual))}</strong> · Saldo restante: <strong className="tabular-nums">{reais((sucesso.restante ?? saldo) / 100)}</strong></p>
-          <button type="button" onClick={onVoltar} className="min-h-11 rounded-xl bg-[color:var(--brand)] px-4 text-sm font-semibold text-white">Registrar outro {receber ? "recebimento" : "pagamento"}</button>
+          {sucesso.pagamentoId && <ComprovanteRegistrado key={sucesso.pagamentoId} pagamentoId={sucesso.pagamentoId} />}
+          <button type="button" onClick={onVoltar} className="min-h-11 rounded-xl border border-[color:var(--border-strong)] bg-white px-4 text-sm font-semibold">Registrar outro {receber ? "recebimento" : "pagamento"}</button>
         </div>
       ) : bloqueio ? (
         <div role="note" className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -301,10 +306,11 @@ export function PagamentoPanel({
           <summary className="min-h-9 cursor-pointer font-semibold">Histórico do título ({pagamentos.length})</summary>
           <ul className="mt-2 space-y-1 text-xs">
             {pagamentos.map((p) => (
-              <li key={p.id} className="flex flex-wrap justify-between gap-x-2 tabular-nums">
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-2 tabular-nums">
                 <span>{p.pagoEm ? new Date(p.pagoEm).toLocaleDateString("pt-BR") : "—"} · {enumLabel(p.formaPagamento)}</span>
                 <strong>{reais(p.valor)}</strong>
                 {displayPaymentNote(p.observacoes) && <span className="basis-full text-[color:var(--muted)]">{displayPaymentNote(p.observacoes)}</span>}
+                {Number(p.valor) > 0 && <BotaoComprovante pagamentoId={p.id} descricao={reais(p.valor)} />}
               </li>
             ))}
           </ul>

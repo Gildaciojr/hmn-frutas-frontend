@@ -12,6 +12,9 @@ import {
 } from "@/modules/vendas/services/financeiro.service";
 import { PaymentRecovery } from "@/shared/components/PaymentRecovery";
 import { displayPaymentNote } from "@/shared/utils/payment-recovery";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
+import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistrado";
+import { pagamentoRegistradoId } from "@/modules/comprovantes/comprovantes.service";
 import { action, control, Field, money, secondary } from "./CargaUi";
 import type { TituloCarga } from "./cargas.service";
 export function PaymentDialog({
@@ -30,7 +33,8 @@ export function PaymentDialog({
     [notes, setNotes] = useState(""),
     [confirm, setConfirm] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [registrado, setRegistrado] = useState<string | null>(null);
   useEffect(() => {
     const el = dialog.current;
     el?.showModal();
@@ -76,13 +80,15 @@ export function PaymentDialog({
     setBusy(true);
     setError("");
     try {
-      await registrarPagamentoFinanceiro(title.id, {
+      const retorno = await registrarPagamentoFinanceiro(title.id, {
         valor: value,
         formaPagamento: method,
         observacoes: notes.trim() || undefined,
       });
+      const pagamentoId = pagamentoRegistradoId(retorno);
+      setRegistrado(pagamentoId);
       await client.invalidateQueries();
-      onClose();
+      if (!pagamentoId) onClose();
     } catch (e: unknown) {
       setError(operationalMessage(e));
     } finally {
@@ -164,7 +170,18 @@ export function PaymentDialog({
               : "Conferindo o estado financeiro atual…"}
           </p>
         )}
-        {canPay && (
+        {registrado && (
+          <div className="space-y-3">
+            <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+              Pagamento registrado
+            </p>
+            <ComprovanteRegistrado pagamentoId={registrado} />
+            <button type="button" className={secondary + " w-full"} onClick={onClose}>
+              Concluir
+            </button>
+          </div>
+        )}
+        {canPay && !registrado && (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Valor do pagamento">
@@ -266,6 +283,11 @@ export function PaymentDialog({
                 <p className="mt-1 break-words text-xs">
                   {displayPaymentNote(p.observacoes)}
                 </p>
+              )}
+              {Number(p.valor) > 0 && (
+                <div className="mt-2">
+                  <BotaoComprovante pagamentoId={p.id} descricao={money(p.valor)} />
+                </div>
               )}
             </article>
           ))}

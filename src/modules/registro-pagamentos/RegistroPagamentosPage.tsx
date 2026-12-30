@@ -227,7 +227,7 @@ export function RegistroPagamentosPage() {
           <div className="mt-4">
             <SecaoCancelamento
               key={modo}
-              rotulo={receber ? "Cancelar um recebimento já registrado" : "Cancelar um pagamento já registrado"}
+              rotulo={receber ? "Recebimentos registrados: comprovantes e cancelamento" : "Pagamentos registrados: comprovantes e cancelamento"}
               tipo={receber ? "ENTRADA" : "SAIDA"}
             />
           </div>

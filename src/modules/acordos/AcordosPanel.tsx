@@ -15,6 +15,9 @@ import {
   parseMoneyInput,
 } from "@/shared/utils/money-input";
 
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
+import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistrado";
+import { pagamentoRegistradoId } from "@/modules/comprovantes/comprovantes.service";
 import {
   atualizarTudo,
   centavos,
@@ -166,6 +169,8 @@ function AcordoItem({
   const [confirmado, setConfirmado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
+  const [registradoId, setRegistradoId] = useState<string | null>(null);
+
   const restante = centavos(acordo.titulo?.valorRestante);
   const pago = centavos(acordo.titulo?.valorPago);
   const ativo = acordo.estado === "ATIVO";
@@ -179,6 +184,7 @@ function AcordoItem({
   function alternar(alvo: "pagar" | "reverter") {
     setAberto((atual) => (atual === alvo ? "" : alvo));
     setConfirmado(false);
+    setRegistradoId(null);
   }
 
   async function enviar(acao: () => Promise<string>) {
@@ -237,13 +243,14 @@ function AcordoItem({
             </li>
           ))}
           {acordo.titulo?.pagamentos.map((p) => (
-            <li key={p.id} className="flex justify-between gap-3">
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span>
                 {acordo.tipo === "SAIDA" ? "Pagamento" : "Recebimento"}{" "}
                 {diaLocal(p.pagoEm)} ·{" "}
                 {enumLabel(p.formaPagamento ?? "")}
               </span>
               <span className="font-medium">{reais(p.valor)}</span>
+              {Number(p.valor) > 0 && <BotaoComprovante pagamentoId={p.id} descricao={reais(p.valor)} />}
             </li>
           ))}
         </ul>
@@ -254,6 +261,7 @@ function AcordoItem({
             : ""}
         </p>
       </details>
+      {registradoId && <ComprovanteRegistrado key={registradoId} pagamentoId={registradoId} />}
       {ativo && (
         <div className="flex flex-wrap gap-2">
           {restante > 0 && (
@@ -342,12 +350,13 @@ function AcordoItem({
             }
             onClick={() =>
               void enviar(async () => {
-                await enviarComando(rotaPagar, {
+                const resultado = await enviarComando(rotaPagar, {
                   valor: (informado ?? 0) / 100,
                   formaPagamento: forma,
                   revisao: acordo.revisao,
                   confirmacao: true,
                 });
+                setRegistradoId(pagamentoRegistradoId(resultado));
                 return "Pagamento registrado.";
               })
             }

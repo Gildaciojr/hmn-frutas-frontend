@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, PackageCheck, PackageX, PencilLine, Scale, Wallet } from "lucide-react";
 import { api } from "@/core/http/api";
 import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
+import { PagamentosDoTitulo } from "@/modules/vendas/components/financeiro/FinanceiroDetalhes";
 import { SecaoArquivo } from "@/modules/arquivo-operacao/SecaoArquivo";
 import { SecaoFreteTransportador } from "./SecaoFreteTransportador";
 import { useModalFocus } from "@/shared/hooks/useModalFocus";
@@ -364,12 +365,18 @@ export function GerenciarOperacao({
       {venda && <SecaoFreteTransportador vendaId={id} admin={permissoes.admin} aoAlterar={() => void recarregar().then(setResumo, () => undefined)} />}
       {permissoes.admin && (
         <SecaoCancelamento
-          rotulo={venda ? "Recebimentos desta venda: cancelar um lançamento errado" : "Pagamentos desta compra: cancelar um lançamento errado"}
+          rotulo={venda ? "Recebimentos desta venda: comprovantes e cancelamento" : "Pagamentos desta compra: comprovantes e cancelamento"}
           tipo={venda ? "ENTRADA" : "SAIDA"}
           {...(venda ? { vendaId: id } : { compraId: id })}
           semFiltros
           aoFechar={() => void recarregar().then(setResumo, () => undefined)}
         />
+      )}
+      {!permissoes.admin && resumo.versaoEsperada.titulos.length > 0 && (
+        <section aria-label={venda ? "Recebimentos registrados" : "Pagamentos registrados"} className="space-y-1 rounded-xl border border-[color:var(--border-soft)] p-3">
+          <h3 className="text-sm font-semibold">{venda ? "Recebimentos registrados" : "Pagamentos registrados"}</h3>
+          {resumo.versaoEsperada.titulos.map((item) => <PagamentosDoTitulo key={item.id} transacaoId={item.id} />)}
+        </section>
       )}
       {cancelada && permissoes.admin && (
         <SecaoArquivo

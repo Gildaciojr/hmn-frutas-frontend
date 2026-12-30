@@ -8,6 +8,9 @@ import { createPortal } from "react-dom";
 
 import { motion } from "framer-motion";
 
+import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistrado";
+import { pagamentoRegistradoId } from "@/modules/comprovantes/comprovantes.service";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Check, ChevronDown } from "lucide-react";
@@ -50,7 +53,7 @@ function formatCurrency(value: number | string | null | undefined): string {
 
 export function ClienteFinanceiroModal({
   open,
-  onClose,
+  onClose: fecharModal,
   clienteId,
   transacao,
 }: Props) {
@@ -78,6 +81,13 @@ export function ClienteFinanceiroModal({
   );
 
   const [observacoesPagamento, setObservacoesPagamento] = useState("");
+
+  const [registradoId, setRegistradoId] = useState<string | null>(null);
+
+  function onClose() {
+    setRegistradoId(null);
+    fecharModal();
+  }
 
   const portalTarget = typeof window !== "undefined" ? document.body : null;
 
@@ -117,7 +127,10 @@ export function ClienteFinanceiroModal({
       };
     }) => registrarPagamento(transacaoId, payload),
 
-    onSuccess: async () => {
+    onSuccess: async (resposta: unknown) => {
+      const pagamentoId = pagamentoRegistradoId(resposta);
+      setRegistradoId(pagamentoId);
+
       ////////////////////////////////////////////////////////
       // INVALIDATE
       ////////////////////////////////////////////////////////
@@ -153,10 +166,10 @@ export function ClienteFinanceiroModal({
       setObservacoesPagamento("");
 
       ////////////////////////////////////////////////////////
-      // CLOSE
+      // CLOSE (com comprovante, quem fecha é o usuário)
       ////////////////////////////////////////////////////////
 
-      onClose();
+      if (!pagamentoId) onClose();
     },
   });
 
@@ -302,6 +315,17 @@ export function ClienteFinanceiroModal({
           </div>
         </div>
 
+        {registradoId ? (
+          <div className="space-y-3 overflow-y-auto p-3 sm:p-4">
+            <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+              Recebimento registrado
+            </p>
+            <ComprovanteRegistrado pagamentoId={registradoId} />
+            <button type="button" onClick={onClose} className="min-h-12 w-full rounded-xl border border-[color:var(--border-strong)] bg-white text-sm font-semibold">
+              Concluir
+            </button>
+          </div>
+        ) : (<>
         {/* BODY */}
 
         <div className="p-3 sm:p-4 space-y-3 overflow-y-auto scrollbar-thin">
@@ -795,6 +819,7 @@ export function ClienteFinanceiroModal({
               : "Registrar pagamento"}
           </button>
         </div>
+        </>)}
       </motion.div>
     </motion.div>,
     portalTarget,

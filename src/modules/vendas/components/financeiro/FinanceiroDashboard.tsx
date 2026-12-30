@@ -159,7 +159,7 @@ export function FinanceiroDashboard() {
                   {tab === "compras" && "Compras e pagamentos"}
                   {tab === "frete" && "Custo previsto, pago e pendente do transporte pago pela HMN"}
                   {tab === "fluxo" && "Recebimentos e pagamentos realizados"}
-                  {tab === "pagamentos" && "Localize um pagamento ou recebimento e cancele o que foi lançado por engano"}
+                  {tab === "pagamentos" && "Localize um pagamento ou recebimento para emitir o comprovante ou cancelar o que foi lançado por engano"}
                   {tab === "producao" && "Produção operacional por usuário"}
                 </p>
               </div>

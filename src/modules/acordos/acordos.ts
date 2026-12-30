@@ -118,15 +118,17 @@ export function atualizarTudo(queryClient: QueryClient) {
 export async function enviarComando(
   recurso: AgreementIntentionResource,
   payload: object,
-): Promise<void> {
+): Promise<unknown> {
+  let resultado: unknown;
   try {
-    await durableCreation<{ id: string }>(recurso, payload);
+    resultado = await durableCreation<{ id: string }>(recurso, payload);
   } catch (causa: unknown) {
     if (intentionSnapshot(recurso) === "REJEITADA")
       acknowledgeRejectedCreation(recurso);
     throw new Error(operationalMessage(causa));
   }
   acknowledgeResolvedCreation(recurso);
+  return resultado;
 }
 
 export async function conferirPendencia(

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { Modal, button } from "@/modules/gestao/gestao-base";
 import { operationalMessage } from "@/shared/utils/operational-message";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { recusaDefinitiva } from "@/shared/utils/payment-recovery";
 import { enumLabel } from "@/shared/utils/enum-label";
 import {
@@ -38,7 +39,7 @@ function Mudanca({ rotulo, antes, depois }: { rotulo: string; antes: string; dep
   );
 }
 
-function Itens({ resumo, tipo }: { resumo: ResumoEstorno; tipo: TipoPagamento }) {
+function Itens({ resumo, tipo, concluido = false }: { resumo: ResumoEstorno; tipo: TipoPagamento; concluido?: boolean }) {
   const recebimento = tipo === "ENTRADA";
   return (
     <ul className="space-y-3">
@@ -57,6 +58,11 @@ function Itens({ resumo, tipo }: { resumo: ResumoEstorno; tipo: TipoPagamento })
             <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
               Esta operação teve {reais(item.saldoEncerrado)} de saldo encerrado sem caixa. Esse valor continua encerrado; só o que {recebimento ? "foi recebido" : "foi pago"} neste lançamento volta a ficar em aberto.
             </p>
+          )}
+          {concluido && (
+            <div className="mt-2">
+              <BotaoComprovante pagamentoId={item.pagamentoId} documento="ESTORNO" rotulo="Documento do estorno" descricao={item.documento} />
+            </div>
           )}
         </li>
       ))}
@@ -149,7 +155,7 @@ export function EstornoPagamentoModal({ ids, tipo, onClose }: { ids: string[]; t
               {plural ? `${feito.itens.length} lançamentos cancelados` : `${recebimento ? "Recebimento" : "Pagamento"} cancelado`} ({reais(feito.total)}). Os saldos já foram atualizados.
             </span>
           </p>
-          <Itens resumo={feito} tipo={tipo} />
+          <Itens resumo={feito} tipo={tipo} concluido />
           <button type="button" className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[color:var(--brand)] px-3 text-sm font-semibold text-white" onClick={onClose}>
             Concluir
           </button>

@@ -21,6 +21,7 @@ import { ClienteFinanceiroModal } from "./ClienteFinanceiroModal";
 import { useDocumentActions } from "@/shared/hooks/useDocumentActions";
 import { DocumentError } from "@/shared/services/document.service";
 import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 import { RomaneioModal } from "@/shared/components/RomaneioModal";
 import {
@@ -448,7 +449,7 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                             {cliente && totalPendentes > 0 && (
                               <AcoesPagamento modos={["RECEBER"]} pessoa={cliente} rotulo="Escolher cargas para receber" />
                             )}
-                            {cliente && <SecaoCancelamento rotulo="Cancelar recebimentos registrados" tipo="ENTRADA" contraparteId={cliente.id} />}
+                            {cliente && <SecaoCancelamento rotulo="Recebimentos registrados: comprovantes e cancelamento" tipo="ENTRADA" contraparteId={cliente.id} />}
                             {/* ================================================= */}
                             {/* KPI SUPERIOR */}
                             {/* ================================================= */}
@@ -1166,6 +1167,7 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                                                   key={`${pagamento.id || "pagamento"}-${pagamentoIndex}`}
                                                   className="
               flex
+              flex-wrap
               items-center
               justify-between
 
@@ -1214,6 +1216,9 @@ export function ClienteModal({ open, onClose, cliente, iniciarEditando = false }
                                                       </p>
                                                     )}
                                                   </div>
+                                                  {pagamento.id && parseDecimal(pagamento.valor) > 0 && (
+                                                    <BotaoComprovante pagamentoId={pagamento.id} descricao={formatCurrency(pagamento.valor)} />
+                                                  )}
                                                 </div>
                                               ),
                                             )}

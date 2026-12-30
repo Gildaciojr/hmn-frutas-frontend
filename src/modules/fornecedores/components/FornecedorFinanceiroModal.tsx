@@ -13,6 +13,7 @@ import { CircleDollarSign, CreditCard, Landmark, Percent, X, type LucideIcon } f
 import { useFornecedorFinanceiroCompleto } from "../hooks/useFornecedorFinanceiro";
 
 import { AcoesPagamento } from "@/modules/registro-pagamentos/PagamentoCargasModal";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 
 
@@ -184,7 +185,7 @@ export function FornecedorFinanceiroModal({
                 ))}
               </section>
 
-              <SecaoCancelamento rotulo="Cancelar pagamentos registrados" tipo="SAIDA" contraparteId={fornecedorId} />
+              <SecaoCancelamento rotulo="Pagamentos registrados: comprovantes e cancelamento" tipo="SAIDA" contraparteId={fornecedorId} />
 
               <section aria-label="Histórico de pagamentos" className="space-y-2">
                 <h3 className="text-[15px] font-semibold">Histórico de pagamentos</h3>
@@ -197,7 +198,10 @@ export function FornecedorFinanceiroModal({
                           {Number(pagamento.valor) < 0 ? "Estorno" : enumLabel(pagamento.formaPagamento)}
                         </p>
                       </div>
-                      <p className="shrink-0 text-[12px] text-[color:var(--muted)]">{dateBR(pagamento.pagoEm)}</p>
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                        <p className="text-[12px] text-[color:var(--muted)]">{dateBR(pagamento.pagoEm)}</p>
+                        {Number(pagamento.valor) > 0 && <BotaoComprovante pagamentoId={pagamento.id} descricao={currency(pagamento.valor)} />}
+                      </div>
                     </div>
                   ))}
               </section>

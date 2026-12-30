@@ -29,6 +29,7 @@ import { SkeletonRows } from "@/shared/components/Skeleton";
 import { PerdaModal } from "./PerdaModal";
 import { saleBlockReason } from "./CargasCompactList";
 import { PerdasList } from "./PerdasList";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { SecaoCancelamento } from "@/modules/estorno-pagamentos/HistoricoPagamentos";
 export function CargaDetailPage() {
   const { compraId } = useParams<{ compraId: string }>(),
@@ -351,7 +352,7 @@ export function CargaDetailPage() {
                   <h2 className="text-lg font-semibold">
                     Pagamentos registrados
                   </h2>
-                  <SecaoCancelamento rotulo="Cancelar pagamentos e recebimentos desta carga" cargaId={compraId} semFiltros />
+                  <SecaoCancelamento rotulo="Pagamentos e recebimentos desta carga: comprovantes e cancelamento" cargaId={compraId} semFiltros />
                   {d.pagamentos.items.map((p) => (
                     <article
                       key={p.id}
@@ -364,6 +365,11 @@ export function CargaDetailPage() {
                         {new Date(p.pagoEm).toLocaleString("pt-BR")}
                       </p>
                       <p className="mt-1 break-words text-xs text-[color:var(--muted)]">{paymentOrigin(p.transacaoId)}</p>
+                      {Number(p.valor) > 0 && (
+                        <div className="mt-2">
+                          <BotaoComprovante pagamentoId={p.id} descricao={money(p.valor)} />
+                        </div>
+                      )}
                     </article>
                   ))}
                   {!d.pagamentos.items.length && (

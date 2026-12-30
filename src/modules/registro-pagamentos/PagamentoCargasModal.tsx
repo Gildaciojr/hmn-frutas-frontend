@@ -11,6 +11,7 @@ import { useModalFocus } from "@/shared/hooks/useModalFocus";
 import { enumLabel } from "@/shared/utils/enum-label";
 import { isVersionConflict, operationalMessage } from "@/shared/utils/operational-message";
 import { localPaymentDateTime } from "@/shared/utils/payment-time";
+import { ComprovanteRegistrado } from "@/modules/comprovantes/ComprovanteRegistrado";
 import { CargaPagamentoItem } from "./CargaPagamentoItem";
 import { PagamentoCargasPendencia } from "./PagamentoCargasPendencia";
 import { nomeParticipante, paraOperacoes, type OperacaoView } from "./operacoes";
@@ -345,9 +346,12 @@ export function PagamentoCargasModal({ modo, pessoaInicial, onClose }: { modo: M
                   </li>
                 ))}
               </ul>
+              {sucesso.itens[0] && (
+                <ComprovanteRegistrado key={sucesso.id} pagamentoId={sucesso.itens[0].pagamentoId} documento={sucesso.itens.length > 1 ? "OPERACAO" : "PAGAMENTO"} />
+              )}
               <p className="text-center text-xs text-[color:var(--muted)]">Identificação: {sucesso.id.slice(0, 8)}</p>
               <div className="grid gap-2 sm:grid-cols-2">
-                <button type="button" className={primario} onClick={() => setSucesso(null)}>Ver cargas de {sucesso.contraparte.split(" ")[0]}</button>
+                <button type="button" className={`${secundario} min-h-12`} onClick={() => setSucesso(null)}>Ver cargas de {sucesso.contraparte.split(" ")[0]}</button>
                 <button type="button" className={`${secundario} min-h-12`} onClick={onClose}>Concluir</button>
               </div>
             </section>

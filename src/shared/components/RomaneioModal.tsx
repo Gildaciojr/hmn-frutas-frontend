@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, FileText, LoaderCircle, RefreshCw, X } from "lucide-react";
 
@@ -16,21 +16,29 @@ import {
 
 type Estado =
   | { fase: "carregando" }
-  | { fase: "erro"; mensagem: string }
-  | { fase: "pronto"; file: File; url: string };
+  | { fase: "erro"; origem: string; mensagem: string }
+  | { fase: "pronto"; origem: string; file: File; url: string };
 
 /**
  * Romaneio em modal flutuante: o PDF autenticado é obtido uma única vez, exibido no
  * próprio modal e reutilizado pelas ações (compartilhar, baixar, WhatsApp).
  * Monte-o com `key` por documento: cada documento tem seu próprio ciclo de vida.
+ * Também exibe os comprovantes financeiros, que podem trocar de documento com o modal aberto.
  */
 export function RomaneioModal(
   props: Omit<RomaneioShareActionsProps, "onClose" | "disabled"> & {
     onClose: () => void;
+    /** Opções do documento, entre o título e o PDF. */
+    topo?: ReactNode;
+    /** Onde renderizar quando a tela de origem é um <dialog> nativo. */
+    container?: HTMLElement | null;
   },
 ) {
-  const { documentUrl, filename, title, destinatarioNome, onClose } = props;
-  const [estado, setEstado] = useState<Estado>({ fase: "carregando" });
+  const { topo, container, ...acoes } = props;
+  const { documentUrl, filename, title, destinatarioNome, onClose, documento = "romaneio" } = acoes;
+  const [atual, setEstado] = useState<Estado>({ fase: "carregando" });
+  // Nunca mostra nem compartilha o arquivo anterior enquanto o novo documento é gerado.
+  const estado: Estado = atual.fase !== "carregando" && atual.origem !== documentUrl ? { fase: "carregando" } : atual;
   const [tentativa, setTentativa] = useState(0);
   const dialogRef = useModalFocus(true, onClose);
 
@@ -41,16 +49,17 @@ export function RomaneioModal(
       .then((file) => {
         if (!ativo) return;
         objectUrl = URL.createObjectURL(file);
-        setEstado({ fase: "pronto", file, url: objectUrl });
+        setEstado({ fase: "pronto", origem: documentUrl, file, url: objectUrl });
       })
       .catch((error: unknown) => {
         if (!ativo) return;
         setEstado({
           fase: "erro",
+          origem: documentUrl,
           mensagem:
             error instanceof DocumentError
               ? error.message
-              : "Não foi possível gerar o romaneio. Tente novamente.",
+              : `Não foi possível gerar o ${documento}. Tente novamente.`,
         });
       });
     return () => {
@@ -58,7 +67,7 @@ export function RomaneioModal(
       ativo = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [documentUrl, filename, tentativa]);
+  }, [documentUrl, filename, documento, tentativa]);
 
   useEffect(() => {
     const overflow = document.body.style.overflow;
@@ -70,7 +79,7 @@ export function RomaneioModal(
 
   return createPortal(
     <div
-      className="hmn-select-backdrop fixed inset-0 z-[10010] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="hmn-select-backdrop fixed inset-0 z-[10100] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -99,18 +108,20 @@ export function RomaneioModal(
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar romaneio"
+            aria-label={`Fechar ${documento}`}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
           >
             <X size={20} aria-hidden="true" />
           </button>
         </header>
 
+        {topo}
+
         <div className="relative min-h-0 flex-1 bg-[color:var(--surface-200)]">
           {estado.fase === "carregando" && (
             <div role="status" className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[color:var(--muted)]">
               <LoaderCircle size={24} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-              Gerando romaneio…
+              Gerando {documento}…
             </div>
           )}
           {estado.fase === "erro" && (
@@ -152,7 +163,8 @@ export function RomaneioModal(
 
         <footer className="border-t border-[color:var(--border-soft)] p-3 pb-[calc(0.75rem+var(--safe-bottom))]">
           <RomaneioShareActions
-            {...props}
+            key={documentUrl}
+            {...acoes}
             embedded
             file={estado.fase === "pronto" ? estado.file : null}
             disabled={estado.fase !== "pronto"}
@@ -160,6 +172,6 @@ export function RomaneioModal(
         </footer>
       </div>
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }

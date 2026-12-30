@@ -4,6 +4,7 @@ import { composicaoRegraAtual, REGRA_FRETE_ATUAL } from "@/shared/utils/venda-mo
 import { useState } from "react";
 import { ChevronDown, FileText, Wallet } from "lucide-react";
 import { OperacaoHistoricoAcoes } from "@/modules/gestao/OperacaoHistoricoAcoes";
+import { BotaoComprovante } from "@/modules/comprovantes/BotaoComprovante";
 import { enumLabel, statusDoTitulo } from "@/shared/utils/enum-label";
 import { formatOperationalDate, getBusinessTodayYmd } from "@/shared/utils/report-period";
 import {
@@ -212,7 +213,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
             <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-emerald-50/60 p-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">Pagamentos realizados</p>
               {pagamentos.map((pagamento, indice) => (
-                <div key={`${pagamento.id || "pagamento"}-${indice}`} className="flex items-center justify-between gap-3 rounded-lg border border-emerald-100 bg-white/80 px-2.5 py-2">
+                <div key={`${pagamento.id || "pagamento"}-${indice}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-emerald-100 bg-white/80 px-2.5 py-2">
                   <div>
                     <p className="text-[12px] font-medium text-emerald-700">{enumLabel(pagamento.formaPagamento)}</p>
                     <p className="text-[11px] text-[color:var(--muted-soft)]">
@@ -225,6 +226,7 @@ export function ClienteVendaCard({ transacao: t, pagamentos, onRomaneio, onReceb
                       <p className="text-[11px] text-amber-700">Restante {dinheiro(pagamento.valorRestanteApos)}</p>
                     )}
                   </div>
+                  {pagamento.id && parseDecimal(pagamento.valor) > 0 && <BotaoComprovante pagamentoId={pagamento.id} descricao={dinheiro(pagamento.valor)} />}
                 </div>
               ))}
             </div>
