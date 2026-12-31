@@ -34,6 +34,7 @@ export function middleware(request: NextRequest) {
       pathname.startsWith("/visao-geral") ||
       pathname.startsWith("/indicadores") ||
       pathname.startsWith("/registro-pagamentos") ||
+      pathname.startsWith("/comprovantes") ||
       pathname === "/cargas" ||
       pathname.startsWith("/cargas/")
     )
@@ -63,6 +64,7 @@ export const config = {
     "/visao-geral/:path*",
     "/indicadores/:path*",
     "/registro-pagamentos/:path*",
+    "/comprovantes/:path*",
     "/cargas/:path*",
   ],
 };

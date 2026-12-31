@@ -12,12 +12,15 @@ export function BotaoComprovante({
   documento = "PAGAMENTO",
   rotulo = "Comprovante",
   descricao,
+  aoFechar,
 }: {
   pagamentoId: string;
   documento?: DocumentoComprovante;
   rotulo?: string;
   /** Identifica o lançamento para leitores de tela em listas com vários botões. */
   descricao?: string;
+  /** Chamado ao fechar o documento, para telas que precisam reler a situação. */
+  aoFechar?: () => void;
 }) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
@@ -68,7 +71,7 @@ export function BotaoComprovante({
         </span>
       )}
       {aberto && (
-        <ComprovanteModal comprovante={aberto.comprovante} container={aberto.container} inicial={documento} onClose={() => setAberto(null)} />
+        <ComprovanteModal comprovante={aberto.comprovante} container={aberto.container} inicial={documento} onClose={() => { setAberto(null); aoFechar?.(); }} />
       )}
     </>
   );
